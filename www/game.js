@@ -92,6 +92,7 @@
     death: { label: 'Death match', blurb: 'Death match · 8 pets · 1 survivor', rivals: 7, allies: 0, bonus: 3 },
   };
   const BOT_NAMES = ['Mako', 'Rin', 'Tide', 'Juno', 'Kai', 'Nori', 'Sol', 'Reef', 'Ola', 'Zed', 'Miso', 'Bex', 'Tavi', 'Lumi', 'Oki', 'Dune'];
+  const FIGHT_SCALE = 0.8;
   const BOT_X = [-34, 30, -58, 54, -16, 76, -78];
   let mode = 'solo', match = null;
   let fights = { duel: 0, team: 0, death: 0 };
@@ -685,8 +686,8 @@
 
   function drawBots() {
     if (!match) return;
-    // Rivals are full size, except in a death match where 8 pets share the screen.
-    const size = mode === 'death' ? 0.8 : 1, up = mode === 'death' ? 0 : 7;
+    // In a fight every pet, yours included, is drawn at FIGHT_SCALE.
+    const size = FIGHT_SCALE, up = 0;
     for (const b of match.bots) {
       if (b.x < -50) continue;
       ctx.save();
@@ -717,7 +718,7 @@
     ctx.save();
     ctx.translate(JELLY_X, jelly.y);
     ctx.rotate(dead ? Math.PI * 0.9 * Math.min(1, (time - deadAt) * 2) : jelly.tilt);
-    window.Creatures.draw(ctx, pet.sp, pet.stage, time, { squash: jelly.squash, tilt: jelly.tilt, dead });
+    window.Creatures.draw(ctx, pet.sp, pet.stage, time, { squash: jelly.squash, tilt: jelly.tilt, dead, scale: match ? FIGHT_SCALE : 1 });
     ctx.restore();
   }
 
