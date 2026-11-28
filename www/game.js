@@ -87,14 +87,19 @@
   // now; each bot below is the seam where a real player's inputs will plug in.
   const MODES = {
     solo: { label: 'Solo swim', blurb: 'a reef adventure' },
-    duel: { label: '1 vs 1', blurb: '1 vs 1 · last pet swimming wins', rivals: 1, allies: 0, bonus: 3 },
-    team: { label: 'Team fight', blurb: 'Team fight · 3 vs 3 · best total wins', rivals: 3, allies: 2, bonus: 4 },
-    death: { label: 'Death match', blurb: 'Death match · 8 pets · 1 survivor', rivals: 7, allies: 0, bonus: 6 },
+    duel: { label: '1 vs 1', blurb: '1 vs 1 · last pet swimming wins', rivals: 1, allies: 0, bonus: 1 },
+    team: { label: 'Team fight', blurb: 'Team fight · 3 vs 3 · best total wins', rivals: 3, allies: 2, bonus: 2 },
+    death: { label: 'Death match', blurb: 'Death match · 8 pets · 1 survivor', rivals: 7, allies: 0, bonus: 3 },
   };
   const BOT_NAMES = ['Mako', 'Rin', 'Tide', 'Juno', 'Kai', 'Nori', 'Sol', 'Reef', 'Ola', 'Zed', 'Miso', 'Bex', 'Tavi', 'Lumi', 'Oki', 'Dune'];
   const BOT_X = [-34, 30, -58, 54, -16, 76, -78];
   let mode = 'solo', match = null;
   let fights = { duel: 0, team: 0, death: 0 };
+  // Bot fights must not be a pearl farm: a win only pays if you scored at
+  // least BONUS_MIN_SCORE in it, and only BONUS_PER_DAY wins pay each day.
+  const BONUS_MIN_SCORE = 10, BONUS_PER_DAY = 5;
+  function today() { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+  function paidToday() { return fights.day === today() ? (fights.paid || 0) : 0; }
   try {
     const m = localStorage.getItem('jd_mode'); if (MODES[m]) mode = m;
     Object.assign(fights, JSON.parse(localStorage.getItem('jd_fights') || '{}'));
@@ -115,7 +120,7 @@
         alive: true, deadAt: 0, score: 0, lastN: -1, aim: 0, aimN: -1,
         sp: all[Math.floor(Math.random() * all.length)],
         stage: Math.max(0, mine + Math.floor(Math.random() * 3) - 1),
-        slip: 0.04 + Math.random() * 0.1, // chance to misjudge any one gap
+        slip: 0.02 + Math.random() * 0.07, // chance to misjudge any one gap
         phase: Math.random() * 6,
       });
     }
@@ -187,9 +192,15 @@
     match.over = true; match.result = res; match.endedAt = time;
     res.bonus = 0;
     if (res.win) {
-      fights[mode]++; saveFights();
-      res.bonus = MODES[mode].bonus;
-      window.Pets.addPearls(res.bonus);
+      fights[mode]++;
+      if (score < BONUS_MIN_SCORE) res.note = 'Score ' + BONUS_MIN_SCORE + '+ in a fight to earn the win bonus';
+      else if (paidToday() >= BONUS_PER_DAY) res.note = 'Daily win bonuses used up · back tomorrow';
+      else {
+        res.bonus = MODES[mode].bonus;
+        fights.paid = paidToday() + 1; fights.day = today();
+        window.Pets.addPearls(res.bonus);
+      }
+      saveFights();
       if (playerAlive) win(); else sfx.pearl();
     }
   }
@@ -637,7 +648,7 @@
       roundRect(cx - 125, py, 250, 262, 22); ctx.fill();
       ctx.strokeStyle = 'rgba(255,208,244,0.6)'; ctx.lineWidth = 2;
       roundRect(cx - 125, py, 250, 262, 22); ctx.stroke();
-      let title = 'Washed up!', detail = newBest ? 'New best!' : '', bonus = 0, waiting = false;
+      let title = 'Washed up!', detail = newBest ? 'New best!' : '', bonus = 0, waiting = false, note = '';
       if (match) {
         const res = match.result, ord = (n) => n + (['th', 'st', 'nd', 'rd'][n % 10 > 3 || (n % 100 > 10 && n % 100 < 14) ? 0 : n % 10]);
         if (!res) { waiting = true; title = 'Still fighting…'; }
@@ -648,6 +659,7 @@
         else if (mode === 'duel') detail = 'You ' + score + '  ·  ' + match.bots[0].name + ' ' + match.bots[0].score;
         else if (res) detail = 'Finished ' + ord(res.place) + ' of ' + res.of;
         if (res) bonus = res.bonus;
+        if (res && res.note) note = res.note;
       }
       text(title, cx, py + 40, title.length > 12 ? 25 : 30, match && match.result && match.result.win ? '#ffe98a' : '#ffd0f4');
       text('Score', cx - 58, py + 88, 15, '#c9f4ff', 600);
@@ -657,6 +669,7 @@
       if (detail) text(detail, cx, py + 158, 14, '#9dffb0', 700);
       if (runResult) {
         text('+' + (runPearls + bonus) + ' pearl' + (runPearls + bonus === 1 ? '' : 's') + (bonus ? ' (win bonus +' + bonus + ')' : ''), cx, py + 182, 14, '#ffe9a8', 700);
+        if (note) text(note, cx, py + 276, 12, '#ffe9a8', 600);
         text(runResult.evolved ? 'Something is happening…' : runResult.text, cx, py + 206, 13, runResult.passed ? '#9dffb0' : '#c9f4ff', 600);
       }
       if (time - deadAt > 0.6 && !waiting) {
