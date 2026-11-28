@@ -79,7 +79,7 @@
   const READY = 0, PLAY = 1, DEAD = 2;
   let state = READY;
   let time = 0;
-  let jelly, reefs, pearls, bubbles, sparks, score, scroll, deadAt, newBest, flash;
+  let jelly, reefs, pearls, bubbles, sparks, score, scroll, deadAt, newBest, flash, runPearls, runResult;
 
   const rand = (a, b) => a + Math.random() * (b - a);
 
@@ -92,6 +92,8 @@
     scroll = 0;
     newBest = false;
     flash = 0;
+    runPearls = 0;
+    runResult = null;
     state = READY;
   }
 
@@ -125,7 +127,7 @@
 
   // ---------- input ----------
   function press() {
-    if (document.body.classList.contains('auth-open')) return;
+    if (document.body.classList.contains('auth-open') || window.Pets.isBusy) return;
     audio();
     if (state === READY) {
       state = PLAY;
@@ -162,6 +164,8 @@
     buzz(60);
     burst(JELLY_X, jelly.y, '#ffd6f5', 18);
     if (score > best) { best = score; newBest = true; saveBest(); }
+    runResult = window.Pets.recordRun(score, runPearls);
+    if (runResult.evolved) { const ev = runResult.evolved; setTimeout(() => window.Pets.showEvolution(ev), 1100); }
   }
 
   function update(dt) {
@@ -225,7 +229,7 @@
     }
     for (const p of pearls) {
       if (!p.got && Math.hypot(p.x - JELLY_X, p.y - jy) < JELLY_R + 11) {
-        p.got = true; score += 2; sfx.pearl(); buzz(15);
+        p.got = true; score += 2; runPearls++; sfx.pearl(); buzz(15);
         burst(p.x, p.y, '#fff7d6', 12);
       }
     }
@@ -398,82 +402,12 @@
   }
 
   function drawJelly() {
-    const x = JELLY_X, y = jelly.y;
     const dead = state === DEAD;
+    const pet = window.Pets.current();
     ctx.save();
-    ctx.translate(x, y);
+    ctx.translate(JELLY_X, jelly.y);
     ctx.rotate(dead ? Math.PI * 0.9 * Math.min(1, (time - deadAt) * 2) : jelly.tilt);
-    const sq = jelly.squash;
-    const sx = 1 + sq * 0.22, sy = 1 - sq * 0.2;
-
-    // glow
-    const glow = ctx.createRadialGradient(0, 0, 4, 0, 0, 42);
-    glow.addColorStop(0, 'rgba(255,170,240,0.35)');
-    glow.addColorStop(1, 'rgba(255,170,240,0)');
-    ctx.fillStyle = glow;
-    ctx.beginPath(); ctx.arc(0, 0, 42, 0, Math.PI * 2); ctx.fill();
-
-    // tentacles
-    ctx.lineCap = 'round';
-    for (let i = 0; i < 5; i++) {
-      const tx = (i - 2) * 6.5 * sx;
-      const len = (i % 2 ? 22 : 28) * (1 + sq * 0.25);
-      ctx.strokeStyle = i % 2 ? 'rgba(255,190,240,0.85)' : 'rgba(200,150,255,0.85)';
-      ctx.lineWidth = 2.6;
-      ctx.beginPath();
-      ctx.moveTo(tx, 4);
-      for (let s = 1; s <= 5; s++) {
-        const k = s / 5;
-        ctx.lineTo(tx + Math.sin(time * 6 + i * 1.3 + s * 1.1) * 3.5 * k - jelly.tilt * 10 * k, 4 + len * k);
-      }
-      ctx.stroke();
-    }
-
-    // bell
-    ctx.scale(sx, sy);
-    const g = ctx.createLinearGradient(0, -20, 0, 8);
-    g.addColorStop(0, '#ffd0f4');
-    g.addColorStop(0.6, '#f08ad8');
-    g.addColorStop(1, '#b565e0');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.moveTo(-19, 6);
-    ctx.bezierCurveTo(-21, -26, 21, -26, 19, 6);
-    // scalloped hem
-    for (let i = 0; i < 4; i++) {
-      const x0 = 19 - i * 9.5;
-      ctx.quadraticCurveTo(x0 - 4.75, 0, x0 - 9.5, 6);
-    }
-    ctx.closePath(); ctx.fill();
-
-    // shine
-    ctx.fillStyle = 'rgba(255,255,255,0.55)';
-    ctx.beginPath(); ctx.ellipse(-8, -11, 4.5, 2.6, -0.6, 0, Math.PI * 2); ctx.fill();
-
-    // face
-    ctx.fillStyle = '#3a1b52';
-    if (dead) {
-      ctx.strokeStyle = '#3a1b52'; ctx.lineWidth = 1.8;
-      for (const ex of [-6, 7]) {
-        ctx.beginPath();
-        ctx.moveTo(ex - 2.5, -6); ctx.lineTo(ex + 2.5, -1);
-        ctx.moveTo(ex + 2.5, -6); ctx.lineTo(ex - 2.5, -1);
-        ctx.stroke();
-      }
-    } else {
-      const blink = (time % 3.2) < 0.12 ? 0.15 : 1;
-      ctx.beginPath(); ctx.ellipse(-6, -3.5, 2.6, 3.2 * blink, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.ellipse(7, -3.5, 2.6, 3.2 * blink, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#fff';
-      ctx.beginPath(); ctx.arc(-5.2, -4.6, 0.9, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.arc(7.8, -4.6, 0.9, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = '#3a1b52'; ctx.lineWidth = 1.4;
-      ctx.beginPath(); ctx.arc(0.5, -0.5, 2.6, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
-    }
-    // cheeks
-    ctx.fillStyle = 'rgba(255,90,150,0.35)';
-    ctx.beginPath(); ctx.arc(-11, 0.5, 2.6, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.arc(12, 0.5, 2.6, 0, Math.PI * 2); ctx.fill();
+    window.Creatures.draw(ctx, pet.sp, pet.stage, time, { squash: jelly.squash, tilt: jelly.tilt, dead });
     ctx.restore();
   }
 
@@ -504,8 +438,8 @@
     if (state === PLAY) {
       text(String(score), cx, 74, 54, '#fff');
     } else if (state === READY) {
-      text('Jelly Drift', cx, 170, 46, '#ffd0f4');
-      text('a reef adventure', cx, 210, 16, '#c9f4ff', 600);
+      text('Jelly Drift', cx, 190, 46, '#ffd0f4');
+      text('a reef adventure', cx, 228, 16, '#c9f4ff', 600);
       const a = 0.6 + 0.4 * Math.sin(time * 4);
       ctx.globalAlpha = a;
       text('Tap to swim', cx, H * 0.66, 24, '#fff');
@@ -516,18 +450,22 @@
       const t = Math.min(1, (time - deadAt) * 2.5);
       const py = 150 + (1 - t) * (1 - t) * -200;
       ctx.fillStyle = 'rgba(3,30,48,0.72)';
-      roundRect(cx - 125, py, 250, 220, 22); ctx.fill();
+      roundRect(cx - 125, py, 250, 262, 22); ctx.fill();
       ctx.strokeStyle = 'rgba(255,208,244,0.6)'; ctx.lineWidth = 2;
-      roundRect(cx - 125, py, 250, 220, 22); ctx.stroke();
+      roundRect(cx - 125, py, 250, 262, 22); ctx.stroke();
       text('Washed up!', cx, py + 40, 30, '#ffd0f4');
       text('Score', cx - 58, py + 88, 15, '#c9f4ff', 600);
       text(String(score), cx - 58, py + 122, 40, '#fff');
       text('Best', cx + 58, py + 88, 15, '#c9f4ff', 600);
       text(String(best), cx + 58, py + 122, 40, '#ffe9a8');
-      if (newBest) text('New best!', cx, py + 160, 16, '#9dffb0', 700);
+      if (newBest) text('New best!', cx, py + 158, 15, '#9dffb0', 700);
+      if (runResult) {
+        text('+' + runPearls + ' pearl' + (runPearls === 1 ? '' : 's'), cx, py + 182, 14, '#ffe9a8', 700);
+        text(runResult.evolved ? 'Something is happening…' : runResult.text, cx, py + 206, 13, runResult.passed ? '#9dffb0' : '#c9f4ff', 600);
+      }
       if (time - deadAt > 0.6) {
         ctx.globalAlpha = 0.6 + 0.4 * Math.sin(time * 4);
-        text('Tap to try again', cx, py + 192, 18, '#fff');
+        text('Tap to try again', cx, py + 236, 18, '#fff');
         ctx.globalAlpha = 1;
       }
     }

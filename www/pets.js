@@ -1,0 +1,208 @@
+/* Jelly Drift — pet collection, eggs and evolution.
+ *
+ * - You start with Pip. Pearls collected in runs are banked and spent on
+ *   mystery eggs, each hatching a pet you don't own yet.
+ * - A pet evolves by "passing" runs: reach the target score with it a set
+ *   number of times. Targets rise with each form and never run out.
+ * - Forms you haven't reached are only ever shown as silhouettes.
+ */
+(() => {
+  'use strict';
+  const C = window.Creatures;
+  const $ = (id) => document.getElementById(id);
+  const KEY = 'jd_pets';
+  const EGG_COST = 10;
+
+  // What it takes to evolve *from* a given form (0-based) to the next.
+  function rule(stage) {
+    return { score: Math.min(10 + stage * 5, 40), runs: Math.min(3 + stage, 10) };
+  }
+
+  let s;
+  function fresh() { return { selected: 0, pearls: 0, owned: { 0: { stage: 0, passes: 0 } } }; }
+  function load() {
+    try { s = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { s = null; }
+    if (!s || !s.owned || !s.owned[s.selected]) s = fresh();
+  }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} }
+
+  const species = (id) => C.SPECIES[id];
+  const nameOf = (id, stage) => C.form(species(id), stage).name;
+  function current() { return { sp: species(s.selected), stage: s.owned[s.selected].stage }; }
+  function progress(id) {
+    const pet = s.owned[id], r = rule(pet.stage);
+    return { score: r.score, runs: r.runs, passes: pet.passes };
+  }
+  function progressText(id) {
+    const p = progress(id);
+    return `Next form: score ${p.score}+ · ${p.passes}/${p.runs} runs`;
+  }
+
+  /** Called by the game when a run ends. */
+  function recordRun(score, pearls) {
+    s.pearls += pearls;
+    const id = s.selected, pet = s.owned[id], r = rule(pet.stage);
+    let evolved = null;
+    const passed = score >= r.score;
+    if (passed) {
+      pet.passes++;
+      if (pet.passes >= r.runs) {
+        pet.stage++; pet.passes = 0;
+        evolved = { id, from: pet.stage - 1, to: pet.stage };
+      }
+    }
+    save(); renderButton();
+    return { evolved, passed, text: progressText(id) };
+  }
+
+  function unowned() { return C.SPECIES.filter((sp) => !s.owned[sp.id]).map((sp) => sp.id); }
+  function hatch() {
+    const pool = unowned();
+    if (s.pearls < EGG_COST || !pool.length) return null;
+    const id = pool[Math.floor(Math.random() * pool.length)];
+    s.pearls -= EGG_COST;
+    s.owned[id] = { stage: 0, passes: 0 };
+    save();
+    return id;
+  }
+
+  // ---------- collection screen ----------
+  let viewing = 0, raf = 0;
+
+  function renderButton() {
+    $('pets-label').textContent = `Pets · ${s.pearls} pearl${s.pearls === 1 ? '' : 's'}`;
+  }
+
+  function renderGrid() {
+    const grid = $('pets-grid');
+    grid.textContent = '';
+    for (const sp of C.SPECIES) {
+      const pet = s.owned[sp.id];
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'tile' + (pet ? '' : ' locked') + (sp.id === s.selected ? ' selected' : '') + (sp.id === viewing ? ' viewing' : '');
+      const cv = document.createElement('canvas');
+      const label = document.createElement('span');
+      label.textContent = pet ? nameOf(sp.id, pet.stage) : '???';
+      b.append(cv, label);
+      b.setAttribute('aria-label', pet ? label.textContent : 'Undiscovered pet');
+      b.addEventListener('click', () => {
+        if (!s.owned[sp.id]) { msg('Hatch an egg to discover this pet.'); return; }
+        viewing = sp.id; msg(''); render();
+      });
+      grid.append(b);
+      C.renderTo(cv, sp, pet ? pet.stage : 0, { size: 54, silhouette: !pet });
+    }
+  }
+
+  function renderDetail() {
+    const pet = s.owned[viewing], sp = species(viewing);
+    $('pet-name').textContent = nameOf(viewing, pet.stage);
+    $('pet-stage').textContent = `Form ${pet.stage + 1} · ${sp.type}`;
+    const p = progress(viewing);
+    $('pet-progress').textContent = `Next form: score ${p.score}+ in a run`;
+    $('pet-bar-fill').style.width = Math.round((p.passes / p.runs) * 100) + '%';
+    $('pet-bar-text').textContent = `${p.passes} / ${p.runs} runs`;
+
+    // The line so far, then the unknown that comes next.
+    const line = $('pet-line');
+    line.textContent = '';
+    const first = Math.max(0, pet.stage - 3);
+    for (let st = first; st <= pet.stage + 1; st++) {
+      const unknown = st > pet.stage;
+      const slot = document.createElement('div');
+      slot.className = 'slot' + (st === pet.stage ? ' now' : '');
+      const cv = document.createElement('canvas');
+      const label = document.createElement('span');
+      label.textContent = unknown ? '???' : nameOf(viewing, st);
+      slot.append(cv, label);
+      line.append(slot);
+      C.renderTo(cv, sp, st, { size: 46, silhouette: unknown });
+      if (st <= pet.stage) { const arrow = document.createElement('i'); arrow.textContent = '›'; line.append(arrow); }
+    }
+    line.scrollLeft = line.scrollWidth;
+
+    const use = $('pet-use');
+    use.disabled = viewing === s.selected;
+    use.textContent = viewing === s.selected ? 'Swimming with you' : 'Swim with ' + nameOf(viewing, pet.stage);
+
+    const left = unowned().length, egg = $('pet-hatch');
+    egg.disabled = !left || s.pearls < EGG_COST;
+    egg.textContent = left ? `Hatch a mystery egg · ${EGG_COST} pearls` : 'Every pet discovered!';
+    $('pets-count').textContent = `${C.SPECIES.length - left} / ${C.SPECIES.length} discovered · ${s.pearls} pearls`;
+  }
+
+  function render() { renderGrid(); renderDetail(); renderButton(); }
+  function msg(text) { $('pets-msg').textContent = text || ''; }
+
+  function animate(now) {
+    const pet = s.owned[viewing];
+    C.renderTo($('pet-big'), species(viewing), pet.stage, { size: 132, t: now / 1000 });
+    raf = requestAnimationFrame(animate);
+  }
+
+  function open() {
+    viewing = s.selected; msg('');
+    document.body.classList.add('pets-open');
+    render();
+    cancelAnimationFrame(raf); raf = requestAnimationFrame(animate);
+  }
+  function close() {
+    document.body.classList.remove('pets-open');
+    cancelAnimationFrame(raf);
+  }
+
+  // ---------- evolution reveal ----------
+  let evoRaf = 0;
+  function showEvolution(ev) {
+    const sp = species(ev.id), cv = $('evo-canvas');
+    const oldName = nameOf(ev.id, ev.from), newName = nameOf(ev.id, ev.to);
+    const start = performance.now();
+    $('evo-title').textContent = `What? ${oldName} is changing…`;
+    $('evo-sub').textContent = '';
+    $('evo-ok').classList.add('hidden');
+    cv.classList.remove('revealed'); cv.classList.add('charging');
+    document.body.classList.add('evo-open');
+    let revealed = false;
+    const tick = (now) => {
+      const el = now - start;
+      if (!revealed && el > 1900) {
+        revealed = true;
+        cv.classList.remove('charging'); cv.classList.add('revealed');
+        $('evo-title').textContent = `${oldName} evolved into ${newName}!`;
+        $('evo-sub').textContent = `Form ${ev.to + 1} · what comes next is still a mystery`;
+        $('evo-ok').classList.remove('hidden');
+      }
+      C.renderTo(cv, sp, revealed ? ev.to : ev.from, { size: 180, t: now / 1000 });
+      evoRaf = requestAnimationFrame(tick);
+    };
+    cancelAnimationFrame(evoRaf); evoRaf = requestAnimationFrame(tick);
+  }
+  function closeEvolution() {
+    cancelAnimationFrame(evoRaf);
+    document.body.classList.remove('evo-open');
+  }
+
+  // ---------- wire up ----------
+  load();
+  renderButton();
+  $('pets-btn').addEventListener('click', open);
+  $('pets-close').addEventListener('click', close);
+  $('pet-use').addEventListener('click', () => { s.selected = viewing; save(); render(); });
+  $('pet-hatch').addEventListener('click', () => {
+    const id = hatch();
+    if (id === null) return;
+    viewing = id;
+    render();
+    msg(`The egg hatched… it's ${nameOf(id, 0)}!`);
+    $('pets-panel').scrollTop = 0;
+  });
+  $('evo-ok').addEventListener('click', closeEvolution);
+  for (const id of ['pets', 'evo']) $(id).addEventListener('pointerdown', (e) => e.stopPropagation());
+
+  window.Pets = {
+    current, recordRun, showEvolution, rule, open, close,
+    get state() { return s; },
+    get isBusy() { return /\b(pets|evo)-open\b/.test(document.body.className); },
+  };
+})();

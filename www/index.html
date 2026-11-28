@@ -82,6 +82,69 @@
   .divider { display: flex; align-items: center; gap: 10px; margin: 6px 0 14px; color: #8fc3d6; font-size: 12px; }
   .divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: rgba(255,255,255,0.18); }
   #auth-msg { min-height: 18px; margin: 4px 0 0; font-size: 13px; color: #ffe9a8; }
+
+  /* ---------- pets button ---------- */
+  #pets-btn {
+    position: fixed; z-index: 5;
+    top: calc(env(safe-area-inset-top, 0px) + 60px);
+    left: 50%; transform: translateX(-50%);
+    display: flex; align-items: center; gap: 8px;
+    padding: 7px 14px;
+    border: 1.5px solid rgba(255, 233, 168, 0.55); border-radius: 999px;
+    background: rgba(3, 30, 48, 0.72);
+    color: #ffe9a8; font: 700 14px inherit; font-family: inherit;
+    cursor: pointer; transition: opacity 0.2s; white-space: nowrap;
+  }
+  #pets-btn .pearl { width: 12px; height: 12px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff, #f6ecd0 55%, #c9b48a); }
+  body.playing #pets-btn, body.auth-open #pets-btn, body.pets-open #pets-btn, body.evo-open #pets-btn,
+  body.pets-open #account, body.evo-open #account { opacity: 0; pointer-events: none; }
+
+  /* ---------- collection screen ---------- */
+  #pets, #evo { position: fixed; inset: 0; z-index: 8; display: none; justify-content: center; background: rgba(2, 21, 33, 0.8); }
+  body.pets-open #pets { display: flex; }
+  body.evo-open #evo { display: flex; align-items: center; z-index: 9; }
+  #pets-panel {
+    box-sizing: border-box; width: min(100vw, 420px); height: 100%;
+    padding: calc(env(safe-area-inset-top, 0px) + 14px) 16px calc(env(safe-area-inset-bottom, 0px) + 20px);
+    overflow-y: auto; touch-action: pan-y; -webkit-overflow-scrolling: touch;
+    background: linear-gradient(#0d4c6b, #06283d); color: #fff; text-align: center;
+  }
+  .pets-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+  .pets-head h1 { margin: 0; font-size: 22px; color: #ffd0f4; }
+  .pets-head button { border: 0; background: rgba(255,255,255,0.14); color: #fff; font: 700 14px inherit; font-family: inherit; padding: 8px 14px; border-radius: 999px; cursor: pointer; }
+  #pets-count { font-size: 12px; color: #8fc3d6; margin: 0 0 6px; }
+  #pet-big { width: 132px; height: 132px; }
+  #pet-name { margin: 0; font-size: 24px; }
+  #pet-stage { margin: 2px 0 10px; font-size: 13px; color: #c9f4ff; text-transform: capitalize; }
+  #pet-progress { margin: 0 0 6px; font-size: 13px; color: #ffe9a8; }
+  .bar { position: relative; height: 20px; border-radius: 10px; background: rgba(0,0,0,0.35); overflow: hidden; margin-bottom: 12px; }
+  #pet-bar-fill { position: absolute; inset: 0 auto 0 0; width: 0; background: linear-gradient(90deg, #f08ad8, #ffd95e); transition: width 0.3s; }
+  #pet-bar-text { position: relative; font-size: 12px; font-weight: 700; line-height: 20px; }
+  #pet-line { display: flex; align-items: flex-start; justify-content: safe center; gap: 2px; overflow-x: auto; touch-action: pan-x; margin-bottom: 12px; }
+  #pet-line .slot { flex: none; width: 70px; display: flex; flex-direction: column; align-items: center; font-size: 10px; color: #c9f4ff; line-height: 1.2; }
+  #pet-line .slot canvas { width: 46px; height: 46px; border-radius: 12px; background: rgba(0,0,0,0.22); margin-bottom: 3px; }
+  #pet-line .slot.now canvas { outline: 2px solid #ffd95e; }
+  #pet-line i { flex: none; font-style: normal; color: #8fc3d6; line-height: 46px; }
+  #pets-msg { min-height: 18px; margin: 4px 0 8px; font-size: 13px; color: #9dffb0; }
+  #pets-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 4px; }
+  .tile { display: flex; flex-direction: column; align-items: center; padding: 4px 0 5px; border: 1.5px solid transparent; border-radius: 12px; background: rgba(0,0,0,0.22); color: #fff; font: 600 9.5px inherit; font-family: inherit; cursor: pointer; min-width: 0; }
+  .tile canvas { width: 54px; height: 54px; max-width: 100%; }
+  .tile span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 2px; box-sizing: border-box; }
+  .tile.locked { color: #6f9db0; }
+  .tile.viewing { border-color: rgba(255,255,255,0.7); }
+  .tile.selected { background: rgba(240, 138, 216, 0.28); }
+  .use { background: linear-gradient(#ff9fe0, #d86fd0); color: #3a1b52; }
+  .egg { background: linear-gradient(#ffe9a8, #f5c451); color: #4a3200; }
+
+  /* ---------- evolution reveal ---------- */
+  .evo-box { width: min(100vw, 420px); padding: 20px; box-sizing: border-box; text-align: center; color: #fff; }
+  #evo-canvas { width: 180px; height: 180px; }
+  #evo-canvas.charging { animation: charge 0.38s ease-in-out infinite alternate; }
+  #evo-canvas.revealed { animation: pop 0.6s cubic-bezier(.2,1.6,.4,1); }
+  @keyframes charge { from { filter: brightness(1); transform: scale(0.94); } to { filter: brightness(4) saturate(0); transform: scale(1.06); } }
+  @keyframes pop { from { filter: brightness(5); transform: scale(0.4); } to { filter: brightness(1); transform: scale(1); } }
+  #evo-title { margin: 8px 0 4px; font-size: 22px; color: #ffd0f4; }
+  #evo-sub { margin: 0 0 18px; min-height: 18px; font-size: 13px; color: #c9f4ff; }
   .hidden { display: none !important; }
 </style>
 </head>
@@ -92,6 +155,34 @@
   <span class="dot" id="account-avatar">?</span>
   <span class="name" id="account-name">Guest</span>
 </button>
+
+<button id="pets-btn" type="button"><span class="pearl"></span><span id="pets-label">Pets</span></button>
+
+<div id="pets" role="dialog" aria-modal="true" aria-label="Your pets">
+  <div id="pets-panel">
+    <div class="pets-head"><h1>Your pets</h1><button id="pets-close" type="button">Done</button></div>
+    <p id="pets-count"></p>
+    <canvas id="pet-big"></canvas>
+    <h2 id="pet-name"></h2>
+    <p id="pet-stage"></p>
+    <div id="pet-line"></div>
+    <p id="pet-progress"></p>
+    <div class="bar"><div id="pet-bar-fill"></div><div id="pet-bar-text"></div></div>
+    <button class="btn use" id="pet-use" type="button"></button>
+    <button class="btn egg" id="pet-hatch" type="button"></button>
+    <div id="pets-msg" role="status"></div>
+    <div id="pets-grid"></div>
+  </div>
+</div>
+
+<div id="evo" role="dialog" aria-modal="true" aria-labelledby="evo-title">
+  <div class="evo-box">
+    <canvas id="evo-canvas"></canvas>
+    <h1 id="evo-title"></h1>
+    <p id="evo-sub"></p>
+    <button class="btn use hidden" id="evo-ok" type="button">Continue</button>
+  </div>
+</div>
 
 <div id="auth" role="dialog" aria-modal="true" aria-labelledby="auth-title">
   <div class="sheet">
@@ -128,6 +219,8 @@
 </div>
 
 <script src="auth.js"></script>
+<script src="creatures.js"></script>
+<script src="pets.js"></script>
 <script src="game.js"></script>
 </body>
 </html>
