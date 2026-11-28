@@ -11,7 +11,8 @@
   const C = window.Creatures;
   const $ = (id) => document.getElementById(id);
   const KEY = 'jd_pets';
-  const EGG_COST = 10;
+  // Eggs get dearer with every pet you already own: 30, 50, 70 ... 590 for the last one.
+  function eggCost() { return 30 + 20 * (Object.keys(s.owned).length - 1); }
 
   // What it takes to evolve *from* a given form (0-based) to the next.
   function rule(stage) {
@@ -58,9 +59,9 @@
   function unowned() { return C.SPECIES.filter((sp) => !s.owned[sp.id]).map((sp) => sp.id); }
   function hatch() {
     const pool = unowned();
-    if (s.pearls < EGG_COST || !pool.length) return null;
+    if (s.pearls < eggCost() || !pool.length) return null;
     const id = pool[Math.floor(Math.random() * pool.length)];
-    s.pearls -= EGG_COST;
+    s.pearls -= eggCost();
     s.owned[id] = { stage: 0, passes: 0 };
     save();
     return id;
@@ -127,8 +128,8 @@
     use.textContent = viewing === s.selected ? 'Swimming with you' : 'Swim with ' + nameOf(viewing, pet.stage);
 
     const left = unowned().length, egg = $('pet-hatch');
-    egg.disabled = !left || s.pearls < EGG_COST;
-    egg.textContent = left ? `Hatch a mystery egg · ${EGG_COST} pearls` : 'Every pet discovered!';
+    egg.disabled = !left || s.pearls < eggCost();
+    egg.textContent = left ? `Hatch a mystery egg · ${eggCost()} pearls` : 'Every pet discovered!';
     $('pets-count').textContent = `${C.SPECIES.length - left} / ${C.SPECIES.length} discovered · ${s.pearls} pearls`;
   }
 
