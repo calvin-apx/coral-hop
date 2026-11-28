@@ -92,7 +92,7 @@
     death: { label: 'Death match', blurb: 'Death match · 8 pets · 1 survivor', rivals: 7, allies: 0, bonus: 3 },
   };
   const BOT_NAMES = ['Mako', 'Rin', 'Tide', 'Juno', 'Kai', 'Nori', 'Sol', 'Reef', 'Ola', 'Zed', 'Miso', 'Bex', 'Tavi', 'Lumi', 'Oki', 'Dune'];
-  const FIGHT_SCALE = 0.8;
+  const FIGHT_SCALE = 1;
   const BOT_X = [-34, 30, -58, 54, -16, 76, -78];
   let mode = 'solo', match = null;
   let fights = { duel: 0, team: 0, death: 0 };
@@ -687,7 +687,7 @@
   function drawBots() {
     if (!match) return;
     // In a fight every pet, yours included, is drawn at FIGHT_SCALE.
-    const size = FIGHT_SCALE, up = 0;
+    const size = FIGHT_SCALE, up = Math.round((FIGHT_SCALE - 0.8) * 35); // name tags sit higher on bigger pets
     for (const b of match.bots) {
       if (b.x < -50) continue;
       ctx.save();
