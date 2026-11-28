@@ -1,0 +1,167 @@
+/* Jelly Drift — sign-in.
+ *
+ * Standard mobile-game pattern: social sign-in (Google / Facebook, plus Apple on
+ * iOS) with a "Play as guest" escape hatch, asked once on first launch and
+ * reachable later from the account chip.
+ *
+ * On a phone the buttons call the native Firebase Authentication plugin
+ * (@capacitor-firebase/authentication) through the Capacitor bridge. In a plain
+ * desktop browser there is no native bridge, so only guest play is available.
+ */
+(() => {
+  'use strict';
+
+  const $ = (id) => document.getElementById(id);
+  const cap = window.Capacitor;
+  const isNative = !!(cap && cap.isNativePlatform && cap.isNativePlatform());
+  const platform = cap && cap.getPlatform ? cap.getPlatform() : 'web';
+  const plugin = () => (isNative && cap.Plugins ? cap.Plugins.FirebaseAuthentication : null);
+
+  const KEY = 'jd_session';
+  let session = null; // { mode: 'guest' } | { mode: 'user', uid, name, email, photo, provider }
+
+  function load() {
+    try { session = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { session = null; }
+  }
+  function save() {
+    try {
+      if (session) localStorage.setItem(KEY, JSON.stringify(session));
+      else localStorage.removeItem(KEY);
+    } catch (e) {}
+  }
+
+  const PROVIDER_NAMES = { 'google.com': 'Google', 'facebook.com': 'Facebook', 'apple.com': 'Apple' };
+
+  function toSession(user, providerId) {
+    return {
+      mode: 'user',
+      uid: user.uid,
+      name: user.displayName || (user.email ? user.email.split('@')[0] : 'Player'),
+      email: user.email || '',
+      photo: user.photoUrl || '',
+      provider: providerId,
+    };
+  }
+
+  // ---------- UI ----------
+  function msg(text) { $('auth-msg').textContent = text || ''; }
+
+  function renderChip() {
+    const signedIn = session && session.mode === 'user';
+    const name = signedIn ? session.name : 'Guest · Sign in';
+    $('account-name').textContent = name;
+    const old = $('account-avatar');
+    let el;
+    if (signedIn && session.photo) {
+      el = document.createElement('img');
+      el.src = session.photo; el.alt = '';
+      el.referrerPolicy = 'no-referrer';
+    } else {
+      el = document.createElement('span');
+      el.className = 'dot';
+      el.textContent = signedIn ? session.name.charAt(0).toUpperCase() : '?';
+    }
+    el.id = 'account-avatar';
+    old.replaceWith(el);
+  }
+
+  function open() {
+    const signedIn = session && session.mode === 'user';
+    $('auth-signin').classList.toggle('hidden', signedIn);
+    $('auth-profile').classList.toggle('hidden', !signedIn);
+    if (signedIn) {
+      $('profile-name').textContent = session.name;
+      const via = PROVIDER_NAMES[session.provider] || 'your account';
+      $('profile-detail').textContent = (session.email ? session.email + ' · ' : '') + 'Signed in with ' + via;
+    }
+    msg('');
+    document.body.classList.add('auth-open');
+  }
+  function close() { document.body.classList.remove('auth-open'); }
+
+  function busy(on) {
+    for (const b of document.querySelectorAll('#auth .btn')) b.disabled = on;
+  }
+
+  // ---------- actions ----------
+  async function signIn(providerId) {
+    const p = plugin();
+    const label = PROVIDER_NAMES[providerId];
+    if (!p) {
+      msg(label + ' sign-in works in the installed phone app. Play as guest here.');
+      return;
+    }
+    const method = { 'google.com': 'signInWithGoogle', 'facebook.com': 'signInWithFacebook', 'apple.com': 'signInWithApple' }[providerId];
+    busy(true); msg('Opening ' + label + '…');
+    try {
+      const result = await p[method]();
+      if (!result || !result.user) throw new Error('No account returned');
+      session = toSession(result.user, providerId);
+      save(); renderChip(); close();
+    } catch (err) {
+      const text = String((err && (err.message || err.code)) || err);
+      // Backing out of the provider's own screen is not an error worth shouting about.
+      msg(/cancel/i.test(text) ? 'Sign-in cancelled.' : 'Could not sign in with ' + label + '. Please try again.');
+      console.warn('[auth] ' + providerId + ' sign-in failed:', text);
+    } finally {
+      busy(false);
+    }
+  }
+
+  function playAsGuest() {
+    session = { mode: 'guest' };
+    save(); renderChip(); close();
+  }
+
+  async function signOut() {
+    busy(true);
+    try { const p = plugin(); if (p) await p.signOut(); } catch (e) { console.warn('[auth] sign-out failed:', e); }
+    busy(false);
+    session = null;
+    save(); renderChip(); open();
+  }
+
+  // Trust the native layer over our cached copy: the account may have been
+  // signed out or removed since the last launch.
+  async function reconcile() {
+    const p = plugin();
+    if (!p) return;
+    try {
+      const { user } = await p.getCurrentUser();
+      if (user) {
+        const providerId = (session && session.provider) ||
+          (user.providerData && user.providerData[0] && user.providerData[0].providerId) || '';
+        session = toSession(user, providerId);
+      } else if (session && session.mode === 'user') {
+        session = null;
+      }
+      save(); renderChip();
+      if (!session) open();
+    } catch (e) { console.warn('[auth] could not read current user:', e); }
+  }
+
+  // ---------- wire up ----------
+  // Apple requires its own sign-in wherever other social logins are offered on iOS.
+  if (platform === 'ios') $('btn-apple').classList.remove('hidden');
+
+  $('btn-google').addEventListener('click', () => signIn('google.com'));
+  $('btn-facebook').addEventListener('click', () => signIn('facebook.com'));
+  $('btn-apple').addEventListener('click', () => signIn('apple.com'));
+  $('btn-guest').addEventListener('click', playAsGuest);
+  $('btn-close').addEventListener('click', close);
+  $('btn-signout').addEventListener('click', signOut);
+  $('account').addEventListener('click', open);
+  // Keep taps on the sheet from reaching the game underneath.
+  $('auth').addEventListener('pointerdown', (e) => e.stopPropagation());
+
+  load();
+  renderChip();
+  if (!session) open();
+  reconcile();
+
+  window.JellyAuth = {
+    get session() { return session; },
+    get isOpen() { return document.body.classList.contains('auth-open'); },
+    open, close,
+  };
+})();

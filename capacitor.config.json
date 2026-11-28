@@ -1,0 +1,23 @@
+{
+  "appId": "com.example.jellydrift",
+  "appName": "Jelly Drift",
+  "webDir": "www",
+  "backgroundColor": "#021521",
+  "android": {
+    "backgroundColor": "#021521"
+  },
+  "ios": {
+    "backgroundColor": "#021521",
+    "contentInset": "never"
+  },
+  "plugins": {
+    "FirebaseAuthentication": {
+      "skipNativeAuth": false,
+      "providers": [
+        "google.com",
+        "facebook.com",
+        "apple.com"
+      ]
+    }
+  }
+}

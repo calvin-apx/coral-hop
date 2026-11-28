@@ -1,0 +1,19 @@
+{
+  "name": "jelly-drift",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Jelly Drift — a one-tap reef flyer for iOS and Android",
+  "scripts": {
+    "start": "node serve.js",
+    "sync": "cap sync",
+    "android": "cap sync android && cap open android",
+    "ios": "cap sync ios && cap open ios"
+  },
+  "dependencies": {
+    "@capacitor-firebase/authentication": "^8.6.0",
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/cli": "^8.6.3",
+    "@capacitor/core": "^8.6.3",
+    "@capacitor/ios": "^8.6.3"
+  }
+}
