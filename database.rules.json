@@ -1,0 +1,19 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "open": {
+      "$mode": {
+        ".read": "auth != null",
+        ".write": "auth != null"
+      }
+    },
+    "rooms": {
+      ".read": "auth != null",
+      ".indexOn": ["ts"],
+      "$room": {
+        ".write": "auth != null"
+      }
+    }
+  }
+}

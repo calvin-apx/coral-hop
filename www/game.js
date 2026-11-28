@@ -124,7 +124,90 @@
         phase: Math.random() * 6,
       });
     }
-    return { bots, over: false, result: null, endedAt: 0, spectate: 0 };
+    return { bots, over: false, result: null, endedAt: 0, spectate: 0, dist: 0 };
+  }
+
+  // ---------- real-player fights ----------
+  // When Online is enabled, tapping to fight first looks for real players.
+  // Each one takes a bot's place in match.bots (remote: true) and is driven by
+  // what their own phone publishes. Empty spots stay computer players, run by
+  // the room's host and published the same way.
+  const Online = window.Online;
+  const FIRST_REEF = 560, SEND_EVERY = 0.12, STALE = 4;
+  let net = null; // { phase: 'search' | 'count' | 'live', count, cap, startAt, real, local, sentAt }
+  let guestName = '';
+  function seeded(a) {
+    return () => {
+      a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function playerName() {
+    let u = window.JellyAuth && window.JellyAuth.session;
+    if (typeof u === 'function') u = u();
+    const first = u && u.mode === 'user' && u.name ? String(u.name).trim().split(/\s+/)[0].slice(0, 12) : '';
+    if (!guestName) guestName = 'Guest' + (100 + Math.floor(Math.random() * 900));
+    return first || guestName;
+  }
+  function onlineMatch(info) {
+    const me = info.roster.find((r) => r.id === Online.uid);
+    const all = window.Creatures.SPECIES, bots = [];
+    for (const r of info.roster) {
+      if (r === me) continue;
+      const i = bots.length, home = JELLY_X + BOT_X[i % BOT_X.length];
+      bots.push({
+        id: r.id, name: r.name, human: !r.bot, remote: !(r.bot && info.host === Online.uid),
+        ally: mode === 'team' && r.team === me.team,
+        x: home, home, y: H * 0.45, ty: H * 0.45, d: null, vy: 0, squash: 0, tilt: 0,
+        alive: true, deadAt: 0, score: 0, lastN: -1, aim: 0, aimN: -1, seen: 0,
+        sp: all[r.pet.id % all.length], stage: r.pet.stage,
+        slip: 0.02 + Math.random() * 0.07, phase: i * 0.9,
+      });
+    }
+    return { bots, over: false, result: null, endedAt: 0, spectate: 0, dist: 0, online: true, rng: seeded(info.seed) };
+  }
+  function search() {
+    const m = MODES[mode], cap = m.rivals + m.allies + 1, pet = window.Pets.current();
+    const all = window.Creatures.SPECIES, names = BOT_NAMES.slice().sort(() => Math.random() - 0.5);
+    net = { phase: 'search', count: 1, cap };
+    document.body.classList.add('searching');
+    Online.find(mode, cap, { name: playerName(), pet: { id: pet.sp.id, stage: pet.stage } }, {
+      lobby(n) { if (net && net.phase === 'search') net.count = n; },
+      bot: (i) => ({ name: names[i], pet: { id: Math.floor(Math.random() * all.length), stage: Math.max(0, pet.stage + Math.floor(Math.random() * 3) - 1) } }),
+      start(info) {
+        match = onlineMatch(info);
+        net = { phase: 'count', startAt: info.at, real: info.roster.filter((r) => !r.bot).length - 1, sentAt: 0 };
+        document.body.classList.remove('searching'); document.body.classList.add('playing');
+      },
+      none() { // nobody around: fight the computer rivals already on screen
+        net = { phase: 'count', startAt: Online.now() + 2500, real: 0, local: true };
+        document.body.classList.remove('searching'); document.body.classList.add('playing');
+      },
+      state(id, v) {
+        const b = match && match.online && match.bots.find((x) => x.id === id && x.remote);
+        if (!b) return;
+        b.ty = v.y; b.d = v.d; b.score = v.s; b.seen = time;
+        if (!v.a && b.alive) botDie(b);
+      },
+    });
+  }
+  function cancelSearch() {
+    if (!net || net.phase !== 'search') return;
+    Online.cancel(); net = null;
+    document.body.classList.remove('searching');
+  }
+  function publish() {
+    if (!net || net.phase !== 'live' || !match || time - net.sentAt < SEND_EVERY) return;
+    if (match.over && !match.keep && time - match.endedAt > 2) return;
+    net.sentAt = time;
+    const out = {};
+    out[Online.uid] = { y: Math.round(jelly.y), d: Math.round(match.dist), s: score, a: state === PLAY || won ? 1 : 0 };
+    for (const b of match.bots) {
+      if (!b.remote) out[b.id] = { y: Math.round(b.y), d: Math.round(b.alive ? match.dist : b.dd), s: b.score, a: b.alive ? 1 : 0 };
+    }
+    Online.send(out);
   }
   function teamTotals() {
     let us = score, them = 0;
@@ -132,7 +215,7 @@
     return { us, them };
   }
   function botDie(b) {
-    b.alive = false; b.deadAt = time;
+    b.alive = false; b.deadAt = time; b.dd = match.dist;
     burst(b.x, b.y, b.ally ? '#9fe8ff' : '#ffb59f', 8);
   }
 
@@ -141,7 +224,16 @@
     for (const b of match.bots) {
       b.squash = Math.max(0, b.squash - dt * 4);
       if (state === READY) { b.y = H * 0.45 + Math.sin(time * 2.2 + b.phase) * 9; continue; }
-      if (b.alive && match.over) { b.tilt *= 0.9; b.y += Math.sin(time * 2.2 + b.phase) * 0.2; continue; }
+      if (b.alive && match.over && !match.keep) { b.tilt *= 0.9; b.y += Math.sin(time * 2.2 + b.phase) * 0.2; continue; }
+      if (b.remote && b.alive) { // a real player (or a bot the host runs): follow what they publish
+        const py = b.y;
+        b.y += (b.ty - b.y) * Math.min(1, dt * 14);
+        const lean = Math.max(-1, Math.min(1, (b.y - py) / (dt || 0.016) / MAX_FALL));
+        b.tilt += (lean * 0.5 - b.tilt) * Math.min(1, dt * 8);
+        if (b.d != null) b.x += (b.home + b.d - match.dist - b.x) * Math.min(1, dt * 10);
+        if (time - b.seen > STALE) botDie(b); // gone quiet: closed the game or lost signal
+        continue;
+      }
       b.vy = Math.min(MAX_FALL, b.vy + GRAVITY * dt);
       b.y += b.vy * dt;
       b.tilt += ((b.vy / MAX_FALL) * 0.5 - b.tilt) * Math.min(1, dt * 8);
@@ -206,6 +298,7 @@
   }
   function win() {
     state = DEAD; won = true; deadAt = time;
+    if (net) net.sentAt = -9;
     document.body.classList.remove('playing');
     sfx.pearl(); buzz(30);
     burst(JELLY_X, jelly.y, '#ffe98a', 24);
@@ -216,6 +309,8 @@
   const rand = (a, b) => a + Math.random() * (b - a);
 
   function reset() {
+    if (net) { Online.leave(); net = null; }
+    document.body.classList.remove('searching');
     jelly = { y: H * 0.45, vy: 0, squash: 0, tilt: 0 };
     reefs = [];
     pearls = [];
@@ -232,19 +327,25 @@
     match = newMatch();
   }
 
-  function speed() { return Math.min(SPEED_MAX, SPEED_START + score * 2.2); }
-  function gapSize() { return Math.max(GAP_MIN, GAP_START - score * 1.3); }
+  // Solo and bot fights get harder with your score. Online everyone must face
+  // the same reef at the same pace, so there it follows distance swum instead.
+  function pace() { return match && match.online ? Math.max(0, (match.dist - (FIRST_REEF - JELLY_X)) / SPACING) * 1.9 : score; }
+  function speed() { return Math.min(SPEED_MAX, SPEED_START + pace() * 2.2); }
+  function gapSize() { return Math.max(GAP_MIN, GAP_START - (match && match.online ? reefCount * 1.9 : score) * 1.3); }
 
   function spawnReef(x) {
+    // Online fights draw from the room's shared seed so every player gets the same reef.
+    const R = match && match.rng ? match.rng : Math.random;
+    const between = (a, b) => a + R() * (b - a);
     const gap = gapSize();
     const margin = 70;
-    const gy = rand(margin + gap / 2, FLOOR - margin - gap / 2);
-    const hue = [330, 12, 280, 195][Math.floor(Math.random() * 4)];
-    const r = { x, gy, gap, hue, passed: false, seed: Math.random() * 100, n: reefCount++ };
+    const gy = between(margin + gap / 2, FLOOR - margin - gap / 2);
+    const hue = [330, 12, 280, 195][Math.floor(R() * 4)];
+    const r = { x, gy, gap, hue, passed: false, seed: R() * 100, n: reefCount++ };
     reefs.push(r);
     // A pearl floats midway to the next reef, off the easy line, every so often.
-    if (reefs.length > 1 && Math.random() < 0.45) {
-      pearls.push({ x: x - SPACING / 2 + REEF_W / 2, y: rand(110, FLOOR - 110), got: false });
+    if (r.n > 0 && R() < 0.45) {
+      pearls.push({ x: x - SPACING / 2 + REEF_W / 2, y: between(110, FLOOR - 110), got: false });
     }
   }
 
@@ -264,16 +365,21 @@
   function press() {
     if (/\b(auth|pets|evo|fight)-open\b/.test(document.body.className)) return;
     audio();
+    if (net && net.phase !== 'live') return; // looking for players, or counting down
     if (state === READY) {
-      state = PLAY;
-      document.body.classList.add('playing');
-      spawnReef(W + 80);
-      pulse();
+      if (match && Online.enabled) search(); else begin();
     } else if (state === PLAY) {
       pulse();
     } else if (state === DEAD && time - deadAt > 0.6 && (!match || (match.over && time - match.endedAt > 0.8))) {
       reset();
     }
+  }
+  function begin() {
+    state = PLAY;
+    document.body.classList.add('playing');
+    if (match) for (const b of match.bots) b.seen = time;
+    spawnReef(match && match.online ? FIRST_REEF : W + 80);
+    pulse();
   }
   function pulse() {
     jelly.vy = PULSE;
@@ -294,6 +400,7 @@
     state = DEAD;
     document.body.classList.remove('playing');
     deadAt = time;
+    if (net) net.sentAt = -9; // tell the others right away
     flash = 1;
     sfx.hit();
     buzz(60);
@@ -310,6 +417,7 @@
   function advanceWorld(dt) {
     const v = speed();
     scroll += v * dt;
+    if (match) match.dist += v * dt;
     for (const r of reefs) r.x -= v * dt;
     for (const p of pearls) p.x -= v * dt;
     while (reefs.length && reefs[0].x < -REEF_W - 120) reefs.shift();
@@ -343,6 +451,10 @@
       jelly.y = H * 0.45 + Math.sin(time * 2.2) * 9;
       scroll += SPEED_START * dt;
       if (match) updateBots(dt, false);
+      if (net && net.phase === 'count' && Online.now() >= net.startAt) {
+        if (net.local) net = null; else net.phase = 'live';
+        begin();
+      }
       return;
     }
 
@@ -358,13 +470,21 @@
     if (state === DEAD) {
       if (!won && jelly.y > FLOOR - JELLY_R) { jelly.y = FLOOR - JELLY_R; jelly.vy = 0; }
       if (!match) return;
-      if (match.over) { updateBots(dt, false); return; }
-      // The player is out but the fight isn't decided: play it out, sped up.
-      for (let i = 0; i < 3 && !match.over; i++) {
+      if (match.over) {
+        // A host keeps running its computer players while real players still swim.
+        match.keep = !!match.online && time - match.endedAt < 90 &&
+          match.bots.some((b) => !b.remote && b.alive) && match.bots.some((b) => b.human && b.alive);
+        if (match.keep) advanceWorld(dt);
+        updateBots(dt, match.keep);
+        return;
+      }
+      // The player is out but the fight isn't decided: play it out (sped up
+      // against bots; real players are watched at their real pace).
+      for (let i = 0; i < (match.online ? 1 : 3) && !match.over; i++) {
         advanceWorld(dt); updateBots(dt, true); checkMatch();
       }
       match.spectate += dt;
-      if (!match.over && match.spectate > 20) {
+      if (!match.over && match.spectate > (match.online ? 60 : 20)) {
         for (const b of match.bots) if (b.alive) botDie(b);
         checkMatch();
       }
@@ -573,7 +693,7 @@
       if (b.alive) {
         ctx.fillStyle = b.ally ? '#7fe3ff' : '#ff8a70';
         ctx.beginPath(); ctx.moveTo(-5, -33); ctx.lineTo(5, -33); ctx.lineTo(0, -26); ctx.closePath(); ctx.fill();
-        if (mode !== 'death') {
+        if (mode !== 'death' || b.human) {
           ctx.font = '700 10px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
           ctx.fillText(b.name, 0, -37);
         }
@@ -635,12 +755,22 @@
     } else if (state === READY) {
       text('Jelly Drift', cx, 190, 46, '#ffd0f4');
       text(MODES[mode].blurb, cx, 228, match ? 14 : 16, match ? '#ffe9a8' : '#c9f4ff', match ? 700 : 600);
-      const a = 0.6 + 0.4 * Math.sin(time * 4);
-      ctx.globalAlpha = a;
-      text(match ? 'Tap to fight' : 'Tap to swim', cx, H * 0.66, 24, '#fff');
-      ctx.globalAlpha = 1;
-      text('Slip through the coral · grab pearls for +2', cx, H * 0.66 + 34, 13, '#c9f4ff', 600);
-      if (best > 0) text('Best ' + best, cx, H * 0.66 + 66, 16, '#ffe9a8', 700);
+      if (net && net.phase === 'search') {
+        text('Finding players…', cx, H * 0.66, 24, '#fff');
+        text(net.count + ' of ' + net.cap + ' players here', cx, H * 0.66 + 34, 16, '#ffe9a8', 700);
+        text('Empty spots are filled by computer players', cx, H * 0.66 + 60, 13, '#c9f4ff', 600);
+      } else if (net && net.phase === 'count') {
+        text(String(Math.max(1, Math.ceil((net.startAt - Online.now()) / 1000))), cx, H * 0.66 - 6, 54, '#fff');
+        text(net.real ? 'Against ' + net.real + ' real player' + (net.real === 1 ? '' : 's') : 'No players online right now', cx, H * 0.66 + 40, 16, '#ffe9a8', 700);
+        if (!net.real) text('Fighting computer rivals instead', cx, H * 0.66 + 64, 13, '#c9f4ff', 600);
+      } else {
+        const a = 0.6 + 0.4 * Math.sin(time * 4);
+        ctx.globalAlpha = a;
+        text(!match ? 'Tap to swim' : Online.enabled ? 'Tap to find players' : 'Tap to fight', cx, H * 0.66, 24, '#fff');
+        ctx.globalAlpha = 1;
+        text('Slip through the coral · grab pearls for +2', cx, H * 0.66 + 34, 13, '#c9f4ff', 600);
+        if (best > 0) text('Best ' + best, cx, H * 0.66 + 66, 16, '#ffe9a8', 700);
+      }
     } else {
       const t = Math.min(1, (time - deadAt) * 2.5);
       const py = 150 + (1 - t) * (1 - t) * -200;
@@ -703,6 +833,7 @@
     const dt = Math.min(0.033, (t - lastT) / 1000 || 0);
     lastT = t;
     update(dt);
+    publish();
     draw();
     requestAnimationFrame(frame);
   }
@@ -711,6 +842,9 @@
   const $ = (id) => document.getElementById(id);
   function renderFightMenu() {
     $('fight-label').textContent = 'Mode · ' + MODES[mode].label;
+    $('fight-note').textContent = 'In a fight everyone swims the same reef at once. ' + (Online.enabled
+      ? 'You are matched with real players when any are online; computer players fill the empty spots.'
+      : 'Rivals are computer players.');
     for (const b of document.querySelectorAll('#fight [data-mode]')) {
       const m = b.dataset.mode;
       b.classList.toggle('current', m === mode);
@@ -724,10 +858,14 @@
     b.addEventListener('click', () => { setMode(b.dataset.mode); document.body.classList.remove('fight-open'); });
   }
 
+  $('net-cancel').addEventListener('click', cancelSearch);
+  $('net-cancel').addEventListener('pointerdown', (e) => e.stopPropagation());
+  Online.ready.then(renderFightMenu);
+
   reset();
   renderFightMenu();
   requestAnimationFrame(frame);
 
   // Test hook (harmless in production).
-  window.__jelly = { get state() { return state; }, get score() { return score; }, get y() { return jelly.y; }, get reefs() { return reefs; }, get match() { return match; }, get mode() { return mode; }, get won() { return won; }, setMode, press };
+  window.__jelly = { get state() { return state; }, get score() { return score; }, get y() { return jelly.y; }, get reefs() { return reefs; }, get match() { return match; }, get mode() { return mode; }, get won() { return won; }, get net() { return net; }, get jelly() { return jelly; }, setMode, press };
 })();

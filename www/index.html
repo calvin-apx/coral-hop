@@ -125,6 +125,19 @@
   .mode small { font-size: 12px; color: #ffe9a8; white-space: nowrap; }
   .mode.current { border-color: #ffb59f; background: rgba(255, 138, 112, 0.2); }
 
+  /* ---------- looking for players ---------- */
+  #net-cancel {
+    position: fixed; z-index: 5; display: none;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 54px);
+    left: 50%; transform: translateX(-50%);
+    padding: 10px 26px;
+    border: 1.5px solid rgba(255,255,255,0.5); border-radius: 999px;
+    background: rgba(3, 30, 48, 0.72);
+    color: #fff; font: 700 15px inherit; font-family: inherit; cursor: pointer;
+  }
+  body.searching #net-cancel { display: block; }
+  body.searching #fight-btn, body.searching #pets-btn, body.searching #account { opacity: 0; pointer-events: none; }
+
   /* ---------- collection screen ---------- */
   #pets, #evo { position: fixed; inset: 0; z-index: 8; display: none; justify-content: center; background: rgba(2, 21, 33, 0.8); }
   body.pets-open #pets { display: flex; }
@@ -186,10 +199,12 @@
 
 <button id="fight-btn" type="button"><span id="fight-label">Mode</span></button>
 
+<button id="net-cancel" type="button">Cancel</button>
+
 <div id="fight" role="dialog" aria-modal="true" aria-labelledby="fight-title">
   <div class="sheet">
     <h1 id="fight-title">Choose your swim</h1>
-    <p>In a fight everyone swims the same reef at once. Rivals are computer-controlled for now.</p>
+    <p id="fight-note">In a fight everyone swims the same reef at once.</p>
     <button class="btn mode" data-mode="solo" type="button"><div><b>Solo swim</b><span>Just you and the reef</span></div></button>
     <button class="btn mode" data-mode="duel" type="button"><div><b>1 vs 1</b><span>Outlast one rival</span></div><small></small></button>
     <button class="btn mode" data-mode="team" type="button"><div><b>Team fight</b><span>3 vs 3 · best combined score</span></div><small></small></button>
@@ -260,6 +275,8 @@
 <script src="auth.js"></script>
 <script src="creatures.js"></script>
 <script src="pets.js"></script>
+<script src="firebase-config.js"></script>
+<script src="online.js"></script>
 <script src="game.js"></script>
 </body>
 </html>
