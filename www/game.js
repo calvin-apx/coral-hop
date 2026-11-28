@@ -685,6 +685,8 @@
 
   function drawBots() {
     if (!match) return;
+    // Rivals are full size, except in a death match where 8 pets share the screen.
+    const size = mode === 'death' ? 0.8 : 1, up = mode === 'death' ? 0 : 7;
     for (const b of match.bots) {
       if (b.x < -50) continue;
       ctx.save();
@@ -692,14 +694,14 @@
       ctx.globalAlpha = b.alive ? 0.85 : 0.5;
       if (b.alive) {
         ctx.fillStyle = b.ally ? '#7fe3ff' : '#ff8a70';
-        ctx.beginPath(); ctx.moveTo(-5, -33); ctx.lineTo(5, -33); ctx.lineTo(0, -26); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(-5, -33 - up); ctx.lineTo(5, -33 - up); ctx.lineTo(0, -26 - up); ctx.closePath(); ctx.fill();
         if (mode !== 'death' || b.human) {
           ctx.font = '700 10px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
-          ctx.fillText(b.name, 0, -37);
+          ctx.fillText(b.name, 0, -37 - up);
         }
       }
       ctx.rotate(b.alive ? b.tilt : Math.PI * 0.9 * Math.min(1, (time - b.deadAt) * 2));
-      window.Creatures.draw(ctx, b.sp, b.stage, time + b.phase, { squash: b.squash, tilt: b.tilt, dead: !b.alive, scale: 0.8 });
+      window.Creatures.draw(ctx, b.sp, b.stage, time + b.phase, { squash: b.squash, tilt: b.tilt, dead: !b.alive, scale: size });
       ctx.restore();
     }
     if (state === READY) {
