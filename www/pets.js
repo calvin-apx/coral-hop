@@ -202,6 +202,7 @@
 
   window.Pets = {
     current, recordRun, showEvolution, rule, open, close,
+    addPearls(n) { s.pearls += n; save(); renderButton(); },
     get state() { return s; },
     get isBusy() { return /\b(pets|evo)-open\b/.test(document.body.className); },
   };

@@ -80,6 +80,127 @@
   let state = READY;
   let time = 0;
   let jelly, reefs, pearls, bubbles, sparks, score, scroll, deadAt, newBest, flash, runPearls, runResult;
+  let reefCount = 0, won = false;
+
+  // ---------- fights ----------
+  // Everyone swims the same reef at once. Rivals are computer-controlled for
+  // now; each bot below is the seam where a real player's inputs will plug in.
+  const MODES = {
+    solo: { label: 'Solo swim', blurb: 'a reef adventure' },
+    duel: { label: '1 vs 1', blurb: '1 vs 1 · last pet swimming wins', rivals: 1, allies: 0, bonus: 3 },
+    team: { label: 'Team fight', blurb: 'Team fight · 3 vs 3 · best total wins', rivals: 3, allies: 2, bonus: 4 },
+    death: { label: 'Death match', blurb: 'Death match · 8 pets · 1 survivor', rivals: 7, allies: 0, bonus: 6 },
+  };
+  const BOT_NAMES = ['Mako', 'Rin', 'Tide', 'Juno', 'Kai', 'Nori', 'Sol', 'Reef', 'Ola', 'Zed', 'Miso', 'Bex', 'Tavi', 'Lumi', 'Oki', 'Dune'];
+  const BOT_X = [-34, 30, -58, 54, -16, 76, -78];
+  let mode = 'solo', match = null;
+  let fights = { duel: 0, team: 0, death: 0 };
+  try {
+    const m = localStorage.getItem('jd_mode'); if (MODES[m]) mode = m;
+    Object.assign(fights, JSON.parse(localStorage.getItem('jd_fights') || '{}'));
+  } catch (e) {}
+  function saveFights() { try { localStorage.setItem('jd_fights', JSON.stringify(fights)); localStorage.setItem('jd_mode', mode); } catch (e) {} }
+
+  function newMatch() {
+    const m = MODES[mode];
+    if (!m.rivals) return null;
+    const mine = window.Pets.current().stage;
+    const names = BOT_NAMES.slice().sort(() => Math.random() - 0.5);
+    const all = window.Creatures.SPECIES;
+    const bots = [];
+    for (let i = 0; i < m.allies + m.rivals; i++) {
+      bots.push({
+        name: names[i], ally: i < m.allies,
+        x: JELLY_X + BOT_X[i], y: H * 0.45, vy: 0, squash: 0, tilt: 0,
+        alive: true, deadAt: 0, score: 0, lastN: -1, aim: 0, aimN: -1,
+        sp: all[Math.floor(Math.random() * all.length)],
+        stage: Math.max(0, mine + Math.floor(Math.random() * 3) - 1),
+        slip: 0.04 + Math.random() * 0.1, // chance to misjudge any one gap
+        phase: Math.random() * 6,
+      });
+    }
+    return { bots, over: false, result: null, endedAt: 0, spectate: 0 };
+  }
+  function teamTotals() {
+    let us = score, them = 0;
+    for (const b of match.bots) { if (b.ally) us += b.score; else them += b.score; }
+    return { us, them };
+  }
+  function botDie(b) {
+    b.alive = false; b.deadAt = time;
+    burst(b.x, b.y, b.ally ? '#9fe8ff' : '#ffb59f', 8);
+  }
+
+  function updateBots(dt, moving) {
+    const R = JELLY_R - 2;
+    for (const b of match.bots) {
+      b.squash = Math.max(0, b.squash - dt * 4);
+      if (state === READY) { b.y = H * 0.45 + Math.sin(time * 2.2 + b.phase) * 9; continue; }
+      if (b.alive && match.over) { b.tilt *= 0.9; b.y += Math.sin(time * 2.2 + b.phase) * 0.2; continue; }
+      b.vy = Math.min(MAX_FALL, b.vy + GRAVITY * dt);
+      b.y += b.vy * dt;
+      b.tilt += ((b.vy / MAX_FALL) * 0.5 - b.tilt) * Math.min(1, dt * 8);
+      if (!b.alive) {
+        if (b.y > FLOOR - JELLY_R) { b.y = FLOOR - JELLY_R; b.vy = 0; }
+        if (moving) b.x -= speed() * dt;
+        continue;
+      }
+      const target = reefs.find((f) => f.x + REEF_W > b.x - R);
+      if (target && b.aimN !== target.n) {
+        b.aimN = target.n;
+        const fumble = Math.random() < b.slip + target.n * 0.004;
+        b.aim = target.gy + 20 + rand(-10, 10) + (fumble ? (Math.random() < 0.5 ? -1 : 1) * rand(70, 110) : 0);
+      }
+      if (b.y > (target ? b.aim : H * 0.45) && b.vy > -260) { b.vy = PULSE; b.squash = 1; }
+      if (b.y - R < 0) { b.y = R; b.vy = 0; }
+      if (b.y + R > FLOOR) { b.y = FLOOR - R; botDie(b); continue; }
+      for (const f of reefs) {
+        if (f.n > b.lastN && f.x + REEF_W < b.x - R) { b.lastN = f.n; b.score++; }
+        const nx = Math.max(f.x, Math.min(b.x, f.x + REEF_W)), dx = nx - b.x;
+        if (Math.abs(dx) < R) {
+          const reach = Math.sqrt(R * R - dx * dx);
+          if (b.y - reach < f.gy - f.gap / 2 || b.y + reach > f.gy + f.gap / 2) { botDie(b); break; }
+        }
+      }
+    }
+  }
+
+  function checkMatch() {
+    if (!match || match.over) return;
+    const playerAlive = state === PLAY;
+    const rivals = match.bots.filter((b) => !b.ally), allies = match.bots.filter((b) => b.ally);
+    const rivalsAlive = rivals.filter((b) => b.alive).length;
+    let res = null;
+    if (mode === 'team') {
+      const { us, them } = teamTotals();
+      const usAlive = playerAlive || allies.some((b) => b.alive);
+      if (!usAlive && !rivalsAlive) res = { win: us > them, draw: us === them };
+      else if (!rivalsAlive && us > them) res = { win: true };
+      else if (!usAlive && them > us) res = { win: false };
+      if (res) { res.us = us; res.them = them; }
+    } else {
+      if (!playerAlive) res = { win: false, place: rivalsAlive + 1 };
+      else if (!rivalsAlive) res = { win: true, place: 1 };
+      if (res) res.of = rivals.length + 1;
+    }
+    if (!res) return;
+    match.over = true; match.result = res; match.endedAt = time;
+    res.bonus = 0;
+    if (res.win) {
+      fights[mode]++; saveFights();
+      res.bonus = MODES[mode].bonus;
+      window.Pets.addPearls(res.bonus);
+      if (playerAlive) win(); else sfx.pearl();
+    }
+  }
+  function win() {
+    state = DEAD; won = true; deadAt = time;
+    document.body.classList.remove('playing');
+    sfx.pearl(); buzz(30);
+    burst(JELLY_X, jelly.y, '#ffe98a', 24);
+    endRun();
+  }
+  function setMode(m) { mode = m; saveFights(); reset(); renderFightMenu(); }
 
   const rand = (a, b) => a + Math.random() * (b - a);
 
@@ -94,7 +215,10 @@
     flash = 0;
     runPearls = 0;
     runResult = null;
+    reefCount = 0;
+    won = false;
     state = READY;
+    match = newMatch();
   }
 
   function speed() { return Math.min(SPEED_MAX, SPEED_START + score * 2.2); }
@@ -105,7 +229,7 @@
     const margin = 70;
     const gy = rand(margin + gap / 2, FLOOR - margin - gap / 2);
     const hue = [330, 12, 280, 195][Math.floor(Math.random() * 4)];
-    const r = { x, gy, gap, hue, passed: false, seed: Math.random() * 100 };
+    const r = { x, gy, gap, hue, passed: false, seed: Math.random() * 100, n: reefCount++ };
     reefs.push(r);
     // A pearl floats midway to the next reef, off the easy line, every so often.
     if (reefs.length > 1 && Math.random() < 0.45) {
@@ -127,7 +251,7 @@
 
   // ---------- input ----------
   function press() {
-    if (document.body.classList.contains('auth-open') || window.Pets.isBusy) return;
+    if (/\b(auth|pets|evo|fight)-open\b/.test(document.body.className)) return;
     audio();
     if (state === READY) {
       state = PLAY;
@@ -136,7 +260,7 @@
       pulse();
     } else if (state === PLAY) {
       pulse();
-    } else if (state === DEAD && time - deadAt > 0.6) {
+    } else if (state === DEAD && time - deadAt > 0.6 && (!match || (match.over && time - match.endedAt > 0.8))) {
       reset();
     }
   }
@@ -163,9 +287,24 @@
     sfx.hit();
     buzz(60);
     burst(JELLY_X, jelly.y, '#ffd6f5', 18);
+    endRun();
+    checkMatch();
+  }
+  function endRun() {
     if (score > best) { best = score; newBest = true; saveBest(); }
     runResult = window.Pets.recordRun(score, runPearls);
     if (runResult.evolved) { const ev = runResult.evolved; setTimeout(() => window.Pets.showEvolution(ev), 1100); }
+  }
+
+  function advanceWorld(dt) {
+    const v = speed();
+    scroll += v * dt;
+    for (const r of reefs) r.x -= v * dt;
+    for (const p of pearls) p.x -= v * dt;
+    while (reefs.length && reefs[0].x < -REEF_W - 120) reefs.shift();
+    while (pearls.length && pearls[0].x < -30) pearls.shift();
+    const last = reefs[reefs.length - 1];
+    if (last.x < W + 80 - SPACING) spawnReef(last.x + SPACING);
   }
 
   function update(dt) {
@@ -192,26 +331,37 @@
     if (state === READY) {
       jelly.y = H * 0.45 + Math.sin(time * 2.2) * 9;
       scroll += SPEED_START * dt;
+      if (match) updateBots(dt, false);
       return;
     }
 
-    jelly.vy = Math.min(MAX_FALL, jelly.vy + GRAVITY * dt);
-    jelly.y += jelly.vy * dt;
-    jelly.tilt += ((jelly.vy / MAX_FALL) * 0.5 - jelly.tilt) * Math.min(1, dt * 8);
+    if (won) {
+      jelly.tilt *= 0.9;
+      jelly.y += Math.sin(time * 2.2) * 0.2;
+    } else {
+      jelly.vy = Math.min(MAX_FALL, jelly.vy + GRAVITY * dt);
+      jelly.y += jelly.vy * dt;
+      jelly.tilt += ((jelly.vy / MAX_FALL) * 0.5 - jelly.tilt) * Math.min(1, dt * 8);
+    }
 
     if (state === DEAD) {
-      if (jelly.y > FLOOR - JELLY_R) { jelly.y = FLOOR - JELLY_R; jelly.vy = 0; }
+      if (!won && jelly.y > FLOOR - JELLY_R) { jelly.y = FLOOR - JELLY_R; jelly.vy = 0; }
+      if (!match) return;
+      if (match.over) { updateBots(dt, false); return; }
+      // The player is out but the fight isn't decided: play it out, sped up.
+      for (let i = 0; i < 3 && !match.over; i++) {
+        advanceWorld(dt); updateBots(dt, true); checkMatch();
+      }
+      match.spectate += dt;
+      if (!match.over && match.spectate > 20) {
+        for (const b of match.bots) if (b.alive) botDie(b);
+        checkMatch();
+      }
       return;
     }
 
-    const v = speed();
-    scroll += v * dt;
-    for (const r of reefs) r.x -= v * dt;
-    for (const p of pearls) p.x -= v * dt;
-    while (reefs.length && reefs[0].x < -REEF_W - 20) reefs.shift();
-    while (pearls.length && pearls[0].x < -30) pearls.shift();
-    const last = reefs[reefs.length - 1];
-    if (last.x < W + 80 - SPACING) spawnReef(last.x + SPACING);
+    advanceWorld(dt);
+    if (match) updateBots(dt, true);
 
     // scoring + collisions
     const jy = jelly.y, r = JELLY_R - 2;
@@ -235,6 +385,7 @@
     }
     if (jy + r > FLOOR) { jelly.y = FLOOR - r; die(); return; }
     if (jy - r < 0) { jelly.y = r; jelly.vy = 0; }
+    checkMatch();
   }
 
   // ---------- drawing ----------
@@ -401,8 +552,34 @@
     }
   }
 
+  function drawBots() {
+    if (!match) return;
+    for (const b of match.bots) {
+      if (b.x < -50) continue;
+      ctx.save();
+      ctx.translate(b.x, b.y);
+      ctx.globalAlpha = b.alive ? 0.85 : 0.5;
+      if (b.alive) {
+        ctx.fillStyle = b.ally ? '#7fe3ff' : '#ff8a70';
+        ctx.beginPath(); ctx.moveTo(-5, -33); ctx.lineTo(5, -33); ctx.lineTo(0, -26); ctx.closePath(); ctx.fill();
+        if (mode !== 'death') {
+          ctx.font = '700 10px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+          ctx.fillText(b.name, 0, -37);
+        }
+      }
+      ctx.rotate(b.alive ? b.tilt : Math.PI * 0.9 * Math.min(1, (time - b.deadAt) * 2));
+      window.Creatures.draw(ctx, b.sp, b.stage, time + b.phase, { squash: b.squash, tilt: b.tilt, dead: !b.alive, scale: 0.8 });
+      ctx.restore();
+    }
+    if (state === READY) {
+      ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.moveTo(JELLY_X - 6, jelly.y - 40); ctx.lineTo(JELLY_X + 6, jelly.y - 40); ctx.lineTo(JELLY_X, jelly.y - 32); ctx.closePath(); ctx.fill();
+      text('YOU', JELLY_X, jelly.y - 50, 11, '#fff');
+    }
+  }
+
   function drawJelly() {
-    const dead = state === DEAD;
+    const dead = state === DEAD && !won;
     const pet = window.Pets.current();
     ctx.save();
     ctx.translate(JELLY_X, jelly.y);
@@ -437,12 +614,19 @@
     const cx = W / 2;
     if (state === PLAY) {
       text(String(score), cx, 74, 54, '#fff');
+      if (match) {
+        let line;
+        if (mode === 'team') { const t = teamTotals(); line = 'Your team ' + t.us + '  ·  Rivals ' + t.them; }
+        else if (mode === 'duel') { const b = match.bots[0]; line = b.name + ': ' + b.score + (b.alive ? '' : ' · out'); }
+        else line = 'Still swimming: ' + (1 + match.bots.filter((b) => b.alive).length) + ' of ' + (match.bots.length + 1);
+        text(line, cx, 114, 14, '#ffe9a8', 700);
+      }
     } else if (state === READY) {
       text('Jelly Drift', cx, 190, 46, '#ffd0f4');
-      text('a reef adventure', cx, 228, 16, '#c9f4ff', 600);
+      text(MODES[mode].blurb, cx, 228, match ? 14 : 16, match ? '#ffe9a8' : '#c9f4ff', match ? 700 : 600);
       const a = 0.6 + 0.4 * Math.sin(time * 4);
       ctx.globalAlpha = a;
-      text('Tap to swim', cx, H * 0.66, 24, '#fff');
+      text(match ? 'Tap to fight' : 'Tap to swim', cx, H * 0.66, 24, '#fff');
       ctx.globalAlpha = 1;
       text('Slip through the coral · grab pearls for +2', cx, H * 0.66 + 34, 13, '#c9f4ff', 600);
       if (best > 0) text('Best ' + best, cx, H * 0.66 + 66, 16, '#ffe9a8', 700);
@@ -453,19 +637,31 @@
       roundRect(cx - 125, py, 250, 262, 22); ctx.fill();
       ctx.strokeStyle = 'rgba(255,208,244,0.6)'; ctx.lineWidth = 2;
       roundRect(cx - 125, py, 250, 262, 22); ctx.stroke();
-      text('Washed up!', cx, py + 40, 30, '#ffd0f4');
+      let title = 'Washed up!', detail = newBest ? 'New best!' : '', bonus = 0, waiting = false;
+      if (match) {
+        const res = match.result, ord = (n) => n + (['th', 'st', 'nd', 'rd'][n % 10 > 3 || (n % 100 > 10 && n % 100 < 14) ? 0 : n % 10]);
+        if (!res) { waiting = true; title = 'Still fighting…'; }
+        else if (res.win) title = mode === 'team' ? 'Your team wins!' : 'Victory!';
+        else if (res.draw) title = 'A draw!';
+        else title = mode === 'death' ? ord(res.place) + ' place' : 'Defeated';
+        if (mode === 'team') { const t = teamTotals(); detail = 'Your team ' + t.us + '  ·  Rivals ' + t.them; }
+        else if (mode === 'duel') detail = 'You ' + score + '  ·  ' + match.bots[0].name + ' ' + match.bots[0].score;
+        else if (res) detail = 'Finished ' + ord(res.place) + ' of ' + res.of;
+        if (res) bonus = res.bonus;
+      }
+      text(title, cx, py + 40, title.length > 12 ? 25 : 30, match && match.result && match.result.win ? '#ffe98a' : '#ffd0f4');
       text('Score', cx - 58, py + 88, 15, '#c9f4ff', 600);
       text(String(score), cx - 58, py + 122, 40, '#fff');
       text('Best', cx + 58, py + 88, 15, '#c9f4ff', 600);
       text(String(best), cx + 58, py + 122, 40, '#ffe9a8');
-      if (newBest) text('New best!', cx, py + 158, 15, '#9dffb0', 700);
+      if (detail) text(detail, cx, py + 158, 14, '#9dffb0', 700);
       if (runResult) {
-        text('+' + runPearls + ' pearl' + (runPearls === 1 ? '' : 's'), cx, py + 182, 14, '#ffe9a8', 700);
+        text('+' + (runPearls + bonus) + ' pearl' + (runPearls + bonus === 1 ? '' : 's') + (bonus ? ' (win bonus +' + bonus + ')' : ''), cx, py + 182, 14, '#ffe9a8', 700);
         text(runResult.evolved ? 'Something is happening…' : runResult.text, cx, py + 206, 13, runResult.passed ? '#9dffb0' : '#c9f4ff', 600);
       }
-      if (time - deadAt > 0.6) {
+      if (time - deadAt > 0.6 && !waiting) {
         ctx.globalAlpha = 0.6 + 0.4 * Math.sin(time * 4);
-        text('Tap to try again', cx, py + 236, 18, '#fff');
+        text(match ? 'Tap for a rematch' : 'Tap to try again', cx, py + 236, 18, '#fff');
         ctx.globalAlpha = 1;
       }
     }
@@ -478,6 +674,7 @@
     drawPearls();
     drawReefs();
     drawFloor();
+    drawBots();
     drawJelly();
     drawSparks();
     if (flash > 0) {
@@ -497,9 +694,27 @@
     requestAnimationFrame(frame);
   }
 
+  // ---------- fight menu ----------
+  const $ = (id) => document.getElementById(id);
+  function renderFightMenu() {
+    $('fight-label').textContent = 'Mode · ' + MODES[mode].label;
+    for (const b of document.querySelectorAll('#fight [data-mode]')) {
+      const m = b.dataset.mode;
+      b.classList.toggle('current', m === mode);
+      const w = b.querySelector('small');
+      if (w && fights[m] !== undefined) w.textContent = fights[m] + (fights[m] === 1 ? ' win' : ' wins');
+    }
+  }
+  $('fight-btn').addEventListener('click', () => { renderFightMenu(); document.body.classList.add('fight-open'); });
+  $('fight').addEventListener('pointerdown', (e) => e.stopPropagation());
+  for (const b of document.querySelectorAll('#fight [data-mode]')) {
+    b.addEventListener('click', () => { setMode(b.dataset.mode); document.body.classList.remove('fight-open'); });
+  }
+
   reset();
+  renderFightMenu();
   requestAnimationFrame(frame);
 
   // Test hook (harmless in production).
-  window.__jelly = { get state() { return state; }, get score() { return score; }, get y() { return jelly.y; }, get reefs() { return reefs; }, press };
+  window.__jelly = { get state() { return state; }, get score() { return score; }, get y() { return jelly.y; }, get reefs() { return reefs; }, get match() { return match; }, get mode() { return mode; }, get won() { return won; }, setMode, press };
 })();

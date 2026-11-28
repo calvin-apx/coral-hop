@@ -99,6 +99,32 @@
   body.playing #pets-btn, body.auth-open #pets-btn, body.pets-open #pets-btn, body.evo-open #pets-btn,
   body.pets-open #account, body.evo-open #account { opacity: 0; pointer-events: none; }
 
+  /* ---------- fight mode button + menu ---------- */
+  #fight-btn {
+    position: fixed; z-index: 5;
+    top: calc(env(safe-area-inset-top, 0px) + 106px);
+    left: 50%; transform: translateX(-50%);
+    padding: 7px 14px;
+    border: 1.5px solid rgba(255, 138, 112, 0.65); border-radius: 999px;
+    background: rgba(3, 30, 48, 0.72);
+    color: #ffb59f; font: 700 14px inherit; font-family: inherit;
+    cursor: pointer; transition: opacity 0.2s; white-space: nowrap;
+  }
+  body.playing #fight-btn, body.auth-open #fight-btn, body.pets-open #fight-btn, body.evo-open #fight-btn, body.fight-open #fight-btn,
+  body.fight-open #account, body.fight-open #pets-btn { opacity: 0; pointer-events: none; }
+  #fight {
+    position: fixed; inset: 0; z-index: 8;
+    display: none; align-items: flex-end; justify-content: center;
+    background: rgba(2, 21, 33, 0.55);
+    backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
+  }
+  body.fight-open #fight { display: flex; }
+  .mode { justify-content: space-between; padding: 0 16px; height: 58px; background: rgba(255,255,255,0.1); color: #fff; border: 1.5px solid transparent; text-align: left; }
+  .mode b { display: block; font-size: 16px; }
+  .mode span { display: block; font-size: 12px; font-weight: 600; color: #c9f4ff; }
+  .mode small { font-size: 12px; color: #ffe9a8; white-space: nowrap; }
+  .mode.current { border-color: #ffb59f; background: rgba(255, 138, 112, 0.2); }
+
   /* ---------- collection screen ---------- */
   #pets, #evo { position: fixed; inset: 0; z-index: 8; display: none; justify-content: center; background: rgba(2, 21, 33, 0.8); }
   body.pets-open #pets { display: flex; }
@@ -157,6 +183,19 @@
 </button>
 
 <button id="pets-btn" type="button"><span class="pearl"></span><span id="pets-label">Pets</span></button>
+
+<button id="fight-btn" type="button"><span id="fight-label">Mode</span></button>
+
+<div id="fight" role="dialog" aria-modal="true" aria-labelledby="fight-title">
+  <div class="sheet">
+    <h1 id="fight-title">Choose your swim</h1>
+    <p>In a fight everyone swims the same reef at once. Rivals are computer-controlled for now.</p>
+    <button class="btn mode" data-mode="solo" type="button"><div><b>Solo swim</b><span>Just you and the reef</span></div></button>
+    <button class="btn mode" data-mode="duel" type="button"><div><b>1 vs 1</b><span>Outlast one rival</span></div><small></small></button>
+    <button class="btn mode" data-mode="team" type="button"><div><b>Team fight</b><span>3 vs 3 · best combined score</span></div><small></small></button>
+    <button class="btn mode" data-mode="death" type="button"><div><b>Death match</b><span>8 pets · last one swimming wins</span></div><small></small></button>
+  </div>
+</div>
 
 <div id="pets" role="dialog" aria-modal="true" aria-label="Your pets">
   <div id="pets-panel">
