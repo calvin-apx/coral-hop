@@ -124,7 +124,9 @@
   }
 
   // ---------- shared parts ----------
+  let lastFace = null; // where the last face was drawn, so eyewear can sit on it
   function face(ctx, x, y, g, o, t, P, sc) {
+    lastFace = [x, y, g, sc || 1];
     ctx.save();
     ctx.translate(x, y); ctx.scale(sc || 1, sc || 1);
     if (o.dead) {
@@ -221,6 +223,78 @@
         ctx.beginPath(); ctx.moveTo(3, 2); ctx.quadraticCurveTo(10, -14, 20, -10); ctx.quadraticCurveTo(13, -6, 16, -1); ctx.quadraticCurveTo(9, -2, 3, 2);
         ctx.fill(); ctx.restore();
       }
+    }
+    ctx.restore();
+  }
+
+  // ---------- player styling (Style Shop) ----------
+  // style: { hue, pattern, hat, eyes } — all optional, chosen by the player.
+  function styled(f, st) {
+    if (!st) return f;
+    const out = Object.assign({}, f);
+    if (typeof st.hue === 'number') { out.h2 = (st.hue + ((f.h2 - f.h1 + 360) % 360)) % 360; out.h1 = st.hue; }
+    if (st.pattern) out.pattern = st.pattern;
+    if (st.hat) { // a hat takes the place of a crown or horns
+      if (out.crest === 'crown' || out.crest === 'horns') out.crest = null;
+      if (out.crest2 === 'crown' || out.crest2 === 'horns') out.crest2 = null;
+    }
+    return out;
+  }
+  function hat(ctx, kind, x, y, sc) {
+    ctx.save();
+    ctx.translate(x, y); ctx.scale(sc || 1, sc || 1);
+    ctx.lineJoin = 'round';
+    if (kind === 'bow') {
+      ctx.fillStyle = '#ff5fa2'; ctx.strokeStyle = '#c93677'; ctx.lineWidth = 1;
+      for (const s of [-1, 1]) {
+        ctx.beginPath(); ctx.moveTo(0, -3); ctx.lineTo(s * 11, -10); ctx.lineTo(s * 11, 3); ctx.closePath(); ctx.fill(); ctx.stroke();
+      }
+      ctx.fillStyle = '#c93677'; ctx.beginPath(); ctx.arc(0, -3, 3, 0, TAU); ctx.fill();
+    } else if (kind === 'flower') {
+      ctx.fillStyle = '#fff';
+      for (let i = 0; i < 5; i++) {
+        const a = -Math.PI / 2 + (i * TAU) / 5;
+        ctx.beginPath(); ctx.arc(4 + Math.cos(a) * 5, -5 + Math.sin(a) * 5, 4, 0, TAU); ctx.fill();
+      }
+      ctx.fillStyle = '#ffd95e'; ctx.beginPath(); ctx.arc(4, -5, 3, 0, TAU); ctx.fill();
+    } else if (kind === 'cap') {
+      ctx.fillStyle = '#2f7fd6'; ctx.beginPath(); ctx.ellipse(9, -1, 9, 2.6, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#4aa3ff'; ctx.beginPath(); ctx.arc(0, 0, 10, Math.PI, 0); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, -10, 1.6, 0, TAU); ctx.fill();
+    } else if (kind === 'party') {
+      ctx.fillStyle = '#ffd95e'; ctx.beginPath(); ctx.moveTo(-7, 1); ctx.lineTo(7, 1); ctx.lineTo(0, -18); ctx.closePath(); ctx.fill();
+      ctx.save(); ctx.clip();
+      ctx.strokeStyle = '#4aa3ff'; ctx.lineWidth = 2.4;
+      for (const yy of [-3, -9, -15]) { ctx.beginPath(); ctx.moveTo(-9, yy + 3); ctx.lineTo(9, yy - 3); ctx.stroke(); }
+      ctx.restore();
+      ctx.fillStyle = '#ff5fa2'; ctx.beginPath(); ctx.arc(0, -18, 3, 0, TAU); ctx.fill();
+    } else if (kind === 'tophat') {
+      ctx.fillStyle = '#2b2440';
+      ctx.beginPath(); ctx.rect(-7, -17, 14, 16); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(0, -1, 12, 2.6, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#ff5fa2'; ctx.fillRect(-7, -7, 14, 3);
+    }
+    ctx.restore();
+  }
+  function eyewear(ctx, kind, fc) {
+    const g = fc[2];
+    ctx.save();
+    ctx.translate(fc[0], fc[1]); ctx.scale(fc[3], fc[3]);
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    if (kind === 'round') {
+      ctx.strokeStyle = '#3a1b52'; ctx.lineWidth = 1.4; ctx.fillStyle = 'rgba(255,255,255,0.28)';
+      for (const ex of [-g, g]) { ctx.beginPath(); ctx.arc(ex, 0, 4.8, 0, TAU); ctx.fill(); ctx.stroke(); }
+      ctx.beginPath(); ctx.moveTo(-g + 4.8, 0); ctx.lineTo(g - 4.8, 0); ctx.stroke();
+    } else if (kind === 'shades') {
+      ctx.fillStyle = '#1b1b2b';
+      for (const ex of [-g, g]) { ctx.beginPath(); ctx.ellipse(ex, 0.5, 5.4, 4, 0, 0, TAU); ctx.fill(); }
+      ctx.fillRect(-g, -2.4, g * 2, 1.8);
+      ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 1;
+      for (const ex of [-g, g]) { ctx.beginPath(); ctx.moveTo(ex - 2.5, -1); ctx.lineTo(ex, -2); ctx.stroke(); }
+    } else if (kind === 'star') {
+      ctx.fillStyle = '#ffd95e'; ctx.strokeStyle = '#c99a1e'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(-g + 3, 0); ctx.lineTo(g - 3, 0); ctx.stroke();
+      for (const ex of [-g, g]) { starPath(ctx, ex, 0, 6.2); ctx.fill(); ctx.stroke(); }
     }
     ctx.restore();
   }
@@ -446,10 +520,11 @@
     },
   };
 
-  /** Draw a pet centred on the current origin. o: { squash, tilt, dead, scale } */
+  /** Draw a pet centred on the current origin. o: { squash, tilt, dead, scale, style } */
   function draw(ctx, sp, stage, t, o) {
     o = o || {};
-    const f = form(sp, stage), P = palette(f);
+    const st = o.style || null;
+    const f = styled(form(sp, stage), st), P = palette(f);
     const size = (1 + Math.min(stage, 2) * 0.09) * (o.scale || 1);
     const sq = o.squash || 0;
     ctx.save();
@@ -459,6 +534,8 @@
     const top = BODY[sp.type](ctx, f, P, t, o);
     if (f.crest2) crest(ctx, f.crest2, top[0], top[1] + 3, P, t + 1, (top[2] || 1) * 1.15);
     crest(ctx, f.crest, top[0], top[1], P, t, top[2]);
+    if (st && st.eyes && lastFace) eyewear(ctx, st.eyes, lastFace);
+    if (st && st.hat) hat(ctx, st.hat, top[0], top[1], top[2]);
     ctx.restore();
   }
 
@@ -474,7 +551,7 @@
     c.clearRect(0, 0, canvas.width, canvas.height);
     const k = (css * dpr) / 92;
     c.setTransform(k, 0, 0, k, canvas.width / 2, canvas.height / 2 - 3 * k);
-    draw(c, sp, stage, opts.t || 0, {});
+    draw(c, sp, stage, opts.t || 0, { style: opts.style });
     if (opts.silhouette) {
       c.setTransform(1, 0, 0, 1, 0, 0);
       c.globalCompositeOperation = 'source-in';

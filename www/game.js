@@ -93,6 +93,7 @@
   };
   const BOT_NAMES = ['Mako', 'Rin', 'Tide', 'Juno', 'Kai', 'Nori', 'Sol', 'Reef', 'Ola', 'Zed', 'Miso', 'Bex', 'Tavi', 'Lumi', 'Oki', 'Dune'];
   const FIGHT_SCALE = 1;
+  const BOT_HATS = ['bow', 'flower', 'cap', 'party', 'tophat'];
   const BOT_X = [-34, 30, -58, 54, -16, 76, -78];
   let mode = 'solo', match = null;
   let fights = { duel: 0, team: 0, death: 0 };
@@ -121,6 +122,7 @@
         alive: true, deadAt: 0, score: 0, lastN: -1, aim: 0, aimN: -1,
         sp: all[Math.floor(Math.random() * all.length)],
         stage: Math.max(0, mine + Math.floor(Math.random() * 3) - 1),
+        style: Math.random() < 0.4 ? { hat: BOT_HATS[Math.floor(Math.random() * BOT_HATS.length)] } : null,
         slip: 0.02 + Math.random() * 0.07, // chance to misjudge any one gap
         phase: Math.random() * 6,
       });
@@ -163,7 +165,7 @@
         ally: mode === 'team' && r.team === me.team,
         x: home, home, y: H * 0.45, ty: H * 0.45, d: null, vy: 0, squash: 0, tilt: 0,
         alive: true, deadAt: 0, score: 0, lastN: -1, aim: 0, aimN: -1, seen: 0,
-        sp: all[r.pet.id % all.length], stage: r.pet.stage,
+        sp: all[r.pet.id % all.length], stage: r.pet.stage, style: r.pet.style || null,
         slip: 0.02 + Math.random() * 0.07, phase: i * 0.9,
       });
     }
@@ -174,7 +176,7 @@
     const all = window.Creatures.SPECIES, names = BOT_NAMES.slice().sort(() => Math.random() - 0.5);
     net = { phase: 'search', count: 1, cap };
     document.body.classList.add('searching');
-    Online.find(mode, cap, { name: playerName(), pet: { id: pet.sp.id, stage: pet.stage } }, {
+    Online.find(mode, cap, { name: playerName(), pet: { id: pet.sp.id, stage: pet.stage, style: Object.assign({}, pet.style) } }, {
       lobby(n) { if (net && net.phase === 'search') net.count = n; },
       bot: (i) => ({ name: names[i], pet: { id: Math.floor(Math.random() * all.length), stage: Math.max(0, pet.stage + Math.floor(Math.random() * 3) - 1) } }),
       start(info) {
@@ -364,7 +366,7 @@
 
   // ---------- input ----------
   function press() {
-    if (/\b(auth|pets|evo|fight)-open\b/.test(document.body.className)) return;
+    if (/\b(auth|pets|evo|map|style)-open\b/.test(document.body.className)) return;
     audio();
     if (net && net.phase !== 'live') return; // looking for players, or counting down
     if (state === READY) {
@@ -702,13 +704,14 @@
         }
       }
       ctx.rotate(b.alive ? b.tilt : Math.PI * 0.9 * Math.min(1, (time - b.deadAt) * 2));
-      window.Creatures.draw(ctx, b.sp, b.stage, time + b.phase, { squash: b.squash, tilt: b.tilt, dead: !b.alive, scale: size });
+      window.Creatures.draw(ctx, b.sp, b.stage, time + b.phase, { squash: b.squash, tilt: b.tilt, dead: !b.alive, scale: size, style: b.style });
       ctx.restore();
     }
     if (state === READY) {
       ctx.fillStyle = '#fff';
-      ctx.beginPath(); ctx.moveTo(JELLY_X - 6, jelly.y - 40); ctx.lineTo(JELLY_X + 6, jelly.y - 40); ctx.lineTo(JELLY_X, jelly.y - 32); ctx.closePath(); ctx.fill();
-      text('YOU', JELLY_X, jelly.y - 50, 11, '#fff');
+      const up = (window.Pets.current().style || {}).hat ? 12 : 0; // clear a hat
+      ctx.beginPath(); ctx.moveTo(JELLY_X - 6, jelly.y - 40 - up); ctx.lineTo(JELLY_X + 6, jelly.y - 40 - up); ctx.lineTo(JELLY_X, jelly.y - 32 - up); ctx.closePath(); ctx.fill();
+      text('YOU', JELLY_X, jelly.y - 50 - up, 11, '#fff');
     }
   }
 
@@ -718,7 +721,7 @@
     ctx.save();
     ctx.translate(JELLY_X, jelly.y);
     ctx.rotate(dead ? Math.PI * 0.9 * Math.min(1, (time - deadAt) * 2) : jelly.tilt);
-    window.Creatures.draw(ctx, pet.sp, pet.stage, time, { squash: jelly.squash, tilt: jelly.tilt, dead, scale: match ? FIGHT_SCALE : 1 });
+    window.Creatures.draw(ctx, pet.sp, pet.stage, time, { squash: jelly.squash, tilt: jelly.tilt, dead, scale: match ? FIGHT_SCALE : 1, style: pet.style });
     ctx.restore();
   }
 
@@ -841,25 +844,15 @@
     requestAnimationFrame(frame);
   }
 
-  // ---------- fight menu ----------
+  // ---------- map ----------
+  // The reef map (map.js) is where a way to play is chosen.
   const $ = (id) => document.getElementById(id);
   function renderFightMenu() {
-    $('fight-label').textContent = 'Mode · ' + MODES[mode].label;
-    $('fight-note').textContent = 'In a fight everyone swims the same reef at once. ' + (Online.enabled
-      ? 'You are matched with real players when any are online; computer players fill the empty spots.'
-      : 'Rivals are computer players.');
-    for (const b of document.querySelectorAll('#fight [data-mode]')) {
-      const m = b.dataset.mode;
-      b.classList.toggle('current', m === mode);
-      const w = b.querySelector('small');
-      if (w && fights[m] !== undefined) w.textContent = fights[m] + (fights[m] === 1 ? ' win' : ' wins');
-    }
+    $('fight-label').textContent = 'Map · ' + MODES[mode].label;
+    if (window.ReefMap) window.ReefMap.render();
   }
-  $('fight-btn').addEventListener('click', () => { renderFightMenu(); document.body.classList.add('fight-open'); });
-  $('fight').addEventListener('pointerdown', (e) => e.stopPropagation());
-  for (const b of document.querySelectorAll('#fight [data-mode]')) {
-    b.addEventListener('click', () => { setMode(b.dataset.mode); document.body.classList.remove('fight-open'); });
-  }
+  $('fight-btn').addEventListener('click', () => window.ReefMap.open());
+  window.Game = { setMode, get mode() { return mode; }, get fights() { return fights; } };
 
   $('net-cancel').addEventListener('click', cancelSearch);
   $('net-cancel').addEventListener('pointerdown', (e) => e.stopPropagation());

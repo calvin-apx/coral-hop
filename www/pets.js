@@ -29,7 +29,7 @@
 
   const species = (id) => C.SPECIES[id];
   const nameOf = (id, stage) => C.form(species(id), stage).name;
-  function current() { return { sp: species(s.selected), stage: s.owned[s.selected].stage }; }
+  function current() { const pet = s.owned[s.selected]; return { sp: species(s.selected), stage: pet.stage, style: pet.style || null }; }
   function progress(id) {
     const pet = s.owned[id], r = rule(pet.stage);
     return { score: r.score, runs: r.runs, passes: pet.passes };
@@ -92,7 +92,7 @@
         viewing = sp.id; msg(''); render();
       });
       grid.append(b);
-      C.renderTo(cv, sp, pet ? pet.stage : 0, { size: 54, silhouette: !pet });
+      C.renderTo(cv, sp, pet ? pet.stage : 0, { size: 54, silhouette: !pet, style: pet && pet.style });
     }
   }
 
@@ -138,7 +138,7 @@
 
   function animate(now) {
     const pet = s.owned[viewing];
-    C.renderTo($('pet-big'), species(viewing), pet.stage, { size: 132, t: now / 1000 });
+    C.renderTo($('pet-big'), species(viewing), pet.stage, { size: 132, t: now / 1000, style: pet.style });
     raf = requestAnimationFrame(animate);
   }
 
@@ -174,7 +174,7 @@
         $('evo-sub').textContent = `Form ${ev.to + 1} · what comes next is still a mystery`;
         $('evo-ok').classList.remove('hidden');
       }
-      C.renderTo(cv, sp, revealed ? ev.to : ev.from, { size: 180, t: now / 1000 });
+      C.renderTo(cv, sp, revealed ? ev.to : ev.from, { size: 180, t: now / 1000, style: s.owned[ev.id].style });
       evoRaf = requestAnimationFrame(tick);
     };
     cancelAnimationFrame(evoRaf); evoRaf = requestAnimationFrame(tick);
@@ -204,6 +204,7 @@
   window.Pets = {
     current, recordRun, showEvolution, rule, open, close,
     addPearls(n) { s.pearls += n; save(); renderButton(); },
+    touch() { save(); renderButton(); }, // after the Style Shop changes the save
     get state() { return s; },
     get isBusy() { return /\b(pets|evo)-open\b/.test(document.body.className); },
   };

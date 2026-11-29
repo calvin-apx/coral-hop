@@ -110,20 +110,26 @@
     color: #ffb59f; font: 700 14px inherit; font-family: inherit;
     cursor: pointer; transition: opacity 0.2s; white-space: nowrap;
   }
-  body.playing #fight-btn, body.auth-open #fight-btn, body.pets-open #fight-btn, body.evo-open #fight-btn, body.fight-open #fight-btn,
-  body.fight-open #account, body.fight-open #pets-btn { opacity: 0; pointer-events: none; }
-  #fight {
-    position: fixed; inset: 0; z-index: 8;
-    display: none; align-items: flex-end; justify-content: center;
-    background: rgba(2, 21, 33, 0.55);
-    backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
-  }
-  body.fight-open #fight { display: flex; }
-  .mode { justify-content: space-between; padding: 0 16px; height: 58px; background: rgba(255,255,255,0.1); color: #fff; border: 1.5px solid transparent; text-align: left; }
-  .mode b { display: block; font-size: 16px; }
-  .mode span { display: block; font-size: 12px; font-weight: 600; color: #c9f4ff; }
-  .mode small { font-size: 12px; color: #ffe9a8; white-space: nowrap; }
-  .mode.current { border-color: #ffb59f; background: rgba(255, 138, 112, 0.2); }
+  body.playing #fight-btn, body.auth-open #fight-btn, body.pets-open #fight-btn, body.evo-open #fight-btn, body.map-open #fight-btn,
+  body.map-open #account, body.map-open #pets-btn { opacity: 0; pointer-events: none; }
+  /* ---------- reef map (home screen) ---------- */
+  #map { position: fixed; inset: 0; z-index: 7; display: none; justify-content: center; background: #06283d; }
+  body.map-open #map { display: flex; }
+  #map-box { position: relative; height: 100%; width: min(100vw, 75vh); overflow: hidden; }
+  #map-svg { display: block; width: 100%; height: 100%; font-family: inherit; user-select: none; -webkit-user-select: none; }
+  #map-pet { position: absolute; left: 50%; top: 39%; width: 60px; height: 60px; margin: -30px 0 0 -30px; pointer-events: none; animation: map-bob 2.6s ease-in-out infinite alternate; }
+  @keyframes map-bob { from { transform: translateY(-5px); } to { transform: translateY(5px); } }
+  .mp-title { font-size: 40px; font-weight: 800; text-anchor: middle; fill: #ffd0f4; stroke: rgba(3,30,48,0.75); stroke-width: 6px; paint-order: stroke; stroke-linejoin: round; }
+  .mp-ask { font-size: 15px; font-weight: 600; text-anchor: middle; fill: #c9f4ff; }
+  .mp-pearls { font-size: 12px; font-weight: 700; text-anchor: middle; fill: #ffe9a8; }
+  .spot { cursor: pointer; outline: none; }
+  .spot .pill { fill: #fff; stroke: #06283d; stroke-width: 1.5px; }
+  .spot.current .pill { fill: #ff9fe0; }
+  .spot:focus-visible .pill { stroke: #ffd95e; stroke-width: 3px; }
+  .spot:active { opacity: 0.75; }
+  .spot.soon { cursor: default; opacity: 0.6; }
+  .mp-name { font-size: 12.5px; font-weight: 800; text-anchor: middle; fill: #06283d; }
+  .mp-sub { font-size: 10.5px; font-weight: 700; text-anchor: middle; fill: #dff8ff; stroke: rgba(3,30,48,0.7); stroke-width: 3px; paint-order: stroke; stroke-linejoin: round; }
 
   /* ---------- looking for players ---------- */
   #net-cancel {
@@ -139,10 +145,10 @@
   body.searching #fight-btn, body.searching #pets-btn, body.searching #account { opacity: 0; pointer-events: none; }
 
   /* ---------- collection screen ---------- */
-  #pets, #evo { position: fixed; inset: 0; z-index: 8; display: none; justify-content: center; background: rgba(2, 21, 33, 0.8); }
-  body.pets-open #pets { display: flex; }
+  #pets, #evo, #style { position: fixed; inset: 0; z-index: 8; display: none; justify-content: center; background: rgba(2, 21, 33, 0.8); }
+  body.pets-open #pets, body.style-open #style { display: flex; }
   body.evo-open #evo { display: flex; align-items: center; z-index: 9; }
-  #pets-panel {
+  #pets-panel, #style-panel {
     box-sizing: border-box; width: min(100vw, 420px); height: 100%;
     padding: calc(env(safe-area-inset-top, 0px) + 14px) 16px calc(env(safe-area-inset-bottom, 0px) + 20px);
     overflow-y: auto; touch-action: pan-y; -webkit-overflow-scrolling: touch;
@@ -175,6 +181,22 @@
   .use { background: linear-gradient(#ff9fe0, #d86fd0); color: #3a1b52; }
   .egg { background: linear-gradient(#ffe9a8, #f5c451); color: #4a3200; }
 
+  /* ---------- style shop ---------- */
+  #style-count { font-size: 12px; color: #8fc3d6; margin: 0 0 6px; }
+  #style-big { width: 132px; height: 132px; }
+  #style-name { margin: 0; font-size: 22px; }
+  #style-msg { min-height: 18px; margin: 4px 0; font-size: 13px; color: #ffe9a8; }
+  #style-panel h3 { margin: 14px 0 7px; font-size: 12px; color: #c9f4ff; text-align: left; text-transform: uppercase; letter-spacing: 0.08em; }
+  .swatches { display: flex; flex-wrap: wrap; gap: 9px; }
+  .swatch { width: 36px; height: 36px; padding: 0; border-radius: 50%; border: 2px solid rgba(255,255,255,0.35); cursor: pointer; color: #fff; font: 700 9px inherit; font-family: inherit; }
+  .swatch.on { border-color: #fff; box-shadow: 0 0 0 3px #ffd95e; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { padding: 8px 13px; border-radius: 999px; border: 1.5px solid transparent; background: rgba(0,0,0,0.25); color: #fff; font: 700 12px inherit; font-family: inherit; cursor: pointer; }
+  .chip.on { border-color: #ffd95e; background: rgba(255, 217, 94, 0.2); }
+  .shop-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .tile small { font-size: 9.5px; color: #ffe9a8; }
+  .tile.on { border-color: #ffd95e; background: rgba(255, 217, 94, 0.18); }
+
   /* ---------- evolution reveal ---------- */
   .evo-box { width: min(100vw, 420px); padding: 20px; box-sizing: border-box; text-align: center; color: #fff; }
   #evo-canvas { width: 180px; height: 180px; }
@@ -201,14 +223,10 @@
 
 <button id="net-cancel" type="button">Cancel</button>
 
-<div id="fight" role="dialog" aria-modal="true" aria-labelledby="fight-title">
-  <div class="sheet">
-    <h1 id="fight-title">Choose your swim</h1>
-    <p id="fight-note">In a fight everyone swims the same reef at once.</p>
-    <button class="btn mode" data-mode="solo" type="button"><div><b>Solo swim</b><span>Just you and the reef</span></div></button>
-    <button class="btn mode" data-mode="duel" type="button"><div><b>1 vs 1</b><span>Outlast one rival</span></div><small></small></button>
-    <button class="btn mode" data-mode="team" type="button"><div><b>Team fight</b><span>3 vs 3 · best combined score</span></div><small></small></button>
-    <button class="btn mode" data-mode="death" type="button"><div><b>Death match</b><span>8 pets · last one swimming wins</span></div><small></small></button>
+<div id="map" role="dialog" aria-modal="true" aria-label="Reef map">
+  <div id="map-box">
+    <svg id="map-svg" viewBox="0 0 480 640" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"></svg>
+    <canvas id="map-pet"></canvas>
   </div>
 </div>
 
@@ -226,6 +244,24 @@
     <button class="btn egg" id="pet-hatch" type="button"></button>
     <div id="pets-msg" role="status"></div>
     <div id="pets-grid"></div>
+  </div>
+</div>
+
+<div id="style" role="dialog" aria-modal="true" aria-label="Style Shop">
+  <div id="style-panel">
+    <div class="pets-head"><h1>Style Shop</h1><button id="style-close" type="button">Done</button></div>
+    <p id="style-count"></p>
+    <canvas id="style-big"></canvas>
+    <h2 id="style-name"></h2>
+    <div id="style-msg" role="status"></div>
+    <h3>Colour</h3>
+    <div id="style-hues" class="swatches"></div>
+    <h3>Pattern</h3>
+    <div id="style-patterns" class="chips"></div>
+    <h3>Hats</h3>
+    <div id="style-hats" class="shop-grid"></div>
+    <h3>Eyewear</h3>
+    <div id="style-eyes" class="shop-grid"></div>
   </div>
 </div>
 
@@ -278,5 +314,7 @@
 <script src="firebase-config.js"></script>
 <script src="online.js"></script>
 <script src="game.js"></script>
+<script src="style.js"></script>
+<script src="map.js"></script>
 </body>
 </html>
