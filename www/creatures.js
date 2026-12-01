@@ -72,9 +72,12 @@
     nautilus: 'Nautilus', barnacle: 'Barnacle', limpet: 'Limpet', cowrie: 'Cowrie', shrimp: 'Shrimp',
   };
 
+  // A few animals are known for their eyes, so those are not left to the usual rotation.
+  const FIXED_EYES = { mantis: 'big' };
+
   const SPECIES = RAW.map((r, i) => ({
     id: i, type: r[0], label: LABELS[r[0]] || r[0], names: r[1], h1: r[2], h2: r[3], pattern: r[4], crest: CRESTS[i % 4],
-    shape: SHAPES[(i * 7 + 3) % 4], eyes: EYES[(i * 3 + 1) % 4], mouth: MOUTHS[(i * 5 + 2) % 4],
+    shape: SHAPES[(i * 7 + 3) % 4], eyes: FIXED_EYES[r[0]] || EYES[(i * 3 + 1) % 4], mouth: MOUTHS[(i * 5 + 2) % 4],
     extra: EXTRAS[(i * 11 + 4) % 6],
   }));
 
@@ -658,23 +661,32 @@
 
     mantis(ctx, f, P, t, o) {
       const g = f.grow;
-      ctx.fillStyle = P.c; T(ctx, -17, 2, -27 - g, -6, -24, 3, -27 - g, 11); // tail fan
-      ctx.strokeStyle = P.c; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
-      for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.moveTo(-12 + i * 5, 7); ctx.lineTo(-13 + i * 5 + Math.sin(t * 10 + i) * 1.6, 13); ctx.stroke(); }
-      [[-14, 2, 7], [-8, 1.5, 7.6], [-2, 1, 8.2], [4, 0.5, 8.6]].forEach((q, i) => { ctx.fillStyle = i % 2 ? P.c : P.b; E(ctx, q[0], q[1], q[2] * 0.7, q[2]); }); // armour bands
-      ctx.strokeStyle = P.b; ctx.lineWidth = 2; // eyes on stalks
-      for (const dx of [0, 6]) {
-        const tx = 10 + dx * 1.3 + Math.sin(t * 3 + dx) * 0.8;
-        ctx.beginPath(); ctx.moveTo(9 + dx, -8); ctx.lineTo(tx, -17); ctx.stroke();
-        ctx.fillStyle = P.d; E(ctx, tx, -18, 3, 3);
+      [[-0.6, P.c], [0, P.d], [0.6, P.c]].forEach((q) => { // a bright fan of a tail
+        ctx.save(); ctx.translate(-21, 7); ctx.rotate(q[0] + Math.sin(t * 4) * 0.08);
+        ctx.fillStyle = q[1]; E(ctx, -7 - g * 0.5, 0, 8.5 + g * 0.6, 4.2); ctx.restore();
+      });
+      ctx.strokeStyle = P.c; ctx.lineWidth = 2.2; ctx.lineCap = 'round'; // a row of little legs
+      for (let i = 0; i < 5; i++) { const x = -17 + i * 5.6; ctx.beginPath(); ctx.moveTo(x, 8 - i * 0.9); ctx.lineTo(x - 1.5 + Math.sin(t * 10 + i) * 1.8, 15.5 - i * 0.6); ctx.stroke(); }
+      [[-18, 6, 6.2], [-13, 3.6, 7.2], [-7, 1.6, 8], [-1, 0.2, 8.6], [5, -0.8, 9]].forEach((q, i) => { // overlapping armour plates, arching up to the head
+        ctx.fillStyle = i % 2 ? P.a : P.b; E(ctx, q[0], q[1], q[2] * 0.74, q[2]);
+        ctx.fillStyle = P.d; ctx.globalAlpha = 0.75; E(ctx, q[0] + 0.5, q[1] - q[2] * 0.5, 1.9, 1.3); ctx.globalAlpha = 1;
+      });
+      ctx.strokeStyle = P.c; ctx.lineWidth = 1.4; // feelers
+      for (const k of [0, 1]) { ctx.beginPath(); ctx.moveTo(21, -8); ctx.quadraticCurveTo(28, -15 - k * 5, 33 + g, -7 - k * 9 + Math.sin(t * 3 + k) * 1.5); ctx.stroke(); }
+      ctx.fillStyle = P.d; E(ctx, 23.5, -3, 5.5, 2.6, -0.35); // the paddle beside its face
+      const path = () => { ctx.beginPath(); ctx.ellipse(13, -3, 12, 10.5, 0, 0, TAU); };
+      fillBody(ctx, path, f, P, -13, 8);
+      for (const sd of [-1, 1]) { // its famous big round eyes, sitting on top of the head
+        ctx.fillStyle = P.d; E(ctx, 14 + sd * 4.7, -13.5, 5.9, 5.9);
+        ctx.fillStyle = '#fff'; E(ctx, 14 + sd * 4.7, -13.5, 4.5, 4.5);
       }
-      const path = () => { ctx.beginPath(); ctx.arc(11, -1, 10, 0, TAU); };
-      fillBody(ctx, path, f, P, -11, 9);
-      const punch = Math.max(0, Math.sin(t * 5)) * 3; // folded punching arms
-      ctx.fillStyle = P.d; E(ctx, 16 + punch, 8, 5 + g * 0.5, 3.4, -0.3); E(ctx, 10 + punch * 0.5, 9.5, 4.4, 3, -0.3);
-      shine(ctx, 7, -6);
-      face(ctx, 13, -2, 3.8, o, t, P, 0.85);
-      return [11, -11, 0.8];
+      const punch = Math.max(0, Math.sin(t * 5)) * 3.5; // folded clubs it punches with
+      ctx.fillStyle = P.c; E(ctx, 16, 7, 6, 4, 0.5);
+      ctx.fillStyle = P.d; E(ctx, 21 + punch, 10.5, 6.2 + g * 0.5, 4.8, -0.2);
+      ctx.fillStyle = P.c; E(ctx, 24 + punch, 10.3, 2.3, 2.3);
+      shine(ctx, 5, -6);
+      face(ctx, 14, -13.5, 4.7, o, t, P);
+      return [14, -19, 0.9];
     },
 
     cuttlefish(ctx, f, P, t, o) {
