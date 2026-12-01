@@ -7,7 +7,9 @@
     "start": "node serve.js",
     "sync": "cap sync",
     "android": "cap sync android && cap open android",
-    "ios": "cap sync ios && cap open ios"
+    "ios": "cap sync ios && cap open ios",
+    "deploy": "wrangler deploy",
+    "preview": "wrangler dev"
   },
   "dependencies": {
     "@capacitor-firebase/authentication": "^8.6.0",
@@ -15,5 +17,8 @@
     "@capacitor/cli": "^8.6.3",
     "@capacitor/core": "^8.6.3",
     "@capacitor/ios": "^8.6.3"
+  },
+  "devDependencies": {
+    "wrangler": "^4.169.1"
   }
 }
