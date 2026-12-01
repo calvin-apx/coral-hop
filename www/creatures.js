@@ -51,8 +51,19 @@
   const TITLES = ['Astral', 'Abyssal', 'Prism', 'Storm', 'Ember', 'Frost', 'Solar', 'Lunar', 'Coral', 'Tidal',
     'Mythic', 'Phantom', 'Crystal', 'Thunder', 'Aurora', 'Void', 'Radiant', 'Ancient', 'Nova', 'Eternal'];
 
+  // What makes one pet look different from another of the same body type:
+  // its build, eyes, mouth and one extra body part. These are fixed per
+  // species (its identity through every form); evolved forms add more on top.
+  const SHAPES = [[1, 1], [1.14, 0.92], [0.92, 1.12], [1.1, 1.08]]; // regular, wide, tall, chubby
+  const EYES = ['dot', 'big', 'happy', 'sparkle'];
+  const MOUTHS = ['smile', 'open', 'fang', 'cat'];
+  const EXTRAS = ['spikes', 'fins', 'tail', 'ears', 'tuft', 'whiskers'];
+  const MARKS = ['none', 'gem', 'mask', 'freckles', 'none'];
+
   const SPECIES = RAW.map((r, i) => ({
     id: i, type: r[0], names: r[1], h1: r[2], h2: r[3], pattern: r[4], crest: CRESTS[i % 4],
+    shape: SHAPES[(i * 7 + 3) % 4], eyes: EYES[(i * 3 + 1) % 4], mouth: MOUTHS[(i * 5 + 2) % 4],
+    extra: EXTRAS[(i * 11 + 4) % 6],
   }));
 
   function rng(seed) {
@@ -85,6 +96,7 @@
         crest: stage >= 2 ? sp.crest : null,
         crest2: null, finish: 'gloss', spark: 'diamond',
         sparks: stage >= 2 ? 3 : 0, rings: 0, grow: stage,
+        extra: stage >= 1 ? sp.extra : null, extra2: null, mark: 'none',
       };
     } else {
       const r = rng(key * 7919 + 13);
@@ -102,13 +114,18 @@
         sparks: 3 + Math.min(5, Math.floor(k / 2) + Math.floor(r() * 2)),
         rings: 1 + Math.min(2, Math.floor(k / 4)),
         grow: 2 + Math.min(2, Math.floor(r() * 3)),
+        extra: sp.extra,
       };
+      // New draws go last so the colours and crests of existing forms stay as they were.
+      f.extra2 = pick(EXTRAS.filter((e) => e !== sp.extra));
+      f.mark = pick(MARKS);
       // A second decoration is kept only when the two don't sit on the same
       // spot: wings go at the sides and a halo floats above, so either can
       // join another; a crown, horns and a lure would pile up on each other.
       const apart = (k) => k === 'wings' || k === 'halo';
       if (f.crest2 === f.crest || !(apart(f.crest) || apart(f.crest2))) f.crest2 = null;
     }
+    f.sx = sp.shape[0]; f.sy = sp.shape[1]; f.eyes = sp.eyes; f.mouth = sp.mouth;
     formCache.set(key, f);
     return f;
   }
@@ -129,12 +146,20 @@
 
   // ---------- shared parts ----------
   let lastFace = null; // where the last face was drawn, so eyewear can sit on it
+  let curF = null; // the form being drawn, so the face can read its features
   function face(ctx, x, y, g, o, t, P, sc) {
     lastFace = [x, y, g, sc || 1];
+    const F = curF || {};
     ctx.save();
     ctx.translate(x, y); ctx.scale(sc || 1, sc || 1);
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    if (F.mark === 'mask') {
+      ctx.fillStyle = P.ink; ctx.globalAlpha = 0.2;
+      ctx.beginPath(); ctx.ellipse(0, 0, g + 6.5, 5.2, 0, 0, TAU); ctx.fill();
+      ctx.globalAlpha = 1;
+    }
     if (o.dead) {
-      ctx.strokeStyle = P.ink; ctx.lineWidth = 1.8; ctx.lineCap = 'round';
+      ctx.strokeStyle = P.ink; ctx.lineWidth = 1.8;
       for (const ex of [-g, g]) {
         ctx.beginPath();
         ctx.moveTo(ex - 2.5, -2.5); ctx.lineTo(ex + 2.5, 2.5);
@@ -142,17 +167,114 @@
         ctx.stroke();
       }
     } else {
-      const blink = (t % 3.2) < 0.12 ? 0.15 : 1;
-      ctx.fillStyle = P.ink;
-      for (const ex of [-g, g]) { ctx.beginPath(); ctx.ellipse(ex, 0, 2.6, 3.2 * blink, 0, 0, TAU); ctx.fill(); }
-      ctx.fillStyle = '#fff';
-      for (const ex of [-g, g]) { ctx.beginPath(); ctx.arc(ex + 0.8, -1.1, 0.9, 0, TAU); ctx.fill(); }
-      ctx.strokeStyle = P.ink; ctx.lineWidth = 1.4; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.arc(0, 3, 2.6, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+      const eyes = F.eyes || 'dot', blink = (t % 3.2) < 0.12 ? 0.15 : 1;
+      if (eyes === 'happy') { // closed, smiling eyes
+        ctx.strokeStyle = P.ink; ctx.lineWidth = 1.7;
+        for (const ex of [-g, g]) { ctx.beginPath(); ctx.arc(ex, 1.4, 2.8, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke(); }
+      } else {
+        const big = eyes === 'big', rx = big ? 3.5 : 2.6, ry = (big ? 4.3 : 3.2) * blink;
+        ctx.fillStyle = P.ink;
+        for (const ex of [-g, g]) { ctx.beginPath(); ctx.ellipse(ex, 0, rx, ry, 0, 0, TAU); ctx.fill(); }
+        ctx.fillStyle = '#fff';
+        for (const ex of [-g, g]) { ctx.beginPath(); ctx.arc(ex + 0.8, -1.1, big ? 1.35 : 0.9, 0, TAU); ctx.fill(); }
+        if (eyes === 'sparkle' && blink === 1) {
+          for (const ex of [-g, g]) { ctx.beginPath(); ctx.arc(ex - 0.9, 1.3, 0.55, 0, TAU); ctx.fill(); }
+          ctx.strokeStyle = P.ink; ctx.lineWidth = 1.1;
+          for (const sd of [-1, 1]) { // lashes
+            ctx.beginPath();
+            ctx.moveTo(sd * (g + 2), -2.4); ctx.lineTo(sd * (g + 4), -4.2);
+            ctx.moveTo(sd * (g + 2.6), -0.6); ctx.lineTo(sd * (g + 4.8), -1.4);
+            ctx.stroke();
+          }
+        }
+      }
+      const mouth = F.mouth || 'smile';
+      ctx.strokeStyle = P.ink; ctx.lineWidth = 1.4;
+      if (mouth === 'open') {
+        ctx.fillStyle = P.ink; ctx.beginPath(); ctx.ellipse(0, 4, 1.9, 2.2, 0, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#ff8fb0'; ctx.beginPath(); ctx.ellipse(0, 4.9, 1.1, 0.9, 0, 0, TAU); ctx.fill();
+      } else if (mouth === 'cat') {
+        ctx.beginPath(); ctx.arc(-1.5, 3.1, 1.5, 0, Math.PI); ctx.stroke();
+        ctx.beginPath(); ctx.arc(1.5, 3.1, 1.5, 0, Math.PI); ctx.stroke();
+      } else {
+        ctx.beginPath(); ctx.arc(0, 3, 2.6, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+        if (mouth === 'fang') {
+          ctx.fillStyle = '#fff';
+          ctx.beginPath(); ctx.moveTo(0.6, 5.2); ctx.lineTo(2.2, 4.6); ctx.lineTo(1.5, 7); ctx.closePath(); ctx.fill();
+        }
+      }
     }
     ctx.fillStyle = 'rgba(255,90,150,0.35)';
     for (const ex of [-g - 5, g + 5]) { ctx.beginPath(); ctx.arc(ex, 4, 2.4, 0, TAU); ctx.fill(); }
+    if (F.mark === 'gem') {
+      ctx.fillStyle = P.d; ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 0.8;
+      ctx.beginPath(); ctx.moveTo(0, -11); ctx.lineTo(2.4, -8); ctx.lineTo(0, -5); ctx.lineTo(-2.4, -8); ctx.closePath(); ctx.fill(); ctx.stroke();
+    } else if (F.mark === 'freckles') {
+      ctx.fillStyle = P.ink; ctx.globalAlpha = 0.45;
+      for (const sd of [-1, 1]) for (const [dx, dy] of [[0, 0], [1.8, 1.2], [-1.6, 1.4]]) {
+        ctx.beginPath(); ctx.arc(sd * (g - 0.5) + dx, 5.4 + dy, 0.55, 0, TAU); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
     ctx.restore();
+  }
+
+  // ---------- extra body parts ----------
+  // Rough size of each body type, so extras can be placed on any of them.
+  const BOX = {
+    jelly: { hw: 19, top: -20, cy: -6, cx: 0 }, fish: { hw: 20, top: -13, cy: 0, cx: 0 },
+    puffer: { hw: 16, top: -16, cy: 0, cx: 0 }, squid: { hw: 13, top: -25, cy: -5, cx: 0 },
+    crab: { hw: 20, top: -11, cy: 2, cx: 0 }, turtle: { hw: 17, top: -17, cy: -4, cx: -3 },
+  };
+  // Parts that sit behind the body.
+  function extraBack(ctx, kind, B, P, t) {
+    if (!kind) return;
+    const { hw, top, cy, cx } = B;
+    if (kind === 'spikes') {
+      ctx.fillStyle = P.c;
+      for (let i = -2; i <= 2; i++) {
+        const x = cx + i * hw * 0.3, y = top + 5 + Math.abs(i) * 2.6;
+        ctx.beginPath(); ctx.moveTo(x - 3.6, y); ctx.lineTo(x, y - 10 + Math.abs(i) * 1.6); ctx.lineTo(x + 3.6, y); ctx.closePath(); ctx.fill();
+      }
+    } else if (kind === 'fins') {
+      ctx.fillStyle = P.d; ctx.globalAlpha = 0.9;
+      for (const sd of [-1, 1]) {
+        ctx.save(); ctx.translate(cx + sd * (hw - 2), cy); ctx.rotate(sd * (0.35 + Math.sin(t * 5) * 0.18));
+        ctx.beginPath(); ctx.moveTo(0, -3); ctx.quadraticCurveTo(sd * 12, -10, sd * 14, 2); ctx.quadraticCurveTo(sd * 6, 3, 0, 4); ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
+      ctx.globalAlpha = 1;
+    } else if (kind === 'tail') {
+      const wag = Math.sin(t * 4) * 3, ex = cx - hw - 15, ey = cy + 2 + wag;
+      ctx.strokeStyle = P.c; ctx.lineWidth = 3.2; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(cx - hw + 3, cy + 3); ctx.quadraticCurveTo(cx - hw - 8, cy + 11 + wag, ex, ey); ctx.stroke();
+      ctx.fillStyle = P.d;
+      ctx.beginPath(); ctx.moveTo(ex - 4.5, ey); ctx.lineTo(ex, ey - 4); ctx.lineTo(ex + 3.5, ey); ctx.lineTo(ex, ey + 4); ctx.closePath(); ctx.fill();
+    } else if (kind === 'ears') {
+      for (const sd of [-1, 1]) {
+        ctx.fillStyle = P.b; ctx.beginPath(); ctx.arc(cx + sd * hw * 0.62, top + 3, 6.4, 0, TAU); ctx.fill();
+        ctx.fillStyle = P.d; ctx.beginPath(); ctx.arc(cx + sd * hw * 0.62, top + 3, 3.2, 0, TAU); ctx.fill();
+      }
+    }
+  }
+  // Parts that sit in front of the body.
+  function extraFront(ctx, kind, B, P, t) {
+    if (!kind) return;
+    const { hw, top, cy, cx } = B;
+    ctx.lineCap = 'round';
+    if (kind === 'tuft') {
+      ctx.strokeStyle = P.d; ctx.lineWidth = 2.2;
+      for (const i of [-1, 0, 1]) {
+        ctx.beginPath(); ctx.moveTo(cx + i * 2, top + 3);
+        ctx.quadraticCurveTo(cx + i * 5, top - 5, cx + i * 7 + Math.sin(t * 3 + i) * 1.3, top - 9 + Math.abs(i) * 2); ctx.stroke();
+      }
+    } else if (kind === 'whiskers' && lastFace) {
+      const [fx, fy, g, sc] = lastFace;
+      ctx.strokeStyle = P.d; ctx.lineWidth = 1.1;
+      for (const sd of [-1, 1]) for (const dy of [-1.2, 1.6]) {
+        ctx.beginPath(); ctx.moveTo(fx + sd * (g + 6) * sc, fy + (4 + dy * 0.4) * sc); ctx.lineTo(fx + sd * (g + 13) * sc, fy + (4 + dy * 2) * sc); ctx.stroke();
+      }
+    }
   }
 
   function starPath(ctx, x, y, r) {
@@ -538,8 +660,14 @@
     ctx.save();
     ctx.scale(size, size);
     aura(ctx, f, P, t);
-    ctx.scale(1 + sq * 0.22, 1 - sq * 0.2);
+    ctx.scale((1 + sq * 0.22) * (f.sx || 1), (1 - sq * 0.2) * (f.sy || 1));
+    const B = BOX[sp.type];
+    curF = f;
+    extraBack(ctx, f.extra, B, P, t);
+    extraBack(ctx, f.extra2, B, P, t + 0.7);
     const top = BODY[sp.type](ctx, f, P, t, o);
+    extraFront(ctx, f.extra, B, P, t);
+    extraFront(ctx, f.extra2, B, P, t + 0.7);
     // With two decorations, a halo is lifted clear of the other one.
     const lift = (k) => (k === 'halo' && f.crest && f.crest2 ? -9 * (top[2] || 1) : 0);
     if (f.crest2) crest(ctx, f.crest2, top[0], top[1] + lift(f.crest2), P, t + 1, top[2]);
