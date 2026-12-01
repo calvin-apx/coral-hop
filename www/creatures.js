@@ -103,7 +103,11 @@
         rings: 1 + Math.min(2, Math.floor(k / 4)),
         grow: 2 + Math.min(2, Math.floor(r() * 3)),
       };
-      if (f.crest2 === f.crest) f.crest2 = null;
+      // A second decoration is kept only when the two don't sit on the same
+      // spot: wings go at the sides and a halo floats above, so either can
+      // join another; a crown, horns and a lure would pile up on each other.
+      const apart = (k) => k === 'wings' || k === 'halo';
+      if (f.crest2 === f.crest || !(apart(f.crest) || apart(f.crest2))) f.crest2 = null;
     }
     formCache.set(key, f);
     return f;
@@ -232,7 +236,12 @@
   function styled(f, st) {
     if (!st) return f;
     const out = Object.assign({}, f);
-    if (typeof st.hue === 'number') { out.h2 = (st.hue + ((f.h2 - f.h1 + 360) % 360)) % 360; out.h1 = st.hue; }
+    if (typeof st.hue === 'number') {
+      // The picked colour comes with a neighbouring shade for fins and tentacles
+      // and a clean glossy finish, whatever the form itself rolled. Keeping the
+      // form's own second colour gave clashes such as a red body on green legs.
+      out.h1 = st.hue; out.h2 = (st.hue + 35) % 360; out.finish = 'gloss';
+    }
     if (st.pattern) out.pattern = st.pattern;
     // A hat takes the place of whatever the form grew on its head (crown, horns,
     // halo, lure, wings). Stacking both made evolved pets look cluttered.
@@ -531,8 +540,10 @@
     aura(ctx, f, P, t);
     ctx.scale(1 + sq * 0.22, 1 - sq * 0.2);
     const top = BODY[sp.type](ctx, f, P, t, o);
-    if (f.crest2) crest(ctx, f.crest2, top[0], top[1] + 3, P, t + 1, (top[2] || 1) * 1.15);
-    crest(ctx, f.crest, top[0], top[1], P, t, top[2]);
+    // With two decorations, a halo is lifted clear of the other one.
+    const lift = (k) => (k === 'halo' && f.crest && f.crest2 ? -9 * (top[2] || 1) : 0);
+    if (f.crest2) crest(ctx, f.crest2, top[0], top[1] + lift(f.crest2), P, t + 1, top[2]);
+    crest(ctx, f.crest, top[0], top[1] + lift(f.crest), P, t, top[2]);
     if (st && st.eyes && lastFace) eyewear(ctx, st.eyes, lastFace);
     if (st && st.hat) hat(ctx, st.hat, top[0], top[1], top[2]);
     ctx.restore();

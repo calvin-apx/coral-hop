@@ -183,6 +183,8 @@
   #pet-bar-fill { position: absolute; inset: 0 auto 0 0; width: 0; background: linear-gradient(90deg, #f08ad8, #ffd95e); transition: width 0.3s; }
   #pet-bar-text { position: relative; font-size: 12px; font-weight: 700; line-height: 20px; }
   #pet-line { display: flex; align-items: flex-start; justify-content: safe center; gap: 2px; overflow-x: auto; touch-action: pan-x; margin-bottom: 12px; }
+  #pet-line { scrollbar-width: none; }
+  #pet-line::-webkit-scrollbar { display: none; }
   #pet-line .slot { flex: none; width: 70px; display: flex; flex-direction: column; align-items: center; font-size: 10px; color: #c9f4ff; line-height: 1.2; }
   #pet-line .slot canvas { width: 46px; height: 46px; border-radius: 12px; background: rgba(0,0,0,0.22); margin-bottom: 3px; }
   #pet-line .slot.now canvas { outline: 2px solid #ffd95e; }

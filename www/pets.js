@@ -122,7 +122,7 @@
       label.textContent = unknown ? '???' : nameOf(viewing, st);
       slot.append(cv, label);
       line.append(slot);
-      C.renderTo(cv, sp, st, { size: 46, silhouette: unknown });
+      C.renderTo(cv, sp, st, { size: 46, silhouette: unknown, style: st === pet.stage ? pet.style : null }); // the current form wears its Style Shop look
       if (st <= pet.stage) { const arrow = document.createElement('i'); arrow.textContent = '›'; line.append(arrow); }
     }
     line.scrollLeft = line.scrollWidth;
