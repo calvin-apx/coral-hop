@@ -1,8 +1,10 @@
 /* Jelly Drift — the Style Shop: players design the pet they swim with.
  *
  * Colour and pattern are free. Hats and eyewear cost pearls once, then belong
- * to the player and can be worn by any pet. A pet's look is saved with it
- * (owned[id].style) and is purely cosmetic.
+ * to the player. Every pet is offered its own selection from the catalogue
+ * (5 hats and 3 eyewear), so the shop looks different for each pet; an item
+ * the player owns can be worn by any pet whose selection includes it. A pet's
+ * look is saved with it (owned[id].style) and is purely cosmetic.
  */
 (() => {
   'use strict';
@@ -11,8 +13,23 @@
 
   const HUES = [0, 28, 50, 90, 140, 175, 200, 230, 265, 300, 330];
   const PATTERNS = [[null, 'Original'], ['none', 'Plain'], ['spots', 'Spots'], ['stripes', 'Stripes'], ['star', 'Stars'], ['bands', 'Bands']];
-  const HATS = [[null, 'No hat', 0], ['bow', 'Bow', 10], ['flower', 'Flower', 10], ['cap', 'Cap', 15], ['party', 'Party hat', 15], ['tophat', 'Top hat', 25]];
-  const EYES = [[null, 'None', 0], ['round', 'Glasses', 15], ['shades', 'Shades', 20], ['star', 'Star shades', 25]];
+  // The whole catalogue: [id, name, price in pearls].
+  const ALL_HATS = [['bow', 'Bow', 10], ['flower', 'Flower', 10], ['cap', 'Cap', 15], ['party', 'Party hat', 15], ['tophat', 'Top hat', 25],
+    ['beanie', 'Beanie', 12], ['pirate', 'Pirate hat', 20], ['chef', 'Chef hat', 15], ['headphones', 'Headphones', 20], ['sailor', 'Sailor cap', 12],
+    ['wizard', 'Wizard hat', 25], ['cowboy', 'Cowboy hat', 18], ['viking', 'Viking helmet', 22], ['straw', 'Straw hat', 12]];
+  const ALL_EYES = [['round', 'Glasses', 15], ['shades', 'Shades', 20], ['star', 'Star shades', 25], ['heart', 'Heart shades', 18],
+    ['monocle', 'Monocle', 20], ['patch', 'Eye patch', 12], ['goggles', 'Goggles', 18]];
+  // What one pet is offered: `count` items picked by its id (always the same
+  // for that pet, different from its neighbours), plus whatever it wears now.
+  function offer(all, petId, count, stride, hop, worn) {
+    const out = [];
+    for (let j = 0; j < count; j++) out.push(all[(petId * stride + j * hop) % all.length]);
+    const mine = worn && all.find((it) => it[0] === worn);
+    if (mine && !out.includes(mine)) out.unshift(mine);
+    return out;
+  }
+  const hatsFor = (id, worn) => [[null, 'No hat', 0]].concat(offer(ALL_HATS, id, 5, 5, [3, 5, 1][Math.floor(id / ALL_HATS.length)] || 3, worn)); // the changing step keeps all 30 selections different
+  const eyesFor = (id, worn) => [[null, 'None', 0]].concat(offer(ALL_EYES, id, 3, 2, 3, worn));
 
   const st = () => Pets.state;
   const pet = () => st().owned[st().selected];
@@ -33,7 +50,7 @@
     if (item && !s.items[item]) {
       if (s.pearls < price) { msg('You need ' + (price - s.pearls) + ' more pearl' + (price - s.pearls === 1 ? '' : 's') + ' for the ' + name.toLowerCase() + '.'); return; }
       s.pearls -= price; s.items[item] = 1;
-      msg(name + ' is yours! Any of your pets can wear it.');
+      msg(name + ' is yours to keep!');
     } else msg('');
     change(key, item);
   }
@@ -67,7 +84,7 @@
   function render() {
     const s = st(), cp = Pets.current(), cur = look();
     $('style-name').textContent = C.form(cp.sp, cp.stage).name;
-    $('style-count').textContent = s.pearls + (s.pearls === 1 ? ' pearl' : ' pearls') + ' · colours and patterns are free';
+    $('style-count').textContent = s.pearls + (s.pearls === 1 ? ' pearl' : ' pearls') + ' · every pet has its own selection';
 
     const hues = $('style-hues');
     hues.textContent = '';
@@ -86,8 +103,8 @@
     pats.textContent = '';
     for (const [id, name] of PATTERNS) pats.append(button('chip', name, (cur.pattern || null) === id, () => change('pattern', id)));
 
-    shopRow($('style-hats'), HATS, 'hat');
-    shopRow($('style-eyes'), EYES, 'eyes');
+    shopRow($('style-hats'), hatsFor(s.selected, cur.hat), 'hat');
+    shopRow($('style-eyes'), eyesFor(s.selected, cur.eyes), 'eyes');
   }
 
   let raf = 0;

@@ -94,7 +94,7 @@
   };
   const BOT_NAMES = ['Mako', 'Rin', 'Tide', 'Juno', 'Kai', 'Nori', 'Sol', 'Reef', 'Ola', 'Zed', 'Miso', 'Bex', 'Tavi', 'Lumi', 'Oki', 'Dune'];
   const FIGHT_SCALE = 1;
-  const BOT_HATS = ['bow', 'flower', 'cap', 'party', 'tophat'];
+  const BOT_HATS = ['bow', 'flower', 'cap', 'party', 'tophat', 'beanie', 'pirate', 'chef', 'sailor', 'wizard', 'cowboy', 'viking', 'straw'];
   const BOT_X = [-34, 30, -58, 54, -16, 76, -78];
   // Real players are drawn a little behind us, never ahead: news of where they
   // are always arrives slightly late, so "behind" is the only place we can show
