@@ -12,6 +12,10 @@
   const C = window.Creatures;
   const $ = (id) => document.getElementById(id);
   const KEY = 'jd_pets';
+  // Raise this number to send every player back to the first egg, once. Their
+  // pets are cleared; pearls and bought Style Shop items are kept, and the old
+  // save is left on the device under KEY + '_before_reset'.
+  const SAVE_GEN = 2;
   // Eggs get dearer with every pet you already own: 30, 50, 70 ... 590 for the last one.
   function eggCost() { return 30 + 20 * (Object.keys(s.owned).length - 1); }
 
@@ -21,9 +25,18 @@
   }
 
   let s, needsFirstEgg = false;
-  function fresh() { return { selected: 0, pearls: 0, owned: { 0: { stage: 0, passes: 0 } } }; }
+  function fresh() { return { selected: 0, pearls: 0, owned: { 0: { stage: 0, passes: 0 } }, gen: SAVE_GEN }; }
   function load() {
-    try { s = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { s = null; }
+    let raw = null;
+    try { raw = localStorage.getItem(KEY); s = JSON.parse(raw || 'null'); } catch (e) { s = null; }
+    if (s && s.owned && (s.gen || 1) < SAVE_GEN) { // an older save: back to the egg
+      try { localStorage.setItem(KEY + '_before_reset', raw); } catch (e) {}
+      const kept = fresh();
+      kept.pearls = s.pearls || 0;
+      if (s.items) kept.items = s.items;
+      s = kept; needsFirstEgg = true;
+      return;
+    }
     // No save yet: a stand-in is used until the player hatches their first egg.
     if (!s || !s.owned || !s.owned[s.selected]) { s = fresh(); needsFirstEgg = true; }
   }
@@ -200,7 +213,9 @@
     $('egg-sub').textContent = '';
     setTimeout(() => {
       const id = Math.floor(Math.random() * C.SPECIES.length);
-      s = { selected: id, pearls: 0, owned: { [id]: { stage: 0, passes: 0 } } };
+      const kept = s; // pearls and bought items survive a reset
+      s = { selected: id, pearls: kept.pearls || 0, owned: { [id]: { stage: 0, passes: 0 } }, gen: SAVE_GEN };
+      if (kept.items) s.items = kept.items;
       needsFirstEgg = false;
       save(); renderButton();
       if (window.ReefMap) window.ReefMap.render();
