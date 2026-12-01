@@ -148,7 +148,7 @@
   // How many reefs a pet has cleared after swimming distance d in an online
   // fight. Fights are won on this, not on score (score also counts pearls).
   function reefsAt(d) { return Math.max(0, Math.floor((d - (FIRST_REEF + REEF_W - JELLY_X + JELLY_R - 2)) / SPACING) + 1); }
-  function rivalReefs(b) { return reefsAt(b.alive ? (b.d || 0) : (b.dd || 0)); }
+  function rivalReefs(b) { return reefsAt(b.alive && !b.gone ? (b.d || 0) : (b.dd || 0)); }
   function myReefs() { return reefsAt(match.myD != null ? match.myD : match.dist); }
   function seeded(a) {
     return () => {
@@ -218,7 +218,7 @@
           if (!b) return;
           b.d = v.d; b.score = v.s; b.seen = time;
           if (v.a && b.trail) b.trail.push({ d: v.d, y: v.y, v: v.v || 0 }); // where along the reef, how high, how fast
-          if (!v.a && b.alive) botDie(b);
+          if (!v.a && !b.gone) { b.gone = true; b.goneAt = time; b.dd = v.d; }
         },
       });
     };
@@ -284,12 +284,13 @@
           }
           nowY = Math.max(JELLY_R, Math.min(FLOOR - JELLY_R, nowY));
         }
+        if (b.gone && (at >= b.dd - 4 || time - b.goneAt > 1.5)) { const dd = b.dd; botDie(b); b.dd = dd; continue; }
         const py = b.y;
         b.y += (nowY - b.y) * Math.min(1, dt * 18);
         const lean = Math.max(-1, Math.min(1, (b.y - py) / (dt || 0.016) / MAX_FALL));
         b.tilt += (lean * 0.5 - b.tilt) * Math.min(1, dt * 8);
         b.x += (JELLY_X - b.back - b.x) * Math.min(1, dt * 10);
-        if (time - b.seen > STALE) botDie(b); // gone quiet: closed the game or lost signal
+        if (!b.gone && time - b.seen > STALE) { b.gone = true; botDie(b); } // gone quiet: closed the game or lost signal
         continue;
       }
       b.vy = Math.min(MAX_FALL, b.vy + GRAVITY * dt);
@@ -324,11 +325,12 @@
     if (!match || match.over) return;
     const playerAlive = state === PLAY;
     const rivals = match.bots.filter((b) => !b.ally), allies = match.bots.filter((b) => b.ally);
-    const rivalsAlive = rivals.filter((b) => b.alive).length;
+    const up = (b) => b.alive && !b.gone; // really still swimming
+    const rivalsAlive = rivals.filter(up).length;
     let res = null;
     if (mode === 'team') {
       const { us, them } = teamTotals();
-      const usAlive = playerAlive || allies.some((b) => b.alive);
+      const usAlive = playerAlive || allies.some(up);
       if (!usAlive && !rivalsAlive) res = { win: us > them, draw: us === them };
       else if (!rivalsAlive && us > them) res = { win: true };
       else if (!usAlive && them > us) res = { win: false };
@@ -339,15 +341,15 @@
       // between phones; distances along the same reef cannot.
       const EPS = 12; // closer than this counts as crashing together
       if (playerAlive) {
-        const furthest = Math.max(0, ...rivals.filter((b) => !b.alive).map((b) => b.dd || 0));
+        const furthest = Math.max(0, ...rivals.filter((b) => !up(b)).map((b) => b.dd || 0));
         if (!rivalsAlive && match.dist > furthest + EPS) res = { win: true, place: 1 };
       } else {
         const mine = match.myD;
         // Wait for any rival who was still swimming but hasn't been seen past our crash point yet.
-        const pending = rivals.some((b) => b.alive && (b.d == null || b.d <= mine + EPS));
+        const pending = rivals.some((b) => up(b) && (b.d == null || b.d <= mine + EPS));
         if (!pending) {
-          const ahead = rivals.filter((b) => (b.alive ? b.d : b.dd) > mine + EPS).length;
-          const level = rivals.filter((b) => !b.alive && Math.abs(b.dd - mine) <= EPS).length;
+          const ahead = rivals.filter((b) => (up(b) ? b.d : b.dd) > mine + EPS).length;
+          const level = rivals.filter((b) => !up(b) && Math.abs(b.dd - mine) <= EPS).length;
           res = { win: !ahead && !level, draw: !ahead && level > 0, place: ahead + 1 };
         }
       }
