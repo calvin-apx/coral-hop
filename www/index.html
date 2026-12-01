@@ -162,7 +162,7 @@
   #lobby-chat p.mine b { color: #9dffb0; }
 
   /* ---------- collection screen ---------- */
-  #pets, #evo, #style, #lobby { position: fixed; inset: 0; z-index: 8; display: none; justify-content: center; background: rgba(2, 21, 33, 0.8); }
+  #pets, #evo, #style, #lobby, #egg { position: fixed; inset: 0; z-index: 8; display: none; justify-content: center; background: rgba(2, 21, 33, 0.8); }
   body.pets-open #pets, body.style-open #style { display: flex; }
   body.evo-open #evo { display: flex; align-items: center; z-index: 9; }
   #pets-panel, #style-panel, #lobby-panel {
@@ -215,6 +215,29 @@
   .shop-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
   .tile small { font-size: 9.5px; color: #ffe9a8; }
   .tile.on { border-color: #ffd95e; background: rgba(255, 217, 94, 0.18); }
+
+  /* ---------- a new player's first egg ---------- */
+  body.egg-open #egg { display: flex; align-items: center; z-index: 9; background: rgba(2, 21, 33, 0.92); }
+  body.egg-open #map-pet { visibility: hidden; } /* don't give the surprise away */
+  #egg-shell {
+    width: 112px; height: 144px; margin: 0 auto 14px;
+    border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+    background:
+      radial-gradient(circle at 68% 62%, rgba(240, 138, 216, 0.75) 0 9px, transparent 10px),
+      radial-gradient(circle at 34% 72%, rgba(127, 227, 255, 0.8) 0 7px, transparent 8px),
+      radial-gradient(circle at 56% 30%, rgba(240, 138, 216, 0.7) 0 6px, transparent 7px),
+      radial-gradient(circle at 35% 28%, #fff, #ffe9a8 48%, #f5c451);
+    box-shadow: 0 0 34px rgba(255, 233, 168, 0.45);
+    animation: egg-wobble 1.3s ease-in-out infinite;
+    transform-origin: 50% 90%;
+  }
+  #egg-shell.cracking { animation: egg-crack 0.14s linear infinite; }
+  @keyframes egg-wobble { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(6deg); } }
+  @keyframes egg-crack { 0%, 100% { transform: rotate(-9deg) scale(1.04); } 50% { transform: rotate(9deg) scale(1.04); } }
+  #egg-canvas { width: 180px; height: 180px; }
+  #egg-canvas.pop { animation: pop 0.6s cubic-bezier(.2,1.6,.4,1); }
+  #egg-title { margin: 8px 0 6px; font-size: 24px; color: #ffd0f4; }
+  #egg-sub { margin: 0 0 20px; min-height: 36px; font-size: 14px; line-height: 1.35; color: #c9f4ff; }
 
   /* ---------- evolution reveal ---------- */
   .evo-box { width: min(100vw, 420px); padding: 20px; box-sizing: border-box; text-align: center; color: #fff; }
@@ -306,6 +329,17 @@
     <div id="style-hats" class="shop-grid"></div>
     <h3>Eyewear</h3>
     <div id="style-eyes" class="shop-grid"></div>
+  </div>
+</div>
+
+<div id="egg" role="dialog" aria-modal="true" aria-labelledby="egg-title">
+  <div class="evo-box">
+    <div id="egg-shell" aria-hidden="true"></div>
+    <canvas id="egg-canvas" class="hidden"></canvas>
+    <h1 id="egg-title">A mystery egg!</h1>
+    <p id="egg-sub" role="status">Every player starts with a different pet. Hatch yours to find out who it is.</p>
+    <button class="btn egg" id="egg-hatch" type="button">Hatch the egg</button>
+    <button class="btn use hidden" id="egg-ok" type="button">Let's swim!</button>
   </div>
 </div>
 

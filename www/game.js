@@ -444,7 +444,7 @@
 
   // ---------- input ----------
   function press() {
-    if (/\b(auth|pets|evo|map|style|lobby)-open\b/.test(document.body.className)) return;
+    if (/\b(auth|pets|evo|map|style|lobby|egg)-open\b/.test(document.body.className)) return;
     audio();
     if (net && net.phase !== 'live') return; // in the lobby, or counting down
     if (state === READY) {

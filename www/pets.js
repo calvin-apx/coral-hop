@@ -1,7 +1,8 @@
 /* Jelly Drift — pet collection, eggs and evolution.
  *
- * - You start with Pip. Pearls collected in runs are banked and spent on
- *   mystery eggs, each hatching a pet you don't own yet.
+ * - A new player hatches a first egg and gets one of the 30 pets at random.
+ *   Pearls collected in runs are banked and spent on more mystery eggs, each
+ *   hatching a pet you don't own yet.
  * - A pet evolves by "passing" runs: reach the target score with it a set
  *   number of times. Targets rise with each form and never run out.
  * - Forms you haven't reached are only ever shown as silhouettes.
@@ -19,11 +20,12 @@
     return { score: Math.min(10 + stage * 5, 40), runs: Math.min(3 + stage, 10) };
   }
 
-  let s;
+  let s, needsFirstEgg = false;
   function fresh() { return { selected: 0, pearls: 0, owned: { 0: { stage: 0, passes: 0 } } }; }
   function load() {
     try { s = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { s = null; }
-    if (!s || !s.owned || !s.owned[s.selected]) s = fresh();
+    // No save yet: a stand-in is used until the player hatches their first egg.
+    if (!s || !s.owned || !s.owned[s.selected]) { s = fresh(); needsFirstEgg = true; }
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} }
 
@@ -188,9 +190,39 @@
     document.body.classList.remove('evo-open');
   }
 
+  // ---------- a new player's first egg ----------
+  let eggRaf = 0;
+  $('egg-hatch').addEventListener('click', () => {
+    const btn = $('egg-hatch'), shell = $('egg-shell');
+    btn.disabled = true;
+    shell.classList.add('cracking');
+    $('egg-title').textContent = 'It\'s hatching…';
+    $('egg-sub').textContent = '';
+    setTimeout(() => {
+      const id = Math.floor(Math.random() * C.SPECIES.length);
+      s = { selected: id, pearls: 0, owned: { [id]: { stage: 0, passes: 0 } } };
+      needsFirstEgg = false;
+      save(); renderButton();
+      if (window.ReefMap) window.ReefMap.render();
+      const cv = $('egg-canvas');
+      shell.classList.add('hidden'); cv.classList.remove('hidden'); cv.classList.add('pop');
+      btn.classList.add('hidden'); $('egg-ok').classList.remove('hidden');
+      $('egg-title').textContent = 'It\'s ' + nameOf(id, 0) + '!';
+      $('egg-sub').textContent = 'A ' + species(id).label.toLowerCase() + ' · your very first pet. Swim well together and it will evolve.';
+      const tick = (now) => { C.renderTo(cv, species(id), 0, { size: 180, t: now / 1000 }); eggRaf = requestAnimationFrame(tick); };
+      eggRaf = requestAnimationFrame(tick);
+    }, 1100);
+  });
+  $('egg-ok').addEventListener('click', () => {
+    cancelAnimationFrame(eggRaf);
+    document.body.classList.remove('egg-open');
+  });
+  $('egg').addEventListener('pointerdown', (e) => e.stopPropagation());
+
   // ---------- wire up ----------
   load();
   renderButton();
+  if (needsFirstEgg) document.body.classList.add('egg-open');
   $('pets-btn').addEventListener('click', open);
   $('pets-close').addEventListener('click', close);
   $('pet-use').addEventListener('click', () => { s.selected = viewing; save(); render(); });
@@ -210,6 +242,6 @@
     addPearls(n) { s.pearls += n; save(); renderButton(); },
     touch() { save(); renderButton(); }, // after the Style Shop changes the save
     get state() { return s; },
-    get isBusy() { return /\b(pets|evo)-open\b/.test(document.body.className); },
+    get isBusy() { return /\b(pets|evo|egg)-open\b/.test(document.body.className); },
   };
 })();
