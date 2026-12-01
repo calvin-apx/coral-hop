@@ -103,7 +103,7 @@
   function renderDetail() {
     const pet = s.owned[viewing], sp = species(viewing);
     $('pet-name').textContent = nameOf(viewing, pet.stage);
-    $('pet-stage').textContent = `Form ${pet.stage + 1} · ${sp.type}`;
+    $('pet-stage').textContent = `Form ${pet.stage + 1} · ${sp.label}`;
     const p = progress(viewing);
     $('pet-progress').textContent = `Next form: score ${p.score}+ in a run`;
     $('pet-bar-fill').style.width = Math.round((p.passes / p.runs) * 100) + '%';
