@@ -95,6 +95,10 @@
   const FIGHT_SCALE = 1;
   const BOT_HATS = ['bow', 'flower', 'cap', 'party', 'tophat'];
   const BOT_X = [-34, 30, -58, 54, -16, 76, -78];
+  // Real players are drawn a little behind us, never ahead: news of where they
+  // are always arrives slightly late, so "behind" is the only place we can show
+  // their true path without guessing.
+  const TRAIL_BACK = [34, 58, 20, 78, 46, 68, 26];
   let mode = 'solo', match = null;
   let fights = { duel: 0, team: 0, death: 0 };
   // Bot fights must not be a pearl farm: a win only pays if you scored at
@@ -141,6 +145,11 @@
   const PREDICT_MAX = 0.4; // seconds of network delay we are willing to predict across
   let net = null; // { phase: 'lobby' | 'count' | 'live', startAt, real, sentAt }
   let guestName = '';
+  // How many reefs a pet has cleared after swimming distance d in an online
+  // fight. Fights are won on this, not on score (score also counts pearls).
+  function reefsAt(d) { return Math.max(0, Math.floor((d - (FIRST_REEF + REEF_W - JELLY_X + JELLY_R - 2)) / SPACING) + 1); }
+  function rivalReefs(b) { return reefsAt(b.alive ? (b.d || 0) : (b.dd || 0)); }
+  function myReefs() { return reefsAt(match.myD != null ? match.myD : match.dist); }
   function seeded(a) {
     return () => {
       a = (a + 0x6D2B79F5) | 0;
@@ -161,12 +170,12 @@
     const all = window.Creatures.SPECIES, bots = [];
     for (const r of info.roster) {
       if (r === me) continue;
-      const i = bots.length, home = JELLY_X + BOT_X[i % BOT_X.length];
+      const i = bots.length, off = TRAIL_BACK[i % TRAIL_BACK.length], home = JELLY_X - off;
       bots.push({
         id: r.id, name: r.name, human: !r.bot, remote: !(r.bot && info.host === Online.uid),
         ally: mode === 'team' && r.team === me.team,
         x: home, home, y: H * 0.45, ty: H * 0.45, d: null, vy: 0, squash: 0, tilt: 0,
-        alive: true, deadAt: 0, score: 0, lastN: -1, aim: 0, aimN: -1, seen: 0,
+        alive: true, deadAt: 0, score: 0, lastN: -1, aim: 0, aimN: -1, seen: 0, trail: [], off, back: off,
         sp: all[r.pet.id % all.length], stage: r.pet.stage, style: r.pet.style || null,
         slip: 0.02 + Math.random() * 0.07, phase: i * 0.9,
       });
@@ -206,7 +215,8 @@
         state(id, v) {
           const b = match && match.online && match.bots.find((x) => x.id === id && x.remote);
           if (!b) return;
-          b.ty = v.y; b.tvy = v.v || 0; b.d = v.d; b.at = v.t || Online.now(); b.score = v.s; b.seen = time;
+          b.d = v.d; b.score = v.s; b.seen = time;
+          if (v.a && b.trail) b.trail.push({ d: v.d, y: v.y, v: v.v || 0 }); // where along the reef, how high, how fast
           if (!v.a && b.alive) botDie(b);
         },
       });
@@ -248,17 +258,36 @@
       if (state === READY) { b.y = H * 0.45 + Math.sin(time * 2.2 + b.phase) * 9; continue; }
       if (b.alive && match.over && !match.keep) { b.tilt *= 0.9; b.y += Math.sin(time * 2.2 + b.phase) * 0.2; continue; }
       if (b.remote && b.alive) { // a real player (or a bot the host runs): follow what they publish
-        // What arrives is already a moment old. Carry it forward by that delay
-        // (same gravity, same pace) so they are drawn where they are now, not
-        // where they were — otherwise each player sees the other lagging behind.
-        const age = b.at ? Math.min(PREDICT_MAX, Math.max(0, (Online.now() - b.at) / 1000)) : 0;
-        const fall = Math.min(MAX_FALL, (b.tvy || 0) + GRAVITY * age);
-        const nowY = Math.max(JELLY_R, Math.min(FLOOR - JELLY_R, b.ty + ((b.tvy || 0) + fall) / 2 * age));
+        // Everyone swims the same reef at the same pace. A rival is drawn a few
+        // steps behind us, at exactly the height they had at that point of the
+        // reef, so they are seen going through each gap just as they did. If
+        // their news is running late they drop back a little further rather
+        // than being guessed at.
+        const here = match.dist, tr = b.trail || [];
+        const last = tr[tr.length - 1];
+        const late = last ? Math.max(0, here - last.d) : 0;
+        b.back += (Math.max(b.off, Math.min(late + 6, 90)) - b.back) * Math.min(1, dt * 3);
+        const at = here - b.back; // the point of the reef they are drawn at
+        while (tr.length > 2 && tr[1].d < at) tr.shift();
+        let nowY = b.y;
+        if (last) {
+          if (last.d <= at) { // later than we allow for: carry their last move forward
+            const age = Math.min(PREDICT_MAX, (at - last.d) / Math.max(60, speed()));
+            const fall = Math.min(MAX_FALL, last.v + GRAVITY * age);
+            nowY = last.y + (last.v + fall) / 2 * age;
+          } else {
+            let i = tr.length - 1;
+            while (i > 0 && tr[i - 1].d > at) i--;
+            const a = tr[i - 1], c = tr[i];
+            nowY = a ? a.y + (c.y - a.y) * (at - a.d) / Math.max(1, c.d - a.d) : c.y;
+          }
+          nowY = Math.max(JELLY_R, Math.min(FLOOR - JELLY_R, nowY));
+        }
         const py = b.y;
-        b.y += (nowY - b.y) * Math.min(1, dt * 14);
+        b.y += (nowY - b.y) * Math.min(1, dt * 18);
         const lean = Math.max(-1, Math.min(1, (b.y - py) / (dt || 0.016) / MAX_FALL));
         b.tilt += (lean * 0.5 - b.tilt) * Math.min(1, dt * 8);
-        if (b.d != null) b.x += (b.home + b.d + speed() * age - match.dist - b.x) * Math.min(1, dt * 10);
+        b.x += (JELLY_X - b.back - b.x) * Math.min(1, dt * 10);
         if (time - b.seen > STALE) botDie(b); // gone quiet: closed the game or lost signal
         continue;
       }
@@ -521,9 +550,8 @@
       if (!won && jelly.y > FLOOR - JELLY_R) { jelly.y = FLOOR - JELLY_R; jelly.vy = 0; }
       if (!match) return;
       if (match.over) {
-        // A host keeps running its computer players while real players still swim.
-        match.keep = !!match.online && time - match.endedAt < 90 &&
-          match.bots.some((b) => !b.remote && b.alive) && match.bots.some((b) => b.human && b.alive);
+        // Keep the reef moving while real players still swim, so they can be watched.
+        match.keep = !!match.online && time - match.endedAt < 90 && match.bots.some((b) => b.human && b.alive);
         if (match.keep) advanceWorld(dt);
         updateBots(dt, match.keep);
         return;
@@ -801,7 +829,11 @@
       if (match) {
         let line;
         if (mode === 'team') { const t = teamTotals(); line = 'Your team ' + t.us + '  ·  Rivals ' + t.them; }
-        else if (mode === 'duel') { const b = match.bots[0]; line = b.name + ': ' + b.score + (b.alive ? '' : ' · out'); }
+        else if (mode === 'duel') {
+          const b = match.bots[0];
+          line = match.online ? b.name + ': ' + rivalReefs(b) + (rivalReefs(b) === 1 ? ' reef' : ' reefs') + (b.alive ? '' : ' · out')
+            : b.name + ': ' + b.score + (b.alive ? '' : ' · out');
+        }
         else line = 'Still swimming: ' + (1 + match.bots.filter((b) => b.alive).length) + ' of ' + (match.bots.length + 1);
         text(line, cx, 114, 14, '#ffe9a8', 700);
       }
@@ -834,7 +866,10 @@
         else if (res.draw) title = 'A draw!';
         else title = mode === 'death' ? ord(res.place) + ' place' : 'Defeated';
         if (mode === 'team') { const t = teamTotals(); detail = 'Your team ' + t.us + '  ·  Rivals ' + t.them; }
-        else if (mode === 'duel') detail = 'You ' + score + '  ·  ' + match.bots[0].name + ' ' + match.bots[0].score;
+        else if (mode === 'duel') {
+          detail = match.online ? 'Reefs passed: You ' + myReefs() + '  ·  ' + match.bots[0].name + ' ' + rivalReefs(match.bots[0])
+            : 'You ' + score + '  ·  ' + match.bots[0].name + ' ' + match.bots[0].score;
+        }
         else if (res) detail = 'Finished ' + ord(res.place) + ' of ' + res.of;
         if (res) bonus = res.bonus;
         if (res && res.note) note = res.note;
