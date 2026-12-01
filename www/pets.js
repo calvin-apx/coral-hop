@@ -49,6 +49,10 @@
       pet.passes++;
       if (pet.passes >= r.runs) {
         pet.stage++; pet.passes = 0;
+        // Let the new form show its own colours and markings: a colour or
+        // pattern picked in the Style Shop would otherwise hide the evolution.
+        // Hats and eyewear stay on.
+        if (pet.style) { delete pet.style.hue; delete pet.style.pattern; }
         evolved = { id, from: pet.stage - 1, to: pet.stage };
       }
     }

@@ -234,10 +234,9 @@
     const out = Object.assign({}, f);
     if (typeof st.hue === 'number') { out.h2 = (st.hue + ((f.h2 - f.h1 + 360) % 360)) % 360; out.h1 = st.hue; }
     if (st.pattern) out.pattern = st.pattern;
-    if (st.hat) { // a hat takes the place of a crown or horns
-      if (out.crest === 'crown' || out.crest === 'horns') out.crest = null;
-      if (out.crest2 === 'crown' || out.crest2 === 'horns') out.crest2 = null;
-    }
+    // A hat takes the place of whatever the form grew on its head (crown, horns,
+    // halo, lure, wings). Stacking both made evolved pets look cluttered.
+    if (st.hat) { out.crest = null; out.crest2 = null; }
     return out;
   }
   function hat(ctx, kind, x, y, sc) {
