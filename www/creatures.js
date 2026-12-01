@@ -958,34 +958,33 @@
     },
 
     yeti(ctx, f, P, t, o) {
-      const g = f.grow, hug = Math.sin(t * 2.5) * 1.5;
-      ctx.lineCap = 'round';
-      ctx.strokeStyle = P.b; ctx.lineWidth = 2.6; // little walking legs tucked behind
-      for (const sd of [-1, 1]) for (let i = 0; i < 2; i++) {
-        ctx.beginPath(); ctx.moveTo(sd * 13, 3 + i * 4); ctx.lineTo(sd * (23 + i * 2), 11 + i * 5 + Math.sin(t * 9 + i + sd) * 1.6); ctx.stroke();
-      }
-      ctx.lineWidth = 1.8; // short curly feelers
+      const g = f.grow, wave = Math.sin(t * 3) * 0.18;
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.strokeStyle = P.b; ctx.lineWidth = 1.7; // two long feelers that curl over at the tip
       for (const sd of [-1, 1]) {
-        const tx = sd * (12 + Math.sin(t * 3 + sd) * 1.2), ty = -22 - g;
-        ctx.beginPath(); ctx.moveTo(sd * 6, -13); ctx.quadraticCurveTo(sd * 7, -22, tx, ty); ctx.stroke();
-        ctx.beginPath(); ctx.arc(tx + sd * 1.6, ty + 1.2, 2, 0, TAU); ctx.stroke();
+        const tx = sd * (9 + Math.sin(t * 2.5 + sd) * 1.2), ty = -27 - g;
+        ctx.beginPath(); ctx.moveTo(sd * 4.5, -14); ctx.quadraticCurveTo(sd * 4, -24, tx, ty);
+        ctx.arc(tx + sd * 2.4, ty + 0.4, 2.4, sd > 0 ? Math.PI : 0, sd > 0 ? Math.PI * 2.6 : -Math.PI * 1.6, sd < 0); ctx.stroke();
       }
-      const path = () => { ctx.beginPath(); ctx.ellipse(0, -2, 18, 13.5, 0, 0, TAU); };
-      fillBody(ctx, path, f, P, -15, 12);
-      shine(ctx, -8, -10);
-      face(ctx, 0, -4, 7.5, o, t, P);
-      for (const sd of [-1, 1]) { // big woolly arms held out in front, like a pair of muffs
-        const cx = sd * (15.5 - hug * 0.3), cy = 8.5, r = 9.5 + g * 0.6;
-        ctx.fillStyle = '#fff'; // the claws poking out of the wool
-        E(ctx, cx - sd * 11.5, cy + 3, 4.2, 2.4, sd * 0.45); E(ctx, cx - sd * 10.5, cy + 8, 4.2, 2.4, -sd * 0.25);
-        ctx.fillStyle = P.d;
-        [[0, 0, r], [sd * 6.5, -4, r * 0.7], [sd * 7, 4.5, r * 0.7], [-sd * 4, 5.5, r * 0.64], [sd * 1, -7.5, r * 0.66], [-sd * 6, -2, r * 0.58], [sd * 1, 8, r * 0.6]]
-          .forEach((q) => E(ctx, cx + q[0], cy + q[1], q[2], q[2]));
-        ctx.strokeStyle = P.c; ctx.globalAlpha = 0.45; ctx.lineWidth = 1; // wisps of fur
-        for (const q of [[-3, -3], [2, 1], [-1, 5], [5, -2], [4, 5]]) { ctx.beginPath(); ctx.moveTo(cx + sd * q[0], cy + q[1]); ctx.lineTo(cx + sd * (q[0] + 1.6), cy + q[1] + 3); ctx.stroke(); }
-        ctx.globalAlpha = 1;
+      ctx.fillStyle = P.b; // small pointed walking legs
+      for (const sd of [-1, 1]) for (let i = 0; i < 2; i++) {
+        const k = Math.sin(t * 9 + i * 1.7 + sd) * 1.2, x = sd * (6 + i * 6);
+        T(ctx, x - sd * 2, 8, x + sd * 2.4, 9 - i, x + sd * (3 + i * 2), 17 + k - i * 1.5);
       }
-      return [0, -15];
+      for (const sd of [-1, 1]) { // an arm on each side: a claw at the end, wrapped in a puff of wool
+        ctx.save(); ctx.translate(sd * 14, 2); ctx.rotate(sd * (0.15 + wave));
+        ctx.fillStyle = P.b; // the two-pronged claw
+        T(ctx, sd * 8, -3.5, sd * (17 + g * 0.5), -6.5, sd * 13, -1); T(ctx, sd * 8, 3, sd * (17 + g * 0.5), 3.5, sd * 13, -0.5);
+        ctx.fillStyle = P.d; // the wool
+        const r = 4.6 + g * 0.35;
+        [[2, 0, r * 1.25], [-1.5, -4, r], [5, -3.5, r * 0.95], [7.5, 1.5, r * 0.9], [3.5, 4.5, r], [-2, 3.5, r * 0.9]].forEach((q) => E(ctx, sd * q[0], q[1], q[2], q[2]));
+        ctx.restore();
+      }
+      const path = () => { ctx.beginPath(); ctx.ellipse(0, -3, 14.5, 13, 0, 0, TAU); };
+      fillBody(ctx, path, f, P, -16, 10);
+      shine(ctx, -6, -11);
+      face(ctx, 0, -3, 6, o, t, P);
+      return [0, -16];
     },
 
     spidercrab(ctx, f, P, t, o) {
