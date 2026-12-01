@@ -874,20 +874,33 @@
     },
 
     vampire(ctx, f, P, t, o) {
-      const g = f.grow, sway = Math.sin(t * 3) * 1.5;
-      ctx.fillStyle = P.c; // ear fins
-      for (const sd of [-1, 1]) { ctx.save(); ctx.translate(sd * 12, -21); ctx.rotate(sd * (0.6 + Math.sin(t * 6) * 0.3)); E(ctx, sd * 5, 0, 6.5 + g * 0.6, 3.6); ctx.restore(); }
-      const path = () => { // a webbed cape with a pointed hem
-        ctx.beginPath(); ctx.moveTo(-22, 13 + sway); ctx.bezierCurveTo(-23, -10, -13, -27, 0, -27); ctx.bezierCurveTo(13, -27, 23, -10, 22, 13 + sway);
-        for (let i = 0; i < 6; i++) { const x0 = 22 - i * 7.33; ctx.lineTo(x0 - 3.67, 6); ctx.lineTo(x0 - 7.33, 13 + (i % 2 ? -sway : sway) + g); }
-        ctx.closePath();
-      };
-      fillBody(ctx, path, f, P, -27, 14);
-      ctx.save(); ctx.fillStyle = P.d; ctx.shadowColor = P.d; ctx.shadowBlur = 6;
-      for (let i = 0; i < 5; i++) { ctx.globalAlpha = 0.45 + 0.4 * Math.sin(t * 4 + i * 1.7); E(ctx, -16 + i * 8, 3 + (i % 2) * 2, 1.4, 1.4); }
+      const g = f.grow, n = 5, tips = [];
+      ctx.fillStyle = P.c; // the two little ear fins near the top of its head
+      for (const sd of [-1, 1]) { ctx.save(); ctx.translate(sd * 11, -22); ctx.rotate(sd * (0.45 + Math.sin(t * 6) * 0.3)); E(ctx, sd * 6, 0, 7 + g * 0.6, 3.6); ctx.restore(); }
+      // Its arms are joined by skin into a cloak that billows as it swims.
+      for (let i = 0; i < n; i++) {
+        const k = (i / (n - 1)) * 2 - 1;
+        tips.push([k * (25 + g * 1.5) + Math.sin(t * 2.5 + i) * 1.5, 23 + g - Math.abs(k) * 6 + Math.sin(t * 3 + i * 1.3) * 2]);
+      }
+      ctx.fillStyle = P.c;
+      ctx.beginPath(); ctx.moveTo(-10, 0); ctx.lineTo(tips[0][0], tips[0][1]);
+      for (let i = 1; i < n; i++) { // the hem dips in between each pair of arm tips
+        const a = tips[i - 1], b = tips[i];
+        ctx.quadraticCurveTo((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 8, b[0], b[1]);
+      }
+      ctx.lineTo(10, 0); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = P.b; ctx.lineWidth = 3.4; ctx.lineCap = 'round'; // the arms, showing through the cloak
+      for (const q of tips) { ctx.beginPath(); ctx.moveTo(q[0] * 0.22, 1); ctx.quadraticCurveTo(q[0] * 0.75, 9, q[0], q[1]); ctx.stroke(); }
+      ctx.save(); ctx.fillStyle = P.d; ctx.shadowColor = P.d; ctx.shadowBlur = 7; // glowing arm tips
+      tips.forEach((q, i) => { ctx.globalAlpha = 0.6 + 0.4 * Math.sin(t * 4 + i * 1.7); E(ctx, q[0], q[1], 1.9, 1.9); });
       ctx.restore();
-      shine(ctx, -8, -18);
-      face(ctx, 0, -7, 6.5, o, t, P);
+      const path = () => { ctx.beginPath(); ctx.ellipse(0, -11, 13.5, 16.5, 0, 0, TAU); };
+      fillBody(ctx, path, f, P, -27, 6);
+      ctx.fillStyle = P.b; ctx.globalAlpha = 0.5; // freckles on its head
+      E(ctx, -5, -23, 2.1, 1.6); E(ctx, 3, -25, 1.5, 1.2); E(ctx, 8, -20, 1.8, 1.4); E(ctx, -9, -18, 1.3, 1.1);
+      ctx.globalAlpha = 1;
+      shine(ctx, -6, -19);
+      face(ctx, 0, -6, 6.5, o, t, P);
       return [0, -27];
     },
 
