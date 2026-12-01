@@ -679,22 +679,31 @@
 
     cuttlefish(ctx, f, P, t, o) {
       const g = f.grow;
-      ctx.fillStyle = P.c; ctx.beginPath(); // rippling fin skirt
-      for (let i = 0; i <= 40; i++) {
-        const a = (i / 40) * TAU, k = 1 + 0.07 * Math.sin(a * 9 + t * 6);
-        ctx.lineTo(-2 + Math.cos(a) * (21 + g) * k, Math.sin(a) * 14.5 * k);
+      ctx.fillStyle = P.c; ctx.beginPath(); ctx.moveTo(-27, 0); // the rippling fin that runs along its side
+      for (let i = 0; i <= 28; i++) { // many small steps, so the edge reads as soft waves
+        const x = -26 + i * 1.25, edge = 2 + Math.min(6, (x + 26) * 0.22);
+        ctx.lineTo(x, edge + 6.5 + g * 0.6 + Math.sin(i * 0.7 + t * 5) * 2);
       }
-      ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = P.b; ctx.lineCap = 'round'; ctx.lineWidth = 3; // short arms at the front
-      for (let i = 0; i < 6; i++) { const a = -0.55 + i * 0.22; ctx.beginPath(); ctx.moveTo(14, 2); ctx.quadraticCurveTo(22, 2 + a * 10, 26 + Math.sin(t * 5 + i) * 1.5, 3 + a * 22); ctx.stroke(); }
-      const path = () => { ctx.beginPath(); ctx.ellipse(-2, 0, 18, 11, 0, 0, TAU); };
-      fillBody(ctx, path, f, P, -11, 11);
-      ctx.save(); path(); ctx.clip(); ctx.strokeStyle = P.d; ctx.globalAlpha = 0.4; ctx.lineWidth = 2.2; // zebra back
-      for (let i = 0; i < 5; i++) { const x = -17 + i * 5; ctx.beginPath(); ctx.moveTo(x, -12); ctx.quadraticCurveTo(x + 4, -5, x, 0); ctx.stroke(); }
+      ctx.lineTo(10, 3); ctx.closePath(); ctx.fill();
+      ctx.lineCap = 'round'; // a bunch of thick arms trailing from its face
+      [[27, -3], [29, 4], [27, 11], [22, 16], [16, 18]].forEach((e, i) => {
+        const w = Math.sin(t * 4 + i * 0.9) * 2;
+        ctx.strokeStyle = i % 2 ? P.c : P.b; ctx.lineWidth = 6.6 - i * 0.45;
+        ctx.beginPath(); ctx.moveTo(14, 3); ctx.quadraticCurveTo(e[0] - 7, e[1] - 5 + i * 1.6, e[0] + g * 0.8 + w * 0.5, e[1] + w); ctx.stroke();
+      });
+      const path = () => { // shield-shaped body, pointed at the back
+        ctx.beginPath(); ctx.moveTo(-25, 1);
+        ctx.quadraticCurveTo(-13, -17, 5, -14); ctx.quadraticCurveTo(13, -5, 9, 7); ctx.quadraticCurveTo(-8, 11, -25, 1);
+      };
+      fillBody(ctx, path, f, P, -15, 9);
+      ctx.save(); path(); ctx.clip(); ctx.strokeStyle = P.d; ctx.globalAlpha = 0.45; ctx.lineWidth = 2.4; // zebra stripes on its back
+      for (let i = 0; i < 5; i++) { const x = -19 + i * 5.5; ctx.beginPath(); ctx.moveTo(x - 2, -17); ctx.quadraticCurveTo(x + 4, -8, x - 1, 1); ctx.stroke(); }
       ctx.restore();
-      shine(ctx, -8, -6);
-      face(ctx, 8, 0, 4.4, o, t, P, 0.9);
-      return [-2, -12];
+      headBall(ctx, P, 12, -1, 10.5);
+      ctx.fillStyle = P.d; ctx.globalAlpha = 0.6; E(ctx, 6, -8.5, 1.5, 1.2); E(ctx, 9.5, -10, 1.1, 0.9); E(ctx, 12.5, -9.6, 0.9, 0.8); ctx.globalAlpha = 1; // freckles
+      shine(ctx, -9, -8);
+      face(ctx, 14, -1.5, 4.3, o, t, P, 0.92);
+      return [9, -13, 0.9];
     },
 
     seaangel(ctx, f, P, t, o) {
