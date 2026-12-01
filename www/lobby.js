@@ -48,13 +48,14 @@
     for (const p of info.players) {
       const li = document.createElement('li'), tag = document.createElement('span');
       li.textContent = p.name + (p.me ? ' (you)' : '') + (p.host ? ' · host' : '');
-      tag.textContent = p.ready ? 'Ready' : 'Not ready';
-      if (p.ready) li.className = 'ready';
+      tag.textContent = p.old ? 'Old version · must reload the game' : p.ready ? 'Ready' : 'Not ready';
+      if (p.ready && !p.old) li.className = 'ready';
       li.append(tag);
       list.append(li);
       if (p.me) ready = p.ready;
     }
-    const n = info.players.length, waiting = info.players.filter((p) => !p.ready).length;
+    const current = info.players.filter((p) => !p.old);
+    const n = current.length, waiting = current.filter((p) => !p.ready).length;
     $('lobby-status').textContent = n < 2 ? 'Waiting for another player… (' + n + ' of ' + info.cap + ')'
       : waiting ? 'The fight starts when everyone is ready (' + n + ' of ' + info.cap + ' here)'
       : 'Everyone is ready. Starting…';

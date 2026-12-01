@@ -118,7 +118,7 @@
     cancel();
     const now = be.now();
     const r = room = { id: null, mode, cap, h, offs: [], host: false, hostId: null, code: null, started: false, players: {} };
-    r.me = { name: me.name, pet: me.pet, j: now, ready: false };
+    r.me = { name: me.name, pet: me.pet, j: now, ready: false, ver: VER };
     be.sweep('rooms', now - 3600000); // tidy rooms left over from old fights
     let step;
     if (how.kind === 'create') {
@@ -157,7 +157,7 @@
         const ids = Object.keys(r.players).sort((a, b) => r.players[a].j - r.players[b].j);
         h.lobby({
           code: r.code, mode: r.mode, cap: r.cap, host: r.host,
-          players: ids.map((id) => ({ name: r.players[id].name, ready: !!r.players[id].ready, me: id === be.uid, host: id === r.hostId })),
+          players: ids.map((id) => ({ name: r.players[id].name, ready: !!r.players[id].ready, me: id === be.uid, host: id === r.hostId, old: (r.players[id].ver || 0) !== VER })),
         });
         if (r.host) launch(r);
       }));
@@ -185,7 +185,9 @@
   // Host only: once two or more are in and everyone is ready, freeze the line-up and set the start.
   function launch(r) {
     if (room !== r || r.started || r.launched) return;
-    const ids = Object.keys(r.players).sort((a, b) => r.players[a].j - r.players[b].j).slice(0, r.cap);
+    // A player on another build (an old copy can still get in with a code) is left out.
+    const ids = Object.keys(r.players).filter((id) => (r.players[id].ver || 0) === VER)
+      .sort((a, b) => r.players[a].j - r.players[b].j).slice(0, r.cap);
     if (ids.length < 2 || !ids.every((id) => r.players[id].ready)) return;
     r.launched = true;
     clearInterval(r.beat);

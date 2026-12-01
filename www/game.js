@@ -87,9 +87,9 @@
   // now; each bot below is the seam where a real player's inputs will plug in.
   const MODES = {
     solo: { label: 'Solo swim', blurb: 'a reef adventure' },
-    duel: { label: '1 vs 1', blurb: '1 vs 1 · last pet swimming wins', rivals: 1, allies: 0, bonus: 1 },
+    duel: { label: '1 vs 1', blurb: '1 vs 1 · last pet swimming wins', online: '1 vs 1 · highest score wins', rivals: 1, allies: 0, bonus: 1 },
     team: { label: 'Team fight', blurb: 'Team fight · 3 vs 3 · best total wins', rivals: 3, allies: 2, bonus: 2 },
-    death: { label: 'Death match', blurb: 'Death match · 8 pets · 1 survivor', rivals: 7, allies: 0, bonus: 3 },
+    death: { label: 'Death match', blurb: 'Death match · 8 pets · 1 survivor', online: 'Death match · up to 8 · highest score wins', rivals: 7, allies: 0, bonus: 3 },
   };
   const BOT_NAMES = ['Mako', 'Rin', 'Tide', 'Juno', 'Kai', 'Nori', 'Sol', 'Reef', 'Ola', 'Zed', 'Miso', 'Bex', 'Tavi', 'Lumi', 'Oki', 'Dune'];
   const FIGHT_SCALE = 1;
@@ -145,11 +145,6 @@
   const PREDICT_MAX = 0.4; // seconds of network delay we are willing to predict across
   let net = null; // { phase: 'lobby' | 'count' | 'live', startAt, real, sentAt }
   let guestName = '';
-  // How many reefs a pet has cleared after swimming distance d in an online
-  // fight. Fights are won on this, not on score (score also counts pearls).
-  function reefsAt(d) { return Math.max(0, Math.floor((d - (FIRST_REEF + REEF_W - JELLY_X + JELLY_R - 2)) / SPACING) + 1); }
-  function rivalReefs(b) { return reefsAt(b.alive && !b.gone ? (b.d || 0) : (b.dd || 0)); }
-  function myReefs() { return reefsAt(match.myD != null ? match.myD : match.dist); }
   function seeded(a) {
     return () => {
       a = (a + 0x6D2B79F5) | 0;
@@ -336,20 +331,19 @@
       else if (!usAlive && them > us) res = { win: false };
       if (res) { res.us = us; res.them = them; }
     } else if (match.online) {
-      // Real players: whoever swam further wins. News of a crash takes a moment
-      // to cross the internet, so "who is still alive on my screen" can differ
-      // between phones; distances along the same reef cannot.
-      const EPS = 12; // closer than this counts as crashing together
+      // Real players: the highest score wins (reefs passed, plus 2 per pearl).
+      // Each phone reports its own score, so every phone reaches the same
+      // result whatever the internet delay. While we are still swimming we can
+      // win by beating the best score of those already out; once we are out, we
+      // wait for anyone still swimming to either pass our score or go out.
       if (playerAlive) {
-        const furthest = Math.max(0, ...rivals.filter((b) => !up(b)).map((b) => b.dd || 0));
-        if (!rivalsAlive && match.dist > furthest + EPS) res = { win: true, place: 1 };
+        const best = Math.max(-1, ...rivals.filter((b) => !up(b)).map((b) => b.score));
+        if (!rivalsAlive && score > best) res = { win: true, place: 1 };
       } else {
-        const mine = match.myD;
-        // Wait for any rival who was still swimming but hasn't been seen past our crash point yet.
-        const pending = rivals.some((b) => up(b) && (b.d == null || b.d <= mine + EPS));
+        const pending = rivals.some((b) => up(b) && b.score <= score);
         if (!pending) {
-          const ahead = rivals.filter((b) => (up(b) ? b.d : b.dd) > mine + EPS).length;
-          const level = rivals.filter((b) => !up(b) && Math.abs(b.dd - mine) <= EPS).length;
+          const ahead = rivals.filter((b) => b.score > score).length;
+          const level = rivals.filter((b) => !up(b) && b.score === score).length;
           res = { win: !ahead && !level, draw: !ahead && level > 0, place: ahead + 1 };
         }
       }
@@ -833,17 +827,13 @@
       if (match) {
         let line;
         if (mode === 'team') { const t = teamTotals(); line = 'Your team ' + t.us + '  ·  Rivals ' + t.them; }
-        else if (mode === 'duel') {
-          const b = match.bots[0];
-          line = match.online ? b.name + ': ' + rivalReefs(b) + (rivalReefs(b) === 1 ? ' reef' : ' reefs') + (b.alive ? '' : ' · out')
-            : b.name + ': ' + b.score + (b.alive ? '' : ' · out');
-        }
+        else if (mode === 'duel') { const b = match.bots[0]; line = b.name + ': ' + b.score + (b.alive && !b.gone ? '' : ' · out'); }
         else line = 'Still swimming: ' + (1 + match.bots.filter((b) => b.alive).length) + ' of ' + (match.bots.length + 1);
         text(line, cx, 114, 14, '#ffe9a8', 700);
       }
     } else if (state === READY) {
       text('Jelly Drift', cx, 190, 46, '#ffd0f4');
-      text(MODES[mode].blurb, cx, 228, match ? 14 : 16, match ? '#ffe9a8' : '#c9f4ff', match ? 700 : 600);
+      text(match && Online.enabled && MODES[mode].online ? MODES[mode].online : MODES[mode].blurb, cx, 228, match ? 14 : 16, match ? '#ffe9a8' : '#c9f4ff', match ? 700 : 600);
       if (net && net.phase === 'count') {
         text(String(Math.max(1, Math.ceil((net.startAt - Online.now()) / 1000))), cx, H * 0.66 - 6, 54, '#fff');
         text('Against ' + net.real + ' player' + (net.real === 1 ? '' : 's'), cx, H * 0.66 + 40, 16, '#ffe9a8', 700);
@@ -870,10 +860,7 @@
         else if (res.draw) title = 'A draw!';
         else title = mode === 'death' ? ord(res.place) + ' place' : 'Defeated';
         if (mode === 'team') { const t = teamTotals(); detail = 'Your team ' + t.us + '  ·  Rivals ' + t.them; }
-        else if (mode === 'duel') {
-          detail = match.online ? 'Reefs passed: You ' + myReefs() + '  ·  ' + match.bots[0].name + ' ' + rivalReefs(match.bots[0])
-            : 'You ' + score + '  ·  ' + match.bots[0].name + ' ' + match.bots[0].score;
-        }
+        else if (mode === 'duel') detail = 'You ' + score + '  ·  ' + match.bots[0].name + ' ' + match.bots[0].score;
         else if (res) detail = 'Finished ' + ord(res.place) + ' of ' + res.of;
         if (res) bonus = res.bonus;
         if (res && res.note) note = res.note;
