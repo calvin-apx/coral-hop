@@ -185,29 +185,35 @@
     host: 'The host left the room.',
     error: 'Could not connect. Check your internet and try again.',
   };
+  let room = null; // the room we are in, from getting in until leaving it (it outlives a fight)
   function openLobby() {
-    const mine = net = { phase: 'lobby' };
+    net = { phase: 'lobby' };
+    const mine = room = {};
+    const inLobby = () => room === mine && net && net.phase === 'lobby';
     const enter = (how) => {
       const m = MODES[mode], pet = window.Pets.current();
       Online.join(how, mode, m.rivals + m.allies + 1, { name: playerName(), pet: { id: pet.sp.id, stage: pet.stage, style: Object.assign({}, pet.style) } }, {
         lobby(info) {
-          if (net !== mine) return;
+          if (!inLobby()) return;
           if (info.mode !== mode && MODES[info.mode]) { // a friend's code can lead to another kind of fight
             mode = info.mode; saveFights(); match = newMatch(); renderFightMenu();
           }
           window.Lobby.room(info, MODES[mode].label);
         },
-        chat(msg) { if (net === mine) window.Lobby.chat(msg); },
+        chat(msg) { if (room === mine) window.Lobby.chat(msg); }, // kept even mid-fight, to read on coming back
         start(info) {
-          if (net !== mine) return;
+          if (!inLobby()) return;
           match = onlineMatch(info);
           net = { phase: 'count', startAt: info.at, real: info.roster.length - 1, sentAt: 0 };
           window.Lobby.close();
           document.body.classList.add('playing');
         },
         none(why) {
-          if (net !== mine) return;
-          if (why === 'retry') enter(how); else window.Lobby.pick(LOBBY_MESSAGES[why] || LOBBY_MESSAGES.error);
+          if (room !== mine) return;
+          if (why === 'retry') { enter(how); return; }
+          net = { phase: 'lobby' };
+          window.Lobby.open(MODES[mode].label, mine.buttons);
+          window.Lobby.pick(LOBBY_MESSAGES[why] || LOBBY_MESSAGES.error);
         },
         state(id, v) {
           const b = match && match.online && match.bots.find((x) => x.id === id && x.remote);
@@ -218,14 +224,23 @@
         },
       });
     };
-    window.Lobby.open(MODES[mode].label, {
+    mine.buttons = {
       quick: () => enter({ kind: 'public' }),
       create: () => enter({ kind: 'create' }),
       join: (code) => enter({ kind: 'code', code }),
       ready: (on) => Online.setReady(on),
       say: (text) => Online.say(text),
-      leave() { Online.cancel(); net = null; window.Lobby.close(); },
-    });
+      leave() { Online.cancel(); room = null; net = null; window.Lobby.close(); },
+    };
+    window.Lobby.open(MODES[mode].label, mine.buttons);
+  }
+  // After a fight with real players: back to the same room, same people, same chat.
+  function returnToLobby() {
+    const mine = room;
+    reset(true);
+    net = { phase: 'lobby' };
+    window.Lobby.open(MODES[mode].label, mine.buttons, true);
+    if (!Online.backToLobby()) { window.Lobby.pick(LOBBY_MESSAGES.host); }
   }
   function publish() {
     if (!net || net.phase !== 'live' || !match || time - net.sentAt < SEND_EVERY) return;
@@ -383,10 +398,14 @@
 
   const rand = (a, b) => a + Math.random() * (b - a);
 
-  function reset() {
-    if (net) { Online.leave(); net = null; }
-    if (window.Lobby) window.Lobby.close();
-    if (window.ReefMap) window.ReefMap.checkForUpdate(); // between fights is a safe moment to pick up a new build
+  // keepRoom: start a fresh run but stay in the online room we are in.
+  function reset(keepRoom) {
+    if (!keepRoom) {
+      if (net || room) Online.leave();
+      net = null; room = null;
+      if (window.Lobby) window.Lobby.close();
+      if (window.ReefMap) window.ReefMap.checkForUpdate(); // between fights is a safe moment to pick up a new build
+    }
     jelly = { y: H * 0.45, vy: 0, squash: 0, tilt: 0 };
     reefs = [];
     pearls = [];
@@ -452,7 +471,7 @@
     } else if (state === PLAY) {
       pulse();
     } else if (state === DEAD && time - deadAt > 0.6 && (!match || (match.over && time - match.endedAt > 0.8))) {
-      reset();
+      if (match && match.online && room && Online.inRoom) returnToLobby(); else reset();
     }
   }
   function begin() {
@@ -884,7 +903,7 @@
       }
       if (time - deadAt > 0.6 && !waiting) {
         ctx.globalAlpha = 0.6 + 0.4 * Math.sin(time * 4);
-        text(match ? 'Tap for a rematch' : 'Tap to try again', cx, py + 236, 18, '#fff');
+        text(!match ? 'Tap to try again' : match.online ? 'Tap to go back to the lobby' : 'Tap for a rematch', cx, py + 236, match && match.online ? 16 : 18, '#fff');
         ctx.globalAlpha = 1;
       }
     }

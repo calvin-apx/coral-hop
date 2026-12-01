@@ -15,10 +15,11 @@
   function busy(on) { for (const b of document.querySelectorAll('#lobby-pick button')) b.disabled = on; }
 
   /** h: quick() · create() · join(code) · ready(on) · say(text) · leave() */
-  function open(title, handlers) {
+  // keep: coming back to the room we were already in, so show it (and its chat) as it was.
+  function open(title, handlers, keep) {
     h = handlers;
     $('lobby-title').textContent = title;
-    pick('');
+    if (keep) show(true); else pick('');
     document.body.classList.add('lobby-open');
   }
   function close() { document.body.classList.remove('lobby-open'); h = null; }
@@ -48,15 +49,16 @@
     for (const p of info.players) {
       const li = document.createElement('li'), tag = document.createElement('span');
       li.textContent = p.name + (p.me ? ' (you)' : '') + (p.host ? ' · host' : '');
-      tag.textContent = p.old ? 'Old version · must reload the game' : p.ready ? 'Ready' : 'Not ready';
-      if (p.ready && !p.old) li.className = 'ready';
+      tag.textContent = p.old ? 'Old version · must reload the game' : p.away ? 'Still in the fight' : p.ready ? 'Ready' : 'Not ready';
+      if (p.ready && !p.old && !p.away) li.className = 'ready';
       li.append(tag);
       list.append(li);
       if (p.me) ready = p.ready;
     }
-    const current = info.players.filter((p) => !p.old);
+    const current = info.players.filter((p) => !p.old && !p.away);
+    const away = info.players.some((p) => p.away);
     const n = current.length, waiting = current.filter((p) => !p.ready).length;
-    $('lobby-status').textContent = n < 2 ? 'Waiting for another player… (' + n + ' of ' + info.cap + ')'
+    $('lobby-status').textContent = n < 2 ? (away ? 'Waiting for the others to finish their fight…' : 'Waiting for another player… (' + n + ' of ' + info.cap + ')')
       : waiting ? 'The fight starts when everyone is ready (' + n + ' of ' + info.cap + ' here)'
       : 'Everyone is ready. Starting…';
     const btn = $('lobby-ready');

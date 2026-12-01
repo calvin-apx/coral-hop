@@ -4,6 +4,8 @@
  *  - Quick match: join the open public room for that fight mode, or open one.
  *  - Create a friend room: a private room with a 4-letter code to share.
  *  - Join with code: enter a friend's code.
+ * A room outlives a fight: when it ends, players come back to the same room,
+ * with the same people and chat, and can go again.
  * In the room players see each other, chat, and mark themselves ready. When
  * two or more are in and everyone is ready, the room's host (whoever opened
  * it) freezes the line-up and sets a shared start time and reef seed. During
@@ -118,7 +120,7 @@
     cancel();
     const now = be.now();
     const r = room = { id: null, mode, cap, h, offs: [], host: false, hostId: null, code: null, started: false, players: {} };
-    r.me = { name: me.name, pet: me.pet, j: now, ready: false, ver: VER };
+    r.me = { name: me.name, pet: me.pet, j: now, ready: false, here: true, ver: VER }; // here: in the lobby, not off in a fight
     be.sweep('rooms', now - 3600000); // tidy rooms left over from old fights
     let step;
     if (how.kind === 'create') {
@@ -149,7 +151,7 @@
       be.dropOnDisconnect(mine);
       r.mine = mine;
       if (r.host && !r.code) r.beat = setInterval(() => beat(r), BEAT);
-      r.offs.push(be.on(base + '/p', (p) => {
+      r.onPlayers = (p) => {
         if (room !== r || r.started) return;
         r.players = p || {};
         if (r.players[r.hostId]) r.sawHost = true;
@@ -157,10 +159,11 @@
         const ids = Object.keys(r.players).sort((a, b) => r.players[a].j - r.players[b].j);
         h.lobby({
           code: r.code, mode: r.mode, cap: r.cap, host: r.host,
-          players: ids.map((id) => ({ name: r.players[id].name, ready: !!r.players[id].ready, me: id === be.uid, host: id === r.hostId, old: (r.players[id].ver || 0) !== VER })),
+          players: ids.map((id) => ({ name: r.players[id].name, ready: !!r.players[id].ready, me: id === be.uid, host: id === r.hostId, away: r.players[id].here === false, old: (r.players[id].ver || 0) !== VER })),
         });
         if (r.host) launch(r);
-      }));
+      };
+      r.offs.push(be.on(base + '/p', r.onPlayers));
       r.offs.push(be.onChild(base + '/chat', (key, m) => { if (m && room === r) h.chat({ name: m.n, text: m.t, mine: m.u === be.uid }); }));
       r.offs.push(be.on(base + '/start', (info) => { if (info && room === r && !r.started) started(r, info); }));
     }).catch((e) => {
@@ -182,17 +185,19 @@
     });
   }
 
-  // Host only: once two or more are in and everyone is ready, freeze the line-up and set the start.
+  // Host only: once two or more are in the lobby and all of them are ready, freeze
+  // the line-up and set the start. Players still away in the last fight are left out.
   function launch(r) {
     if (room !== r || r.started || r.launched) return;
     // A player on another build (an old copy can still get in with a code) is left out.
-    const ids = Object.keys(r.players).filter((id) => (r.players[id].ver || 0) === VER)
+    const ids = Object.keys(r.players).filter((id) => (r.players[id].ver || 0) === VER && r.players[id].here !== false)
       .sort((a, b) => r.players[a].j - r.players[b].j).slice(0, r.cap);
     if (ids.length < 2 || !ids.every((id) => r.players[id].ready)) return;
     r.launched = true;
     clearInterval(r.beat);
     clearOpen(r);
     const roster = ids.map((id, i) => ({ id, name: r.players[id].name, pet: r.players[id].pet, team: i % 2 }));
+    be.update(room$(r.id), { ts: be.now() }); // a room in use is not tidied away as an old one
     be.set(room$(r.id) + '/start', { at: be.now() + COUNTDOWN, seed: Math.floor(Math.random() * 2147483647), host: be.uid, roster });
   }
 
@@ -200,8 +205,24 @@
     r.started = true;
     clearInterval(r.beat);
     if (!info.roster.some((e) => e.id === be.uid)) return none(r, 'full'); // got in a moment too late
-    r.offs.push(be.onChild(room$(r.id) + '/s', (id, v) => { if (id !== be.uid && v) r.h.state(id, v); }));
+    r.round = info.at; // each fight keeps its states apart from the last one's
+    be.update(r.mine, { ready: false, here: false });
+    if (r.stateOff) r.stateOff();
+    r.stateOff = be.onChild(room$(r.id) + '/s/' + r.round, (id, v) => { if (id !== be.uid && v) r.h.state(id, v); });
     r.h.start(info);
+  }
+
+  /** After a fight: step back into the same room's lobby. False if the room is gone. */
+  function backToLobby() {
+    const r = room;
+    if (!r || !r.mine || !r.started) return false;
+    r.started = false; r.launched = false;
+    if (r.stateOff) { r.stateOff(); r.stateOff = null; }
+    const base = room$(r.id);
+    be.update(r.mine, { ready: false, here: true });
+    if (r.host) be.remove(base + '/start'); // so friends can join with the code between fights
+    be.get(base + '/p').then((players) => { if (room === r && !r.started) r.onPlayers(players); });
+    return true;
   }
 
   // This room came to nothing; the game decides what to show.
@@ -218,8 +239,11 @@
     room = null;
     clearInterval(r.beat);
     r.offs.forEach((off) => off());
-    if (!r.id || !r.mine || r.started) return;
-    if (r.host) { be.remove(room$(r.id)); clearOpen(r); }
+    if (r.stateOff) r.stateOff();
+    if (!r.id || !r.mine) return;
+    // A host who leaves before any fight closes the room. After that, leaving
+    // only takes yourself out, so a fight the others are still in is not cut off.
+    if (r.host && !r.round) { be.remove(room$(r.id)); clearOpen(r); }
     else be.remove(r.mine);
   }
 
@@ -233,7 +257,7 @@
   }
 
   /** Publish states keyed by player id. */
-  function send(states) { if (room && room.started) be.update(room$(room.id) + '/s', states); }
+  function send(states) { if (room && room.started && room.round) be.update(room$(room.id) + '/s/' + room.round, states); }
 
   const ready = (async () => {
     try {
@@ -251,6 +275,7 @@
     get enabled() { return !!be; },
     get uid() { return be && be.uid; },
     now: () => (be ? be.now() : Date.now()),
-    join, cancel, leave: cancel, setReady, say, send,
+    get inRoom() { return !!(room && room.mine); },
+    join, cancel, leave: cancel, backToLobby, setReady, say, send,
   };
 })();
