@@ -1,50 +1,50 @@
-/* Jelly Drift — real-player fights.
+/* Jelly Drift — real-player fights: lobbies, chat and live play. No bots.
  *
- * Players who pick the same fight mode within a few seconds of each other are
- * put in one room. Whoever opened the room is its host: after a short wait the
- * host freezes the line-up, fills empty spots with computer players and sets a
- * shared start time and reef seed. During the fight every player publishes
- * their own position, score and alive flag a few times a second.
+ * A fight happens in a room. Players get into one of three ways:
+ *  - Quick match: join the open public room for that fight mode, or open one.
+ *  - Create a friend room: a private room with a 4-letter code to share.
+ *  - Join with code: enter a friend's code.
+ * In the room players see each other, chat, and mark themselves ready. When
+ * two or more are in and everyone is ready, the room's host (whoever opened
+ * it) freezes the line-up and sets a shared start time and reef seed. During
+ * the fight every player publishes their own position, score and alive flag
+ * a few times a second.
  *
  * Two backends share one small interface:
  *  - Firebase Realtime Database, used when firebase-config.js holds a config.
  *  - A same-browser stand-in (open the game with ?net=local in two tabs) so
- *    the matchmaking can be tried without any server.
- * With neither, Online.enabled is false and fights use computer rivals only.
+ *    it can be tried without any server.
+ * With neither, Online.enabled is false.
  */
 (() => {
   'use strict';
-  const WAIT = 6000;      // how long a host waits for others to join
-  const JOIN_BY = 4500;   // a room accepts joiners this long after opening
+  const BEAT = 2500;      // how often a public room's host says "still open"
+  const FRESH = 8000;     // a public room whose host has been quiet this long is ignored
   const COUNTDOWN = 3500; // line-up frozen → fight starts
+  const CHAT_MAX = 80;
+  const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // no I or O: easy to read aloud
   const room$ = (id) => 'rooms/' + id;
 
   let be = null;   // backend
-  let room = null; // the room being searched for or played in
+  let room = null; // the room we are in (lobby or fight)
 
   // ---------- Firebase backend ----------
-  function loadScript(src) {
-    return new Promise((res, rej) => {
-      const s = document.createElement('script');
-      s.src = src; s.onload = res; s.onerror = () => rej(new Error('could not load ' + src));
-      document.head.append(s);
-    });
-  }
-  async function firebaseBackend(cfg) {
-    // Vendored from the firebase npm package (13.4.0).
-    for (const part of ['app', 'auth', 'database']) await loadScript('vendor/firebase-' + part + '-compat.js');
-    const fb = window.firebase;
-    fb.initializeApp(cfg);
-    const cred = await fb.auth().signInAnonymously();
+  async function firebaseBackend() {
+    const fb = await window.JellyFirebase;
+    if (!fb) return null;
+    // Use the signed-in account if there is one; guests get an anonymous id.
+    const known = await new Promise((res) => { const off = fb.auth().onAuthStateChanged((u) => { off(); res(u); }); });
+    const user = known || (await fb.auth().signInAnonymously()).user;
     const db = fb.database();
     let offset = 0;
     db.ref('.info/serverTimeOffset').on('value', (s) => { offset = s.val() || 0; });
     return {
-      uid: cred.user.uid,
+      uid: user.uid,
       now: () => Date.now() + offset,
       set: (p, v) => db.ref(p).set(v),
-      update: (p, v) => db.ref(p).update(v),
       remove: (p) => db.ref(p).remove(),
+      update: (p, v) => db.ref(p).update(v),
+      get: (p) => db.ref(p).once('value').then((s) => s.val()),
       tx: (p, fn) => db.ref(p).transaction(fn).then((r) => r.snapshot.val()),
       on(p, cb) { const r = db.ref(p), h = r.on('value', (s) => cb(s.val())); return () => r.off('value', h); },
       onChild(p, cb) {
@@ -79,6 +79,7 @@
       set: (p, v) => write((t) => put(t, p, v)),
       update: (p, v) => write((t) => { for (const k in v) put(t, p + '/' + k, v[k]); }),
       remove: (p) => write((t) => put(t, p, null)),
+      get: (p) => Promise.resolve(val(get(read(), p))),
       tx(p, fn) { let out; write((t) => { out = fn(val(get(t, p))); put(t, p, out); }); return Promise.resolve(val(out)); },
       on(p, cb) {
         let last;
@@ -100,92 +101,139 @@
     };
   }
 
-  // ---------- matchmaking ----------
-  function clearOpen(r) { be.tx('open/' + r.mode, (cur) => (cur && cur.id === r.id ? null : cur)); }
+  // ---------- rooms ----------
+  function clearOpen(r) { if (!r.code) be.tx('open/' + r.mode, (cur) => (cur && cur.id === r.id ? null : cur)); }
+  const count = (r) => Object.keys(r.players).length;
 
   /**
-   * Look for players for `mode` (room size `cap`).
-   * me: { name, pet: { id, stage } }
-   * h:  lobby(count) · start(info) · none() · state(id, value) · bot(i) → { name, pet }
+   * Get into a room.
+   * how: { kind: 'public' } | { kind: 'create' } | { kind: 'code', code }
+   * me:  { name, pet: { id, stage, style } }
+   * h:   lobby(info) · chat(message) · start(info) · none(why) · state(id, value)
+   *      why: 'nocode' | 'full' | 'host' | 'retry' | 'error'
    */
-  function find(mode, cap, me, h) {
+  function join(how, mode, cap, me, h) {
     cancel();
     const now = be.now();
-    const myId = 'r' + now.toString(36) + Math.random().toString(36).slice(2, 8);
-    const r = room = { id: null, mode, cap, h, offs: [], host: false, started: false, players: {} };
-    me = { name: me.name, pet: me.pet, j: now };
+    const r = room = { id: null, mode, cap, h, offs: [], host: false, hostId: null, code: null, started: false, players: {} };
+    r.me = { name: me.name, pet: me.pet, j: now, ready: false };
     be.sweep('rooms', now - 3600000); // tidy rooms left over from old fights
-    be.tx('open/' + mode, (cur) => {
-      if (cur && cur.n < cap && now - cur.ts < JOIN_BY && cur.host !== be.uid) return { id: cur.id, ts: cur.ts, n: cur.n + 1, host: cur.host };
-      return { id: myId, ts: now, n: 1, host: be.uid };
-    }).then((slot) => {
-      r.id = slot.id; r.host = slot.id === myId; r.hostId = slot.host;
-      if (r.cancelled) { if (r.host) clearOpen(r); return; }
-      const mine = room$(r.id) + '/p/' + be.uid;
-      if (r.host) be.set(room$(r.id), { ts: now, mode, p: { [be.uid]: me } });
-      else be.set(mine, me);
+    let step;
+    if (how.kind === 'create') {
+      r.code = Array.from({ length: 4 }, () => LETTERS[Math.floor(Math.random() * LETTERS.length)]).join('');
+      r.id = 'c' + r.code; r.host = true; r.hostId = be.uid;
+      step = Promise.resolve();
+    } else if (how.kind === 'code') {
+      r.code = String(how.code || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
+      r.id = 'c' + r.code;
+      step = (r.code.length === 4 ? be.get(room$(r.id)) : Promise.resolve(null)).then((v) => {
+        if (!v || v.start || !v.p || !v.p[v.host]) throw new Error('nocode');
+        if (Object.keys(v.p).length >= v.cap) throw new Error('full');
+        r.mode = v.mode; r.cap = v.cap; r.hostId = v.host;
+      });
+    } else {
+      const myId = 'r' + now.toString(36) + Math.random().toString(36).slice(2, 8);
+      step = be.tx('open/' + mode, (cur) => {
+        if (cur && cur.n < cap && now - cur.ts < FRESH && cur.host !== be.uid) return { id: cur.id, ts: cur.ts, n: cur.n + 1, host: cur.host };
+        return { id: myId, ts: now, n: 1, host: be.uid };
+      }).then((slot) => { r.id = slot.id; r.host = slot.id === myId; r.hostId = slot.host; });
+    }
+    step.then(() => {
+      if (room !== r) { if (r.host) clearOpen(r); return; } // left while getting in
+      const base = room$(r.id), mine = base + '/p/' + be.uid;
+      if (r.host) be.set(base, { ts: now, mode: r.mode, cap: r.cap, host: be.uid, code: r.code || '', p: { [be.uid]: r.me } });
+      else be.set(mine, r.me);
       be.dropOnDisconnect(mine);
-      r.timer = setTimeout(() => { if (r.host) launch(r); else none(r); }, r.host ? WAIT : Math.max(3000, slot.ts + WAIT + 4000 - now));
-      r.offs.push(be.on(room$(r.id) + '/p', (p) => {
+      r.mine = mine;
+      if (r.host && !r.code) r.beat = setInterval(() => beat(r), BEAT);
+      r.offs.push(be.on(base + '/p', (p) => {
         if (room !== r || r.started) return;
         r.players = p || {};
-        const n = Object.keys(r.players).length;
-        if (n) h.lobby(n);
         if (r.players[r.hostId]) r.sawHost = true;
-        else if (!r.host && r.sawHost) return none(r); // the host walked away
-        if (r.host && n >= cap) launch(r);
+        else if (!r.host && r.sawHost) return none(r, 'host'); // the host left
+        const ids = Object.keys(r.players).sort((a, b) => r.players[a].j - r.players[b].j);
+        h.lobby({
+          code: r.code, mode: r.mode, cap: r.cap, host: r.host,
+          players: ids.map((id) => ({ name: r.players[id].name, ready: !!r.players[id].ready, me: id === be.uid, host: id === r.hostId })),
+        });
+        if (r.host) launch(r);
       }));
-      r.offs.push(be.on(room$(r.id) + '/start', (info) => { if (info && room === r && !r.started) started(r, info); }));
-    }).catch((e) => { console.warn('Matchmaking failed:', e && e.message); none(r); });
+      r.offs.push(be.onChild(base + '/chat', (key, m) => { if (m && room === r) h.chat({ name: m.n, text: m.t, mine: m.u === be.uid }); }));
+      r.offs.push(be.on(base + '/start', (info) => { if (info && room === r && !r.started) started(r, info); }));
+    }).catch((e) => {
+      const why = e && /^(nocode|full)$/.test(e.message) ? e.message : 'error';
+      if (why === 'error') console.warn('Could not get into a room:', e && e.message);
+      r.id = null; // nothing of ours to clean up
+      none(r, why);
+    });
   }
 
-  // Host only: freeze the line-up and set the start.
+  // Host of a public room, while it waits: keep it advertised as open.
+  function beat(r) {
+    if (room !== r || r.started) return;
+    const n = Math.max(1, count(r)), now = be.now();
+    be.tx('open/' + r.mode, (cur) => (!cur || cur.id === r.id || now - cur.ts >= FRESH
+      ? { id: r.id, ts: now, n, host: be.uid } : cur)).then((cur) => {
+      // Someone else opened a room at the same moment: if nobody joined ours, go to theirs.
+      if (room === r && !r.started && cur && cur.id !== r.id && count(r) < 2) none(r, 'retry');
+    });
+  }
+
+  // Host only: once two or more are in and everyone is ready, freeze the line-up and set the start.
   function launch(r) {
     if (room !== r || r.started || r.launched) return;
-    r.launched = true;
-    clearTimeout(r.timer);
-    clearOpen(r);
     const ids = Object.keys(r.players).sort((a, b) => r.players[a].j - r.players[b].j).slice(0, r.cap);
-    if (ids.length < 2) { be.remove(room$(r.id)); return none(r); }
+    if (ids.length < 2 || !ids.every((id) => r.players[id].ready)) return;
+    r.launched = true;
+    clearInterval(r.beat);
+    clearOpen(r);
     const roster = ids.map((id, i) => ({ id, name: r.players[id].name, pet: r.players[id].pet, team: i % 2 }));
-    for (let i = roster.length; i < r.cap; i++) roster.push(Object.assign({ id: 'b' + i, bot: true, team: i % 2 }, r.h.bot(i)));
     be.set(room$(r.id) + '/start', { at: be.now() + COUNTDOWN, seed: Math.floor(Math.random() * 2147483647), host: be.uid, roster });
   }
 
   function started(r, info) {
     r.started = true;
-    clearTimeout(r.timer);
-    if (!info.roster.some((e) => e.id === be.uid)) return none(r); // joined a moment too late
+    clearInterval(r.beat);
+    if (!info.roster.some((e) => e.id === be.uid)) return none(r, 'full'); // got in a moment too late
     r.offs.push(be.onChild(room$(r.id) + '/s', (id, v) => { if (id !== be.uid && v) r.h.state(id, v); }));
     r.h.start(info);
   }
 
-  function none(r) {
+  // This room came to nothing; the game decides what to show.
+  function none(r, why) {
     if (room !== r) return;
     cancel();
-    r.h.none();
+    r.h.none(why);
   }
 
-  /** Stop searching, or leave the current fight. */
+  /** Leave the lobby or the current fight. */
   function cancel() {
     const r = room;
     if (!r) return;
     room = null;
-    clearTimeout(r.timer);
+    clearInterval(r.beat);
     r.offs.forEach((off) => off());
-    if (!r.id) { r.cancelled = true; return; }
-    if (r.started) return;
+    if (!r.id || !r.mine || r.started) return;
     if (r.host) { be.remove(room$(r.id)); clearOpen(r); }
-    else be.remove(room$(r.id) + '/p/' + be.uid);
+    else be.remove(r.mine);
   }
 
-  /** Publish states keyed by player (or host-run bot) id. */
+  function setReady(on) { if (room && room.mine && !room.started) be.set(room.mine + '/ready', !!on); }
+
+  function say(text) {
+    text = String(text || '').replace(/\s+/g, ' ').trim().slice(0, CHAT_MAX);
+    if (!text || !room || !room.mine) return;
+    const key = be.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    be.set(room$(room.id) + '/chat/' + key, { u: be.uid, n: room.me.name, t: text });
+  }
+
+  /** Publish states keyed by player id. */
   function send(states) { if (room && room.started) be.update(room$(room.id) + '/s', states); }
 
   const ready = (async () => {
     try {
       if (/[?&]net=local\b/.test(location.search)) be = localBackend('u' + Math.random().toString(36).slice(2, 8));
-      else if (window.JELLY_FIREBASE) be = await firebaseBackend(window.JELLY_FIREBASE);
+      else be = await firebaseBackend();
     } catch (e) {
       console.warn('Real-player fights are off:', e && e.message);
       be = null;
@@ -198,6 +246,6 @@
     get enabled() { return !!be; },
     get uid() { return be && be.uid; },
     now: () => (be ? be.now() : Date.now()),
-    find, cancel, leave: cancel, send,
+    join, cancel, leave: cancel, setReady, say, send,
   };
 })();

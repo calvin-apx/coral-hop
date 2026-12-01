@@ -131,24 +131,40 @@
   .mp-name { font-size: 12.5px; font-weight: 800; text-anchor: middle; fill: #06283d; }
   .mp-sub { font-size: 10.5px; font-weight: 700; text-anchor: middle; fill: #dff8ff; stroke: rgba(3,30,48,0.7); stroke-width: 3px; paint-order: stroke; stroke-linejoin: round; }
 
-  /* ---------- looking for players ---------- */
-  #net-cancel {
-    position: fixed; z-index: 5; display: none;
-    bottom: calc(env(safe-area-inset-bottom, 0px) + 54px);
-    left: 50%; transform: translateX(-50%);
-    padding: 10px 26px;
-    border: 1.5px solid rgba(255,255,255,0.5); border-radius: 999px;
-    background: rgba(3, 30, 48, 0.72);
-    color: #fff; font: 700 15px inherit; font-family: inherit; cursor: pointer;
+  /* ---------- lobby and chat ---------- */
+  body.lobby-open #lobby { display: flex; }
+  body.lobby-open #fight-btn, body.lobby-open #pets-btn, body.lobby-open #account { opacity: 0; pointer-events: none; }
+  #lobby #lobby-panel { text-align: left; }
+  .lobby-hint { font-size: 13px; color: #c9f4ff; margin: 8px 0 14px; }
+  #lobby-pick .btn { margin-bottom: 10px; }
+  .lobby-join, #lobby-form { display: flex; gap: 8px; }
+  .lobby-join input, #lobby-form input {
+    flex: 1; min-width: 0; height: 46px; box-sizing: border-box; padding: 0 12px;
+    border: 1.5px solid rgba(255,255,255,0.3); border-radius: 12px;
+    background: rgba(0,0,0,0.25); color: #fff; font: 700 16px inherit; font-family: inherit;
   }
-  body.searching #net-cancel { display: block; }
-  body.searching #fight-btn, body.searching #pets-btn, body.searching #account { opacity: 0; pointer-events: none; }
+  .lobby-join input::placeholder, #lobby-form input::placeholder { color: #8fc3d6; font-weight: 600; }
+  #lobby-code { text-transform: uppercase; letter-spacing: 0.2em; text-align: center; }
+  .mini { flex: none; height: 46px; padding: 0 16px; border: 0; border-radius: 12px; background: rgba(255,255,255,0.16); color: #fff; font: 700 14px inherit; font-family: inherit; cursor: pointer; }
+  .mini:disabled, #lobby-pick .btn:disabled { opacity: 0.5; }
+  #lobby-msg { min-height: 18px; margin-top: 10px; font-size: 13px; color: #ffe9a8; }
+  #lobby-code-line { margin: 6px 0 10px; font-size: 13px; color: #ffe9a8; }
+  #lobby-code-line b { font-size: 22px; letter-spacing: 0.2em; color: #fff; }
+  #lobby-players { list-style: none; margin: 0 0 8px; padding: 0; }
+  #lobby-players li { display: flex; justify-content: space-between; gap: 8px; padding: 9px 12px; margin-bottom: 5px; border-radius: 10px; background: rgba(0,0,0,0.25); font-size: 14px; font-weight: 700; }
+  #lobby-players li span { color: #8fc3d6; font-weight: 600; white-space: nowrap; }
+  #lobby-players li.ready span { color: #9dffb0; }
+  #lobby-status { font-size: 13px; color: #c9f4ff; margin: 6px 0 10px; }
+  #lobby-chat { height: 170px; overflow-y: auto; margin: 12px 0 8px; padding: 8px 10px; border-radius: 12px; background: rgba(0,0,0,0.28); font-size: 13px; line-height: 1.45; }
+  #lobby-chat p { margin: 0 0 3px; overflow-wrap: anywhere; }
+  #lobby-chat b { color: #ffd0f4; }
+  #lobby-chat p.mine b { color: #9dffb0; }
 
   /* ---------- collection screen ---------- */
-  #pets, #evo, #style { position: fixed; inset: 0; z-index: 8; display: none; justify-content: center; background: rgba(2, 21, 33, 0.8); }
+  #pets, #evo, #style, #lobby { position: fixed; inset: 0; z-index: 8; display: none; justify-content: center; background: rgba(2, 21, 33, 0.8); }
   body.pets-open #pets, body.style-open #style { display: flex; }
   body.evo-open #evo { display: flex; align-items: center; z-index: 9; }
-  #pets-panel, #style-panel {
+  #pets-panel, #style-panel, #lobby-panel {
     box-sizing: border-box; width: min(100vw, 420px); height: 100%;
     padding: calc(env(safe-area-inset-top, 0px) + 14px) 16px calc(env(safe-area-inset-bottom, 0px) + 20px);
     overflow-y: auto; touch-action: pan-y; -webkit-overflow-scrolling: touch;
@@ -221,7 +237,32 @@
 
 <button id="fight-btn" type="button"><span id="fight-label">Mode</span></button>
 
-<button id="net-cancel" type="button">Cancel</button>
+<div id="lobby" role="dialog" aria-modal="true" aria-labelledby="lobby-title">
+  <div id="lobby-panel">
+    <div class="pets-head"><h1 id="lobby-title">Fight</h1><button id="lobby-leave" type="button">Leave</button></div>
+    <div id="lobby-pick">
+      <p class="lobby-hint">Fights are against real players. Jump into a public room, or make a room for you and your friends.</p>
+      <button class="btn use" id="lobby-quick" type="button">Quick match</button>
+      <button class="btn egg" id="lobby-create" type="button">Create a friend room</button>
+      <div class="lobby-join">
+        <input id="lobby-code" maxlength="4" placeholder="CODE" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Room code">
+        <button class="mini" id="lobby-join" type="button">Join with code</button>
+      </div>
+      <div id="lobby-msg" role="status"></div>
+    </div>
+    <div id="lobby-room" class="hidden">
+      <p id="lobby-code-line"></p>
+      <ul id="lobby-players"></ul>
+      <p id="lobby-status" role="status"></p>
+      <button class="btn use" id="lobby-ready" type="button">I'm ready</button>
+      <div id="lobby-chat" aria-live="polite" aria-label="Chat"></div>
+      <form id="lobby-form">
+        <input id="lobby-text" maxlength="80" placeholder="Say something…" autocomplete="off" aria-label="Chat message">
+        <button class="mini" type="submit">Send</button>
+      </form>
+    </div>
+  </div>
+</div>
 
 <div id="map" role="dialog" aria-modal="true" aria-label="Reef map">
   <div id="map-box">
@@ -308,11 +349,13 @@
   </div>
 </div>
 
+<script src="firebase-config.js"></script>
+<script src="firebase-init.js"></script>
 <script src="auth.js"></script>
 <script src="creatures.js"></script>
 <script src="pets.js"></script>
-<script src="firebase-config.js"></script>
 <script src="online.js"></script>
+<script src="lobby.js"></script>
 <script src="game.js"></script>
 <script src="style.js"></script>
 <script src="map.js"></script>

@@ -4,9 +4,11 @@
  * iOS) with a "Play as guest" escape hatch, asked once on first launch and
  * reachable later from the account chip.
  *
- * On a phone the buttons call the native Firebase Authentication plugin
- * (@capacitor-firebase/authentication) through the Capacitor bridge. In a plain
- * desktop browser there is no native bridge, so only guest play is available.
+ * In the installed phone app the buttons call the native Firebase
+ * Authentication plugin (@capacitor-firebase/authentication) through the
+ * Capacitor bridge. In a browser (the web version) they use Firebase's own
+ * pop-up sign-in, which needs the config in firebase-config.js; without it
+ * only guest play is available.
  */
 (() => {
   'use strict';
@@ -16,6 +18,9 @@
   const isNative = !!(cap && cap.isNativePlatform && cap.isNativePlatform());
   const platform = cap && cap.getPlatform ? cap.getPlatform() : 'web';
   const plugin = () => (isNative && cap.Plugins ? cap.Plugins.FirebaseAuthentication : null);
+
+  // Web sign-in: the firebase object once it has loaded, else null.
+  let webFb = null;
 
   const KEY = 'jd_session';
   let session = null; // { mode: 'guest' } | { mode: 'user', uid, name, email, photo, provider }
@@ -38,7 +43,7 @@
       uid: user.uid,
       name: user.displayName || (user.email ? user.email.split('@')[0] : 'Player'),
       email: user.email || '',
-      photo: user.photoUrl || '',
+      photo: user.photoUrl || user.photoURL || '',
       provider: providerId,
     };
   }
@@ -87,21 +92,29 @@
   async function signIn(providerId) {
     const p = plugin();
     const label = PROVIDER_NAMES[providerId];
-    if (!p) {
-      msg(label + ' sign-in works in the installed phone app. Play as guest here.');
+    if (!p && !webFb) {
+      msg('Sign-in is not switched on yet. Play as guest for now.');
       return;
     }
     const method = { 'google.com': 'signInWithGoogle', 'facebook.com': 'signInWithFacebook', 'apple.com': 'signInWithApple' }[providerId];
     busy(true); msg('Opening ' + label + '…');
     try {
-      const result = await p[method]();
+      let result;
+      if (p) result = await p[method]();
+      else {
+        const A = webFb.auth;
+        const provider = providerId === 'google.com' ? new A.GoogleAuthProvider()
+          : providerId === 'facebook.com' ? new A.FacebookAuthProvider() : new A.OAuthProvider('apple.com');
+        result = await webFb.auth().signInWithPopup(provider); // must be the first await, or browsers block the pop-up
+      }
       if (!result || !result.user) throw new Error('No account returned');
       session = toSession(result.user, providerId);
       save(); renderChip(); close();
     } catch (err) {
       const text = String((err && (err.message || err.code)) || err);
       // Backing out of the provider's own screen is not an error worth shouting about.
-      msg(/cancel/i.test(text) ? 'Sign-in cancelled.' : 'Could not sign in with ' + label + '. Please try again.');
+      msg(/cancel|popup-closed/i.test(text) ? 'Sign-in cancelled.'
+        : /popup-blocked/i.test(text) ? 'Your browser blocked the sign-in window. Allow pop-ups and try again.' : 'Could not sign in with ' + label + '. Please try again.');
       console.warn('[auth] ' + providerId + ' sign-in failed:', text);
     } finally {
       busy(false);
@@ -115,7 +128,11 @@
 
   async function signOut() {
     busy(true);
-    try { const p = plugin(); if (p) await p.signOut(); } catch (e) { console.warn('[auth] sign-out failed:', e); }
+    try {
+      const p = plugin();
+      if (p) await p.signOut();
+      else if (webFb) { await webFb.auth().signOut(); await webFb.auth().signInAnonymously(); } // fights still need an id
+    } catch (e) { console.warn('[auth] sign-out failed:', e); }
     busy(false);
     session = null;
     save(); renderChip(); open();
@@ -158,6 +175,19 @@
   renderChip();
   if (!session) open();
   reconcile();
+  // Web version: pick up the account Firebase remembers from last time.
+  if (!isNative && window.JellyFirebase) {
+    window.JellyFirebase.then((fb) => {
+      webFb = fb;
+      if (!fb) return;
+      fb.auth().onAuthStateChanged((user) => {
+        if (!user || user.isAnonymous) return;
+        const providerId = (user.providerData && user.providerData[0] && user.providerData[0].providerId) || '';
+        session = toSession(user, providerId);
+        save(); renderChip();
+      });
+    });
+  }
 
   window.JellyAuth = {
     get session() { return session; },

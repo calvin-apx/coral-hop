@@ -115,7 +115,9 @@
     const names = BOT_NAMES.slice().sort(() => Math.random() - 0.5);
     const all = window.Creatures.SPECIES;
     const bots = [];
-    for (let i = 0; i < m.allies + m.rivals; i++) {
+    // Computer rivals only exist while real-player fights are switched off.
+    const count = Online.enabled ? 0 : m.allies + m.rivals;
+    for (let i = 0; i < count; i++) {
       bots.push({
         name: names[i], ally: i < m.allies,
         x: JELLY_X + BOT_X[i], y: H * 0.45, vy: 0, squash: 0, tilt: 0,
@@ -131,13 +133,12 @@
   }
 
   // ---------- real-player fights ----------
-  // When Online is enabled, tapping to fight first looks for real players.
-  // Each one takes a bot's place in match.bots (remote: true) and is driven by
-  // what their own phone publishes. Empty spots stay computer players, run by
-  // the room's host and published the same way.
+  // When Online is enabled, tapping to fight opens the lobby (lobby.js), where
+  // players gather in a room, chat and ready up. In the fight each of them is
+  // an entry in match.bots (remote: true) driven by what their phone publishes.
   const Online = window.Online;
   const FIRST_REEF = 560, SEND_EVERY = 0.12, STALE = 4;
-  let net = null; // { phase: 'search' | 'count' | 'live', count, cap, startAt, real, local, sentAt }
+  let net = null; // { phase: 'lobby' | 'count' | 'live', startAt, real, sentAt }
   let guestName = '';
   function seeded(a) {
     return () => {
@@ -171,35 +172,52 @@
     }
     return { bots, over: false, result: null, endedAt: 0, spectate: 0, dist: 0, online: true, rng: seeded(info.seed) };
   }
-  function search() {
-    const m = MODES[mode], cap = m.rivals + m.allies + 1, pet = window.Pets.current();
-    const all = window.Creatures.SPECIES, names = BOT_NAMES.slice().sort(() => Math.random() - 0.5);
-    net = { phase: 'search', count: 1, cap };
-    document.body.classList.add('searching');
-    Online.find(mode, cap, { name: playerName(), pet: { id: pet.sp.id, stage: pet.stage, style: Object.assign({}, pet.style) } }, {
-      lobby(n) { if (net && net.phase === 'search') net.count = n; },
-      bot: (i) => ({ name: names[i], pet: { id: Math.floor(Math.random() * all.length), stage: Math.max(0, pet.stage + Math.floor(Math.random() * 3) - 1) } }),
-      start(info) {
-        match = onlineMatch(info);
-        net = { phase: 'count', startAt: info.at, real: info.roster.filter((r) => !r.bot).length - 1, sentAt: 0 };
-        document.body.classList.remove('searching'); document.body.classList.add('playing');
-      },
-      none() { // nobody around: fight the computer rivals already on screen
-        net = { phase: 'count', startAt: Online.now() + 2500, real: 0, local: true };
-        document.body.classList.remove('searching'); document.body.classList.add('playing');
-      },
-      state(id, v) {
-        const b = match && match.online && match.bots.find((x) => x.id === id && x.remote);
-        if (!b) return;
-        b.ty = v.y; b.d = v.d; b.score = v.s; b.seen = time;
-        if (!v.a && b.alive) botDie(b);
-      },
+  const LOBBY_MESSAGES = {
+    nocode: 'No open room has that code. Check it with your friend.',
+    full: 'That room is full or has already started.',
+    host: 'The host left the room.',
+    error: 'Could not connect. Check your internet and try again.',
+  };
+  function openLobby() {
+    const mine = net = { phase: 'lobby' };
+    const enter = (how) => {
+      const m = MODES[mode], pet = window.Pets.current();
+      Online.join(how, mode, m.rivals + m.allies + 1, { name: playerName(), pet: { id: pet.sp.id, stage: pet.stage, style: Object.assign({}, pet.style) } }, {
+        lobby(info) {
+          if (net !== mine) return;
+          if (info.mode !== mode && MODES[info.mode]) { // a friend's code can lead to another kind of fight
+            mode = info.mode; saveFights(); match = newMatch(); renderFightMenu();
+          }
+          window.Lobby.room(info, MODES[mode].label);
+        },
+        chat(msg) { if (net === mine) window.Lobby.chat(msg); },
+        start(info) {
+          if (net !== mine) return;
+          match = onlineMatch(info);
+          net = { phase: 'count', startAt: info.at, real: info.roster.length - 1, sentAt: 0 };
+          window.Lobby.close();
+          document.body.classList.add('playing');
+        },
+        none(why) {
+          if (net !== mine) return;
+          if (why === 'retry') enter(how); else window.Lobby.pick(LOBBY_MESSAGES[why] || LOBBY_MESSAGES.error);
+        },
+        state(id, v) {
+          const b = match && match.online && match.bots.find((x) => x.id === id && x.remote);
+          if (!b) return;
+          b.ty = v.y; b.d = v.d; b.score = v.s; b.seen = time;
+          if (!v.a && b.alive) botDie(b);
+        },
+      });
+    };
+    window.Lobby.open(MODES[mode].label, {
+      quick: () => enter({ kind: 'public' }),
+      create: () => enter({ kind: 'create' }),
+      join: (code) => enter({ kind: 'code', code }),
+      ready: (on) => Online.setReady(on),
+      say: (text) => Online.say(text),
+      leave() { Online.cancel(); net = null; window.Lobby.close(); },
     });
-  }
-  function cancelSearch() {
-    if (!net || net.phase !== 'search') return;
-    Online.cancel(); net = null;
-    document.body.classList.remove('searching');
   }
   function publish() {
     if (!net || net.phase !== 'live' || !match || time - net.sentAt < SEND_EVERY) return;
@@ -313,7 +331,7 @@
 
   function reset() {
     if (net) { Online.leave(); net = null; }
-    document.body.classList.remove('searching');
+    if (window.Lobby) window.Lobby.close();
     jelly = { y: H * 0.45, vy: 0, squash: 0, tilt: 0 };
     reefs = [];
     pearls = [];
@@ -366,11 +384,11 @@
 
   // ---------- input ----------
   function press() {
-    if (/\b(auth|pets|evo|map|style)-open\b/.test(document.body.className)) return;
+    if (/\b(auth|pets|evo|map|style|lobby)-open\b/.test(document.body.className)) return;
     audio();
-    if (net && net.phase !== 'live') return; // looking for players, or counting down
+    if (net && net.phase !== 'live') return; // in the lobby, or counting down
     if (state === READY) {
-      if (match && Online.enabled) search(); else begin();
+      if (match && Online.enabled) openLobby(); else begin();
     } else if (state === PLAY) {
       pulse();
     } else if (state === DEAD && time - deadAt > 0.6 && (!match || (match.over && time - match.endedAt > 0.8))) {
@@ -394,6 +412,7 @@
   }
   canvas.addEventListener('pointerdown', (e) => { e.preventDefault(); press(); });
   window.addEventListener('keydown', (e) => {
+    if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return; // typing in chat
     if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'Enter') { e.preventDefault(); if (!e.repeat) press(); }
   });
   document.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -455,7 +474,7 @@
       scroll += SPEED_START * dt;
       if (match) updateBots(dt, false);
       if (net && net.phase === 'count' && Online.now() >= net.startAt) {
-        if (net.local) net = null; else net.phase = 'live';
+        net.phase = 'live';
         begin();
       }
       return;
@@ -761,18 +780,13 @@
     } else if (state === READY) {
       text('Jelly Drift', cx, 190, 46, '#ffd0f4');
       text(MODES[mode].blurb, cx, 228, match ? 14 : 16, match ? '#ffe9a8' : '#c9f4ff', match ? 700 : 600);
-      if (net && net.phase === 'search') {
-        text('Finding players…', cx, H * 0.66, 24, '#fff');
-        text(net.count + ' of ' + net.cap + ' players here', cx, H * 0.66 + 34, 16, '#ffe9a8', 700);
-        text('Empty spots are filled by computer players', cx, H * 0.66 + 60, 13, '#c9f4ff', 600);
-      } else if (net && net.phase === 'count') {
+      if (net && net.phase === 'count') {
         text(String(Math.max(1, Math.ceil((net.startAt - Online.now()) / 1000))), cx, H * 0.66 - 6, 54, '#fff');
-        text(net.real ? 'Against ' + net.real + ' real player' + (net.real === 1 ? '' : 's') : 'No players online right now', cx, H * 0.66 + 40, 16, '#ffe9a8', 700);
-        if (!net.real) text('Fighting computer rivals instead', cx, H * 0.66 + 64, 13, '#c9f4ff', 600);
+        text('Against ' + net.real + ' player' + (net.real === 1 ? '' : 's'), cx, H * 0.66 + 40, 16, '#ffe9a8', 700);
       } else {
         const a = 0.6 + 0.4 * Math.sin(time * 4);
         ctx.globalAlpha = a;
-        text(!match ? 'Tap to swim' : Online.enabled ? 'Tap to find players' : 'Tap to fight', cx, H * 0.66, 24, '#fff');
+        text(!match ? 'Tap to swim' : Online.enabled ? 'Tap to enter the lobby' : 'Tap to fight', cx, H * 0.66, 24, '#fff');
         ctx.globalAlpha = 1;
         text('Slip through the coral · grab pearls for +2', cx, H * 0.66 + 34, 13, '#c9f4ff', 600);
         if (best > 0) text('Best ' + best, cx, H * 0.66 + 66, 16, '#ffe9a8', 700);
@@ -854,9 +868,8 @@
   $('fight-btn').addEventListener('click', () => window.ReefMap.open());
   window.Game = { setMode, get mode() { return mode; }, get fights() { return fights; } };
 
-  $('net-cancel').addEventListener('click', cancelSearch);
-  $('net-cancel').addEventListener('pointerdown', (e) => e.stopPropagation());
-  Online.ready.then(renderFightMenu);
+  // Once we know real-player fights are on, clear the computer rivals off the start screen.
+  Online.ready.then((on) => { if (on && state === READY && !net) reset(); renderFightMenu(); });
 
   reset();
   renderFightMenu();
