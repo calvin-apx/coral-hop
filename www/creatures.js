@@ -165,48 +165,54 @@
   // ---------- shared parts ----------
   let lastFace = null; // where the last face was drawn, so eyewear can sit on it
   let curF = null; // the form being drawn, so the face can read its features
-  function face(ctx, x, y, g, o, t, P, sc) {
-    lastFace = [x, y, g, sc || 1];
+  // side: the pet is seen in profile, so it shows one eye, with the mouth and
+  // blush moved toward the front of the face (pets face right).
+  function face(ctx, x, y, g, o, t, P, sc, side) {
+    lastFace = [x, y, side ? 0 : g, sc || 1, !!side];
     const F = curF || {};
+    const xs = side ? [0] : [-g, g], k = side ? 1.3 : 1; // a lone eye is drawn a little bigger
     ctx.save();
     ctx.translate(x, y); ctx.scale(sc || 1, sc || 1);
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     if (F.mark === 'mask') {
       ctx.fillStyle = P.ink; ctx.globalAlpha = 0.2;
-      ctx.beginPath(); ctx.ellipse(0, 0, g + 6.5, 5.2, 0, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(0, 0, side ? 6.5 : g + 6.5, 5.2 * k, 0, 0, TAU); ctx.fill();
       ctx.globalAlpha = 1;
     }
     if (o.dead) {
       ctx.strokeStyle = P.ink; ctx.lineWidth = 1.8;
-      for (const ex of [-g, g]) {
+      for (const ex of xs) {
         ctx.beginPath();
-        ctx.moveTo(ex - 2.5, -2.5); ctx.lineTo(ex + 2.5, 2.5);
-        ctx.moveTo(ex + 2.5, -2.5); ctx.lineTo(ex - 2.5, 2.5);
+        ctx.moveTo(ex - 2.5 * k, -2.5 * k); ctx.lineTo(ex + 2.5 * k, 2.5 * k);
+        ctx.moveTo(ex + 2.5 * k, -2.5 * k); ctx.lineTo(ex - 2.5 * k, 2.5 * k);
         ctx.stroke();
       }
     } else {
       const eyes = F.eyes || 'dot', blink = (t % 3.2) < 0.12 ? 0.15 : 1;
       if (eyes === 'happy') { // closed, smiling eyes
         ctx.strokeStyle = P.ink; ctx.lineWidth = 1.7;
-        for (const ex of [-g, g]) { ctx.beginPath(); ctx.arc(ex, 1.4, 2.8, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke(); }
+        for (const ex of xs) { ctx.beginPath(); ctx.arc(ex, 1.4, 2.8 * k, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke(); }
       } else {
-        const big = eyes === 'big', rx = big ? 3.5 : 2.6, ry = (big ? 4.3 : 3.2) * blink;
+        const big = eyes === 'big', rx = (big ? 3.5 : 2.6) * k, ry = (big ? 4.3 : 3.2) * k * blink;
         ctx.fillStyle = P.ink;
-        for (const ex of [-g, g]) { ctx.beginPath(); ctx.ellipse(ex, 0, rx, ry, 0, 0, TAU); ctx.fill(); }
+        for (const ex of xs) { ctx.beginPath(); ctx.ellipse(ex, 0, rx, ry, 0, 0, TAU); ctx.fill(); }
         ctx.fillStyle = '#fff';
-        for (const ex of [-g, g]) { ctx.beginPath(); ctx.arc(ex + 0.8, -1.1, big ? 1.35 : 0.9, 0, TAU); ctx.fill(); }
+        for (const ex of xs) { ctx.beginPath(); ctx.arc(ex + 0.8 * k, -1.1 * k, (big ? 1.35 : 0.9) * k, 0, TAU); ctx.fill(); }
         if (eyes === 'sparkle' && blink === 1) {
-          for (const ex of [-g, g]) { ctx.beginPath(); ctx.arc(ex - 0.9, 1.3, 0.55, 0, TAU); ctx.fill(); }
+          for (const ex of xs) { ctx.beginPath(); ctx.arc(ex - 0.9 * k, 1.3 * k, 0.55 * k, 0, TAU); ctx.fill(); }
           ctx.strokeStyle = P.ink; ctx.lineWidth = 1.1;
-          for (const sd of [-1, 1]) { // lashes
+          for (const sd of side ? [-1] : [-1, 1]) { // lashes (a profile has them on the back edge of the eye)
+            const base = side ? rx - 0.6 : g + 2;
             ctx.beginPath();
-            ctx.moveTo(sd * (g + 2), -2.4); ctx.lineTo(sd * (g + 4), -4.2);
-            ctx.moveTo(sd * (g + 2.6), -0.6); ctx.lineTo(sd * (g + 4.8), -1.4);
+            ctx.moveTo(sd * base, -2.4 * k); ctx.lineTo(sd * (base + 2), -4.2 * k);
+            ctx.moveTo(sd * (base + 0.6), -0.6); ctx.lineTo(sd * (base + 2.8), -1.4);
             ctx.stroke();
           }
         }
       }
       const mouth = F.mouth || 'smile';
+      ctx.save();
+      if (side) { ctx.translate(Math.max(4.5, g + 1.5), 1); ctx.scale(0.85, 0.85); } // toward the front
       ctx.strokeStyle = P.ink; ctx.lineWidth = 1.4;
       if (mouth === 'open') {
         ctx.fillStyle = P.ink; ctx.beginPath(); ctx.ellipse(0, 4, 1.9, 2.2, 0, 0, TAU); ctx.fill();
@@ -221,16 +227,18 @@
           ctx.beginPath(); ctx.moveTo(0.6, 5.2); ctx.lineTo(2.2, 4.6); ctx.lineTo(1.5, 7); ctx.closePath(); ctx.fill();
         }
       }
+      ctx.restore();
     }
     ctx.fillStyle = 'rgba(255,90,150,0.35)';
-    for (const ex of [-g - 5, g + 5]) { ctx.beginPath(); ctx.arc(ex, 4, 2.4, 0, TAU); ctx.fill(); }
+    if (side) { ctx.beginPath(); ctx.arc(-1.5, 6.6, 2.5, 0, TAU); ctx.fill(); }
+    else for (const ex of [-g - 5, g + 5]) { ctx.beginPath(); ctx.arc(ex, 4, 2.4, 0, TAU); ctx.fill(); }
     if (F.mark === 'gem') {
       ctx.fillStyle = P.d; ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 0.8;
       ctx.beginPath(); ctx.moveTo(0, -11); ctx.lineTo(2.4, -8); ctx.lineTo(0, -5); ctx.lineTo(-2.4, -8); ctx.closePath(); ctx.fill(); ctx.stroke();
     } else if (F.mark === 'freckles') {
       ctx.fillStyle = P.ink; ctx.globalAlpha = 0.45;
-      for (const sd of [-1, 1]) for (const [dx, dy] of [[0, 0], [1.8, 1.2], [-1.6, 1.4]]) {
-        ctx.beginPath(); ctx.arc(sd * (g - 0.5) + dx, 5.4 + dy, 0.55, 0, TAU); ctx.fill();
+      for (const fx of side ? [3.5] : [-(g - 0.5), g - 0.5]) for (const [dx, dy] of [[0, 0], [1.8, 1.2], [-1.6, 1.4]]) {
+        ctx.beginPath(); ctx.arc(fx + dx, 5.4 + dy, 0.55, 0, TAU); ctx.fill();
       }
       ctx.globalAlpha = 1;
     }
@@ -426,24 +434,29 @@
     ctx.restore();
   }
   function eyewear(ctx, kind, fc) {
-    const g = fc[2];
+    const g = fc[2], side = fc[4], xs = side ? [0] : [-g, g], k = side ? 1.3 : 1; // one lens on a profile
     ctx.save();
     ctx.translate(fc[0], fc[1]); ctx.scale(fc[3], fc[3]);
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     if (kind === 'round') {
       ctx.strokeStyle = '#3a1b52'; ctx.lineWidth = 1.4; ctx.fillStyle = 'rgba(255,255,255,0.28)';
-      for (const ex of [-g, g]) { ctx.beginPath(); ctx.arc(ex, 0, 4.8, 0, TAU); ctx.fill(); ctx.stroke(); }
-      ctx.beginPath(); ctx.moveTo(-g + 4.8, 0); ctx.lineTo(g - 4.8, 0); ctx.stroke();
+      for (const ex of xs) { ctx.beginPath(); ctx.arc(ex, 0, 4.8 * k, 0, TAU); ctx.fill(); ctx.stroke(); }
+      ctx.beginPath();
+      if (side) { ctx.moveTo(-4.8 * k, 0); ctx.lineTo(-4.8 * k - 5, -1.5); } // the arm going back over the ear
+      else { ctx.moveTo(-g + 4.8, 0); ctx.lineTo(g - 4.8, 0); }
+      ctx.stroke();
     } else if (kind === 'shades') {
       ctx.fillStyle = '#1b1b2b';
-      for (const ex of [-g, g]) { ctx.beginPath(); ctx.ellipse(ex, 0.5, 5.4, 4, 0, 0, TAU); ctx.fill(); }
-      ctx.fillRect(-g, -2.4, g * 2, 1.8);
+      for (const ex of xs) { ctx.beginPath(); ctx.ellipse(ex, 0.5, 5.4 * k, 4 * k, 0, 0, TAU); ctx.fill(); }
+      if (side) ctx.fillRect(-5.4 * k - 5, -2.4, 6, 1.8); else ctx.fillRect(-g, -2.4, g * 2, 1.8);
       ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 1;
-      for (const ex of [-g, g]) { ctx.beginPath(); ctx.moveTo(ex - 2.5, -1); ctx.lineTo(ex, -2); ctx.stroke(); }
+      for (const ex of xs) { ctx.beginPath(); ctx.moveTo(ex - 2.5, -1); ctx.lineTo(ex, -2); ctx.stroke(); }
     } else if (kind === 'star') {
       ctx.fillStyle = '#ffd95e'; ctx.strokeStyle = '#c99a1e'; ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(-g + 3, 0); ctx.lineTo(g - 3, 0); ctx.stroke();
-      for (const ex of [-g, g]) { starPath(ctx, ex, 0, 6.2); ctx.fill(); ctx.stroke(); }
+      ctx.beginPath();
+      if (side) { ctx.moveTo(-5, 0); ctx.lineTo(-11, -1.5); } else { ctx.moveTo(-g + 3, 0); ctx.lineTo(g - 3, 0); }
+      ctx.stroke();
+      for (const ex of xs) { starPath(ctx, ex, 0, 6.2 * k); ctx.fill(); ctx.stroke(); }
     }
     ctx.restore();
   }
@@ -620,7 +633,7 @@
       const path = () => { ctx.beginPath(); ctx.arc(9, -4, 9.5, 0, TAU); };
       fillBody(ctx, path, f, P, -14, 6);
       shine(ctx, 5, -9);
-      face(ctx, 11, -4, 3.6, o, t, P, 0.85);
+      face(ctx, 11, -4, 3.6, o, t, P, 0.85, true);
       return [8, -13, 0.8];
     },
 
@@ -714,7 +727,7 @@
       headBall(ctx, P, 12, -1, 10.5);
       ctx.fillStyle = P.d; ctx.globalAlpha = 0.6; E(ctx, 6, -8.5, 1.5, 1.2); E(ctx, 9.5, -10, 1.1, 0.9); E(ctx, 12.5, -9.6, 0.9, 0.8); ctx.globalAlpha = 1; // freckles
       shine(ctx, -9, -8);
-      face(ctx, 14, -1.5, 4.3, o, t, P, 0.92);
+      face(ctx, 14, -1.5, 4.3, o, t, P, 0.92, true);
       return [9, -13, 0.9];
     },
 
@@ -748,7 +761,7 @@
       const path = () => { ctx.beginPath(); ctx.arc(9, -2, 8.5, 0, TAU); };
       fillBody(ctx, path, f, P, -11, 7);
       shine(ctx, 5, -7);
-      face(ctx, 11, -2, 3.4, o, t, P, 0.8);
+      face(ctx, 11, -2, 3.4, o, t, P, 0.8, true);
       return [9, -11, 0.75];
     },
 
@@ -833,7 +846,7 @@
       fillBody(ctx, path, f, P, -12, 10);
       ctx.fillStyle = P.d; ctx.globalAlpha = 0.5; E(ctx, -2, 9.4, 18, 2.2); ctx.globalAlpha = 1;
       shine(ctx, -6, -5);
-      face(ctx, 13, 0, 3.9, o, t, P, 0.88);
+      face(ctx, 13, 0, 3.9, o, t, P, 0.88, true);
       return [2, -11, 0.85];
     },
 
@@ -850,7 +863,7 @@
       fillBody(ctx, path, f, P, -16, 12);
       ctx.fillStyle = P.d; ctx.globalAlpha = 0.75; E(ctx, 8, 5, 9.5, 5, -0.15); ctx.globalAlpha = 1; // pink lip
       shine(ctx, -8, -9);
-      face(ctx, 8, 4, 3.6, o, t, P, 0.8);
+      face(ctx, 8, 4, 3.6, o, t, P, 0.8, true);
       return [-3, -17];
     },
 
@@ -952,7 +965,7 @@
       for (const x of [-13, -7, -1, 5]) { ctx.beginPath(); ctx.moveTo(x - 1, -16); ctx.quadraticCurveTo(x + 4, -3, x - 1, 10); ctx.stroke(); }
       ctx.restore();
       shine(ctx, -9, -7);
-      face(ctx, 12, 0, 3.8, o, t, P, 0.88);
+      face(ctx, 12, 0, 3.8, o, t, P, 0.88, true);
       return [0, -12];
     },
 
@@ -1061,7 +1074,7 @@
       fillBody(ctx, path, f, P, -10, 9);
       ctx.fillStyle = P.d; ctx.globalAlpha = 0.5; E(ctx, -2, 8.6, 19, 2.2); ctx.globalAlpha = 1;
       shine(ctx, -4, -5);
-      face(ctx, 12, 0, 3.6, o, t, P, 0.85);
+      face(ctx, 12, 0, 3.6, o, t, P, 0.85, true);
       return [8, -10, 0.8];
     },
 
@@ -1112,7 +1125,7 @@
       for (let a = 0; a < TAU * 1.8; a += 0.25) { const r = 1 + a; ctx.lineTo(-4 + Math.cos(a) * r, -5 + Math.sin(a) * r); }
       ctx.stroke(); ctx.globalAlpha = 1;
       shine(ctx, -9, -12);
-      face(ctx, 15, 1, 3, o, t, P, 0.75);
+      face(ctx, 15, 1, 3, o, t, P, 0.75, true);
       return [-4, -19];
     },
 
@@ -1148,7 +1161,7 @@
       ctx.restore();
       ctx.strokeStyle = P.d; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(-1, 0, 5.5, 0, TAU * 0.8); ctx.stroke();
       shine(ctx, -10, -11);
-      face(ctx, 13, 4, 3.2, o, t, P, 0.8);
+      face(ctx, 13, 4, 3.2, o, t, P, 0.8, true);
       return [-3, -18];
     },
 
