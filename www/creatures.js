@@ -750,22 +750,37 @@
     copepod(ctx, f, P, t, o) {
       const g = f.grow, wave = Math.sin(t * 3) * 3;
       ctx.lineCap = 'round';
-      ctx.strokeStyle = P.c; ctx.lineWidth = 2.6; // its huge feelers
-      for (const sd of [-1, 1]) { ctx.beginPath(); ctx.moveTo(sd * 8, -9); ctx.quadraticCurveTo(sd * 22, -18, sd * (32 + g * 2), -6 + wave * sd); ctx.stroke(); }
-      ctx.strokeStyle = P.b; ctx.lineWidth = 2; // forked tail
-      for (const sd of [-1, 1]) {
-        ctx.beginPath(); ctx.moveTo(sd * 2, 15); ctx.lineTo(sd * 7, 27 + g); ctx.stroke();
+      for (const sd of [-1, 1]) { // the long bristly feelers it rows with
+        const a = [sd * 6, -13], c = [sd * 16, -25], b = [sd * (33 + g * 2), -12 + wave * sd];
+        ctx.strokeStyle = P.c; ctx.lineWidth = 2.6;
+        ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.quadraticCurveTo(c[0], c[1], b[0], b[1]); ctx.stroke();
         ctx.strokeStyle = P.d; ctx.lineWidth = 1;
-        for (const k of [0.5, 0.85]) { ctx.beginPath(); ctx.moveTo(sd * (2 + 5 * k), 15 + (12 + g) * k); ctx.lineTo(sd * (7 + 5 * k), 17 + (12 + g) * k); ctx.stroke(); }
-        ctx.strokeStyle = P.b; ctx.lineWidth = 2;
+        for (const k of [0.3, 0.48, 0.66, 0.84, 1]) {
+          const u = 1 - k, x = u * u * a[0] + 2 * u * k * c[0] + k * k * b[0], y = u * u * a[1] + 2 * u * k * c[1] + k * k * b[1];
+          ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + sd * 1.2, y - 4.5); ctx.moveTo(x, y); ctx.lineTo(x + sd * 1.8, y + 3.5); ctx.stroke();
+        }
+        ctx.strokeStyle = P.d; ctx.lineWidth = 1.7; // and a short second pair
+        ctx.beginPath(); ctx.moveTo(sd * 8, -9); ctx.quadraticCurveTo(sd * 14, -10, sd * 18, -5 + wave * 0.3); ctx.stroke();
       }
-      const path = () => { ctx.beginPath(); ctx.moveTo(0, -15); ctx.bezierCurveTo(17, -15, 13, 6, 3, 17); ctx.lineTo(-3, 17); ctx.bezierCurveTo(-13, 6, -17, -15, 0, -15); };
-      fillBody(ctx, path, f, P, -15, 17);
-      ctx.strokeStyle = 'rgba(0,0,0,0.16)'; ctx.lineWidth = 1.1;
-      for (const y of [5, 10]) { ctx.beginPath(); ctx.moveTo(-9 + y * 0.5, y); ctx.quadraticCurveTo(0, y + 2.5, 9 - y * 0.5, y); ctx.stroke(); }
-      shine(ctx, -5, -10);
-      face(ctx, 0, -5, 5.2, o, t, P);
-      return [0, -15];
+      if (g >= 2) { // grown ones carry clusters of eggs
+        ctx.fillStyle = P.d;
+        for (const sd of [-1, 1]) for (let i = 0; i < 5; i++) E(ctx, sd * (7.5 + (i % 2) * 2.4), 15 + i * 2.8, 2.8, 2.8);
+      }
+      [[14, 5.4], [18.6, 4.6], [23, 3.8]].forEach((q, i) => { ctx.fillStyle = i % 2 ? P.c : P.b; E(ctx, 0, q[0], q[1], 3.2); }); // jointed tail
+      for (const sd of [-1, 1]) { // ending in a fork with bristles
+        const ex = sd * 6, ey = 29.5 + g * 0.6; // kept short so the tail fits inside small tiles
+        ctx.strokeStyle = P.b; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(sd * 1.5, 25); ctx.lineTo(ex, ey); ctx.stroke();
+        ctx.strokeStyle = P.d; ctx.lineWidth = 1;
+        for (const k of [-0.25, 0.1, 0.45]) { ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(ex + sd * k * 8 + Math.sin(t * 4 + k) * 0.8, ey + 6); ctx.stroke(); }
+      }
+      const path = () => { ctx.beginPath(); ctx.moveTo(0, -16); ctx.bezierCurveTo(16, -16, 14, 3, 5, 13); ctx.lineTo(-5, 13); ctx.bezierCurveTo(-14, 3, -16, -16, 0, -16); };
+      fillBody(ctx, path, f, P, -16, 13);
+      ctx.save(); path(); ctx.clip(); ctx.strokeStyle = 'rgba(0,0,0,0.2)'; ctx.lineWidth = 1.2; // body segments
+      for (const y of [2.5, 6.5, 10]) { ctx.beginPath(); ctx.moveTo(-14, y - 1); ctx.quadraticCurveTo(0, y + 2.5, 14, y - 1); ctx.stroke(); }
+      ctx.restore();
+      shine(ctx, -5, -11);
+      face(ctx, 0, -6, 5, o, t, P);
+      return [0, -16];
     },
 
     bobtail(ctx, f, P, t, o) {
