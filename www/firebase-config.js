@@ -16,5 +16,14 @@
  *    };
  *
  * While it is null, fights use computer rivals only.
+ *
+ * These values identify the project; they are not secrets. The database
+ * rules (database.rules.json) are what protect the data.
  */
-window.JELLY_FIREBASE = null;
+window.JELLY_FIREBASE = {
+  apiKey: 'AIzaSyCdO-Cw2vSqIafzrJnCHcUDxGipf6HwAN4',
+  authDomain: 'jelly-drift.firebaseapp.com',
+  databaseURL: 'https://jelly-drift-default-rtdb.asia-southeast1.firebasedatabase.app',
+  projectId: 'jelly-drift',
+  appId: '1:320209554200:web:80fc2fe2acd9f7d55f2c6d',
+};

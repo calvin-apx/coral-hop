@@ -1,6 +1,7 @@
 {
   "project_info": {
     "project_number": "320209554200",
+    "firebase_url": "https://jelly-drift-default-rtdb.asia-southeast1.firebasedatabase.app",
     "project_id": "jelly-drift",
     "storage_bucket": "jelly-drift.firebasestorage.app"
   },
@@ -12,7 +13,12 @@
           "package_name": "com.calvinapx.jellydrift"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "320209554200-712ubj5mbl69tu6chgej5acccc3cqmha.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyBNIyAVH5e5n9SGN9DJ7Z4vud0Q1eH83eE"
@@ -20,7 +26,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "320209554200-712ubj5mbl69tu6chgej5acccc3cqmha.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }
