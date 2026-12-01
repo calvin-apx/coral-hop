@@ -689,17 +689,16 @@
       ctx.fillStyle = P.d; E(ctx, 23.5, -3, 5.5, 2.6, -0.35); // the paddle beside its face
       const path = () => { ctx.beginPath(); ctx.ellipse(13, -3, 12, 10.5, 0, 0, TAU); };
       fillBody(ctx, path, f, P, -13, 8);
-      for (const sd of [-1, 1]) { // its famous big round eyes, sitting on top of the head
-        ctx.fillStyle = P.d; E(ctx, 14 + sd * 4.7, -13.5, 5.9, 5.9);
-        ctx.fillStyle = '#fff'; E(ctx, 14 + sd * 4.7, -13.5, 4.5, 4.5);
-      }
+      // Seen from the side, so one of its famous big round eyes, sitting on top of the head.
+      ctx.fillStyle = P.d; E(ctx, 15, -13.5, 7.6, 7.6);
+      ctx.fillStyle = '#fff'; E(ctx, 15, -13.5, 6.2, 6.2);
       const punch = Math.max(0, Math.sin(t * 5)) * 3.5; // folded clubs it punches with
       ctx.fillStyle = P.c; E(ctx, 16, 7, 6, 4, 0.5);
       ctx.fillStyle = P.d; E(ctx, 21 + punch, 10.5, 6.2 + g * 0.5, 4.8, -0.2);
       ctx.fillStyle = P.c; E(ctx, 24 + punch, 10.3, 2.3, 2.3);
       shine(ctx, 5, -6);
-      face(ctx, 14, -13.5, 4.7, o, t, P);
-      return [14, -19, 0.9];
+      face(ctx, 15, -13.5, 4.7, o, t, P, 1, true);
+      return [14, -21, 0.9];
     },
 
     cuttlefish(ctx, f, P, t, o) {
