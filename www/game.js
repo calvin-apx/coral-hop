@@ -185,6 +185,7 @@
   const LOBBY_MESSAGES = {
     nocode: 'No open room has that code. Check it with your friend.',
     full: 'That room is full or has already started.',
+    version: 'You and your friend have different versions of the game. Both reload the page, then try again.',
     host: 'The host left the room.',
     error: 'Could not connect. Check your internet and try again.',
   };
@@ -388,6 +389,7 @@
   function reset() {
     if (net) { Online.leave(); net = null; }
     if (window.Lobby) window.Lobby.close();
+    if (window.ReefMap) window.ReefMap.checkForUpdate(); // between fights is a safe moment to pick up a new build
     jelly = { y: H * 0.45, vy: 0, squash: 0, tilt: 0 };
     reefs = [];
     pearls = [];

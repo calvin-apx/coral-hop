@@ -23,7 +23,9 @@
   const COUNTDOWN = 3500; // line-up frozen → fight starts
   const CHAT_MAX = 80;
   const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // no I or O: easy to read aloud
+  const VER = window.JELLY_VERSION || 0; // players on different builds are kept apart
   const room$ = (id) => 'rooms/' + id;
+  const open$ = (mode) => 'open/' + mode + '-v' + VER;
 
   let be = null;   // backend
   let room = null; // the room we are in (lobby or fight)
@@ -102,7 +104,7 @@
   }
 
   // ---------- rooms ----------
-  function clearOpen(r) { if (!r.code) be.tx('open/' + r.mode, (cur) => (cur && cur.id === r.id ? null : cur)); }
+  function clearOpen(r) { if (!r.code) be.tx(open$(r.mode), (cur) => (cur && cur.id === r.id ? null : cur)); }
   const count = (r) => Object.keys(r.players).length;
 
   /**
@@ -110,7 +112,7 @@
    * how: { kind: 'public' } | { kind: 'create' } | { kind: 'code', code }
    * me:  { name, pet: { id, stage, style } }
    * h:   lobby(info) · chat(message) · start(info) · none(why) · state(id, value)
-   *      why: 'nocode' | 'full' | 'host' | 'retry' | 'error'
+   *      why: 'nocode' | 'full' | 'version' | 'host' | 'retry' | 'error'
    */
   function join(how, mode, cap, me, h) {
     cancel();
@@ -128,12 +130,13 @@
       r.id = 'c' + r.code;
       step = (r.code.length === 4 ? be.get(room$(r.id)) : Promise.resolve(null)).then((v) => {
         if (!v || v.start || !v.p || !v.p[v.host]) throw new Error('nocode');
+        if ((v.ver || 0) !== VER) throw new Error('version');
         if (Object.keys(v.p).length >= v.cap) throw new Error('full');
         r.mode = v.mode; r.cap = v.cap; r.hostId = v.host;
       });
     } else {
       const myId = 'r' + now.toString(36) + Math.random().toString(36).slice(2, 8);
-      step = be.tx('open/' + mode, (cur) => {
+      step = be.tx(open$(mode), (cur) => {
         if (cur && cur.n < cap && now - cur.ts < FRESH && cur.host !== be.uid) return { id: cur.id, ts: cur.ts, n: cur.n + 1, host: cur.host };
         return { id: myId, ts: now, n: 1, host: be.uid };
       }).then((slot) => { r.id = slot.id; r.host = slot.id === myId; r.hostId = slot.host; });
@@ -141,7 +144,7 @@
     step.then(() => {
       if (room !== r) { if (r.host) clearOpen(r); return; } // left while getting in
       const base = room$(r.id), mine = base + '/p/' + be.uid;
-      if (r.host) be.set(base, { ts: now, mode: r.mode, cap: r.cap, host: be.uid, code: r.code || '', p: { [be.uid]: r.me } });
+      if (r.host) be.set(base, { ts: now, ver: VER, mode: r.mode, cap: r.cap, host: be.uid, code: r.code || '', p: { [be.uid]: r.me } });
       else be.set(mine, r.me);
       be.dropOnDisconnect(mine);
       r.mine = mine;
@@ -161,7 +164,7 @@
       r.offs.push(be.onChild(base + '/chat', (key, m) => { if (m && room === r) h.chat({ name: m.n, text: m.t, mine: m.u === be.uid }); }));
       r.offs.push(be.on(base + '/start', (info) => { if (info && room === r && !r.started) started(r, info); }));
     }).catch((e) => {
-      const why = e && /^(nocode|full)$/.test(e.message) ? e.message : 'error';
+      const why = e && /^(nocode|full|version)$/.test(e.message) ? e.message : 'error';
       if (why === 'error') console.warn('Could not get into a room:', e && e.message);
       r.id = null; // nothing of ours to clean up
       none(r, why);
@@ -172,7 +175,7 @@
   function beat(r) {
     if (room !== r || r.started) return;
     const n = Math.max(1, count(r)), now = be.now();
-    be.tx('open/' + r.mode, (cur) => (!cur || cur.id === r.id || now - cur.ts >= FRESH
+    be.tx(open$(r.mode), (cur) => (!cur || cur.id === r.id || now - cur.ts >= FRESH
       ? { id: r.id, ts: now, n, host: be.uid } : cur)).then((cur) => {
       // Someone else opened a room at the same moment: if nobody joined ours, go to theirs.
       if (room === r && !r.started && cur && cur.id !== r.id && count(r) < 2) none(r, 'retry');

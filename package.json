@@ -8,7 +8,7 @@
     "sync": "cap sync",
     "android": "cap sync android && cap open android",
     "ios": "cap sync ios && cap open ios",
-    "deploy": "wrangler deploy",
+    "deploy": "node scripts/stamp-version.js && wrangler deploy",
     "preview": "wrangler dev"
   },
   "dependencies": {

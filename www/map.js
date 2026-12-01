@@ -74,6 +74,7 @@
         '<rect class="pill" x="' + (-w / 2) + '" y="26" width="' + w + '" height="21" rx="10.5"/>' +
         '<text class="mp-name" x="0" y="41">' + p.name + '</text><text class="mp-sub" x="0" y="60">' + p.sub + '</text></g>';
     }
+    s += '<text x="240" y="634" class="mp-build">build ' + (window.JELLY_VERSION || '?') + '</text>';
     $('map-svg').innerHTML = s;
   }
 
@@ -94,7 +95,21 @@
     window.Creatures.renderTo($('map-pet'), pet.sp, pet.stage, { size: 60, t: now / 1000, style: pet.style });
     raf = requestAnimationFrame(animate);
   }
+  // The web version stays open for days on a phone's Home Screen. Whenever the
+  // player is back on the map (never mid-fight), check for a newer build and
+  // load it, so two players are never fighting on different versions.
+  let checked = 0;
+  function checkForUpdate() {
+    if (!window.JELLY_VERSION || !/^https?:$/.test(location.protocol) || Date.now() - checked < 60000) return;
+    checked = Date.now();
+    fetch('version.js?t=' + checked, { cache: 'no-store' }).then((r) => (r.ok ? r.text() : '')).then((text) => {
+      const m = /JELLY_VERSION\s*=\s*(\d+)/.exec(text);
+      if (m && +m[1] > window.JELLY_VERSION && !/(playing|lobby-open)/.test(document.body.className)) location.reload();
+    }).catch(() => {});
+  }
+
   function open() {
+    checkForUpdate();
     render();
     document.body.classList.add('map-open');
     cancelAnimationFrame(raf); raf = requestAnimationFrame(animate);
@@ -121,6 +136,6 @@
   // Pearls can change while the nursery is open on top of the map.
   $('pets-close').addEventListener('click', () => { if (document.body.classList.contains('map-open')) render(); });
 
-  window.ReefMap = { open, close, render };
+  window.ReefMap = { open, close, render, checkForUpdate };
   open();
 })();
