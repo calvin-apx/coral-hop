@@ -481,7 +481,7 @@
       scroll += SPEED_START * dt;
       if (match) updateBots(dt, false);
       if (net && net.phase === 'count' && Online.now() >= net.startAt) {
-        net.phase = 'live';
+        net.phase = 'live'; net.simT = 0;
         begin();
       }
       return;
@@ -857,9 +857,19 @@
   // ---------- loop ----------
   let lastT = 0;
   function frame(t) {
-    const dt = Math.min(0.033, (t - lastT) / 1000 || 0);
+    const real = (t - lastT) / 1000 || 0;
     lastT = t;
-    update(dt);
+    if (net && net.phase === 'live' && match && match.online && state !== READY) {
+      // Online, every player's race must follow the same clock, however fast
+      // or slow their phone draws. Advance to where the shared clock says we
+      // should be, in small steps so the physics stay the same for everyone.
+      let need = Math.min(0.25, (Online.now() - net.startAt) / 1000 - net.simT);
+      while (need > 0.0005) {
+        const step = Math.min(1 / 60, need);
+        update(step);
+        net.simT += step; need -= step;
+      }
+    } else update(Math.min(0.033, real));
     publish();
     draw();
     requestAnimationFrame(frame);
