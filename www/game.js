@@ -137,7 +137,8 @@
   // players gather in a room, chat and ready up. In the fight each of them is
   // an entry in match.bots (remote: true) driven by what their phone publishes.
   const Online = window.Online;
-  const FIRST_REEF = 560, SEND_EVERY = 0.12, STALE = 4;
+  const FIRST_REEF = 560, SEND_EVERY = 0.08, STALE = 4;
+  const PREDICT_MAX = 0.4; // seconds of network delay we are willing to predict across
   let net = null; // { phase: 'lobby' | 'count' | 'live', startAt, real, sentAt }
   let guestName = '';
   function seeded(a) {
@@ -205,7 +206,7 @@
         state(id, v) {
           const b = match && match.online && match.bots.find((x) => x.id === id && x.remote);
           if (!b) return;
-          b.ty = v.y; b.d = v.d; b.score = v.s; b.seen = time;
+          b.ty = v.y; b.tvy = v.v || 0; b.d = v.d; b.at = v.t || Online.now(); b.score = v.s; b.seen = time;
           if (!v.a && b.alive) botDie(b);
         },
       });
@@ -224,7 +225,7 @@
     if (match.over && !match.keep && time - match.endedAt > 2) return;
     net.sentAt = time;
     const out = {};
-    out[Online.uid] = { y: Math.round(jelly.y), d: Math.round(match.dist), s: score, a: state === PLAY || won ? 1 : 0 };
+    out[Online.uid] = { y: Math.round(jelly.y), v: Math.round(jelly.vy), d: Math.round(match.dist), t: Online.now(), s: score, a: state === PLAY || won ? 1 : 0 };
     for (const b of match.bots) {
       if (!b.remote) out[b.id] = { y: Math.round(b.y), d: Math.round(b.alive ? match.dist : b.dd), s: b.score, a: b.alive ? 1 : 0 };
     }
@@ -247,11 +248,17 @@
       if (state === READY) { b.y = H * 0.45 + Math.sin(time * 2.2 + b.phase) * 9; continue; }
       if (b.alive && match.over && !match.keep) { b.tilt *= 0.9; b.y += Math.sin(time * 2.2 + b.phase) * 0.2; continue; }
       if (b.remote && b.alive) { // a real player (or a bot the host runs): follow what they publish
+        // What arrives is already a moment old. Carry it forward by that delay
+        // (same gravity, same pace) so they are drawn where they are now, not
+        // where they were — otherwise each player sees the other lagging behind.
+        const age = b.at ? Math.min(PREDICT_MAX, Math.max(0, (Online.now() - b.at) / 1000)) : 0;
+        const fall = Math.min(MAX_FALL, (b.tvy || 0) + GRAVITY * age);
+        const nowY = Math.max(JELLY_R, Math.min(FLOOR - JELLY_R, b.ty + ((b.tvy || 0) + fall) / 2 * age));
         const py = b.y;
-        b.y += (b.ty - b.y) * Math.min(1, dt * 14);
+        b.y += (nowY - b.y) * Math.min(1, dt * 14);
         const lean = Math.max(-1, Math.min(1, (b.y - py) / (dt || 0.016) / MAX_FALL));
         b.tilt += (lean * 0.5 - b.tilt) * Math.min(1, dt * 8);
-        if (b.d != null) b.x += (b.home + b.d - match.dist - b.x) * Math.min(1, dt * 10);
+        if (b.d != null) b.x += (b.home + b.d + speed() * age - match.dist - b.x) * Math.min(1, dt * 10);
         if (time - b.seen > STALE) botDie(b); // gone quiet: closed the game or lost signal
         continue;
       }
