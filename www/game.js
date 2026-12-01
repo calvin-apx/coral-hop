@@ -32,6 +32,7 @@
   const GAP_START = 175;
   const GAP_MIN = 135;
   const SPACING = 215;
+  const MAX_CLIMB = 160, MAX_DROP = 210; // most a gap may sit above / below the previous one
   const REEF_W = 62;
   const SPEED_START = 135;
   const SPEED_MAX = 215;
@@ -414,7 +415,12 @@
     const between = (a, b) => a + R() * (b - a);
     const gap = gapSize();
     const margin = 70;
-    const gy = between(margin + gap / 2, FLOOR - margin - gap / 2);
+    let gy = between(margin + gap / 2, FLOOR - margin - gap / 2);
+    // Keep each gap within reach of the one before it. Swimming up is slower
+    // than sinking, so the allowed climb is smaller than the allowed drop;
+    // without this, some reefs were a wall that every player hit together.
+    const prev = reefs[reefs.length - 1];
+    if (prev) gy = Math.max(prev.gy - MAX_CLIMB, Math.min(prev.gy + MAX_DROP, gy));
     const hue = [330, 12, 280, 195][Math.floor(R() * 4)];
     const r = { x, gy, gap, hue, passed: false, seed: R() * 100, n: reefCount++ };
     reefs.push(r);
