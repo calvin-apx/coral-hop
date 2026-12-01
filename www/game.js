@@ -225,7 +225,7 @@
     if (match.over && !match.keep && time - match.endedAt > 2) return;
     net.sentAt = time;
     const out = {};
-    out[Online.uid] = { y: Math.round(jelly.y), v: Math.round(jelly.vy), d: Math.round(match.dist), t: Online.now(), s: score, a: state === PLAY || won ? 1 : 0 };
+    out[Online.uid] = { y: Math.round(jelly.y), v: Math.round(jelly.vy), d: Math.round(match.myD != null ? match.myD : match.dist), t: Online.now(), s: score, a: state === PLAY || won ? 1 : 0 };
     for (const b of match.bots) {
       if (!b.remote) out[b.id] = { y: Math.round(b.y), d: Math.round(b.alive ? match.dist : b.dd), s: b.score, a: b.alive ? 1 : 0 };
     }
@@ -237,7 +237,7 @@
     return { us, them };
   }
   function botDie(b) {
-    b.alive = false; b.deadAt = time; b.dd = match.dist;
+    b.alive = false; b.deadAt = time; b.dd = b.remote && b.d != null ? b.d : match.dist;
     burst(b.x, b.y, b.ally ? '#9fe8ff' : '#ffb59f', 8);
   }
 
@@ -303,6 +303,25 @@
       else if (!rivalsAlive && us > them) res = { win: true };
       else if (!usAlive && them > us) res = { win: false };
       if (res) { res.us = us; res.them = them; }
+    } else if (match.online) {
+      // Real players: whoever swam further wins. News of a crash takes a moment
+      // to cross the internet, so "who is still alive on my screen" can differ
+      // between phones; distances along the same reef cannot.
+      const EPS = 12; // closer than this counts as crashing together
+      if (playerAlive) {
+        const furthest = Math.max(0, ...rivals.filter((b) => !b.alive).map((b) => b.dd || 0));
+        if (!rivalsAlive && match.dist > furthest + EPS) res = { win: true, place: 1 };
+      } else {
+        const mine = match.myD;
+        // Wait for any rival who was still swimming but hasn't been seen past our crash point yet.
+        const pending = rivals.some((b) => b.alive && (b.d == null || b.d <= mine + EPS));
+        if (!pending) {
+          const ahead = rivals.filter((b) => (b.alive ? b.d : b.dd) > mine + EPS).length;
+          const level = rivals.filter((b) => !b.alive && Math.abs(b.dd - mine) <= EPS).length;
+          res = { win: !ahead && !level, draw: !ahead && level > 0, place: ahead + 1 };
+        }
+      }
+      if (res) res.of = rivals.length + 1;
     } else {
       if (!playerAlive) res = { win: false, place: rivalsAlive + 1 };
       else if (!rivalsAlive) res = { win: true, place: 1 };
@@ -326,6 +345,7 @@
   }
   function win() {
     state = DEAD; won = true; deadAt = time;
+    if (match && match.myD == null) match.myD = match.dist;
     if (net) net.sentAt = -9;
     document.body.classList.remove('playing');
     sfx.pearl(); buzz(30);
@@ -429,6 +449,7 @@
     state = DEAD;
     document.body.classList.remove('playing');
     deadAt = time;
+    if (match) match.myD = match.dist;
     if (net) net.sentAt = -9; // tell the others right away
     flash = 1;
     sfx.hit();
