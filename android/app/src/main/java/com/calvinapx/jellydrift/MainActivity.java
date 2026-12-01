@@ -1,4 +1,4 @@
-package com.example.jellydrift;
+package com.calvinapx.jellydrift;
 
 import com.getcapacitor.BridgeActivity;
 
