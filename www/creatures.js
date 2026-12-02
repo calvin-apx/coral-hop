@@ -212,7 +212,10 @@
       }
       const mouth = F.mouth || 'smile';
       ctx.save();
-      if (side) { ctx.translate(Math.max(4.5, g + 1.5), 1); ctx.scale(0.85, 0.85); } // toward the front
+      if (side) { // toward the front, and always clear of the eye
+        const eyeR = ((F.eyes || 'dot') === 'big' ? 3.5 : 2.6) * k;
+        ctx.translate(Math.max(4.5, g + 1.5, eyeR + 3.1), 1.4); ctx.scale(0.85, 0.85);
+      }
       ctx.strokeStyle = P.ink; ctx.lineWidth = 1.4;
       if (mouth === 'open') {
         ctx.fillStyle = P.ink; ctx.beginPath(); ctx.ellipse(0, 4, 1.9, 2.2, 0, 0, TAU); ctx.fill();
@@ -1228,7 +1231,7 @@
       const path = () => { ctx.beginPath(); ctx.ellipse(0, 0, L, Hh, 0, 0, TAU); };
       fillBody(ctx, path, f, P, -Hh, Hh);
       ctx.save(); path(); ctx.clip(); // white bands: one on the baby, two, then three
-      for (const bx of [[0.38], [0.4, -0.25], [0.42, -0.12, -0.68], [0.42, -0.12, -0.68]][T]) {
+      for (const bx of [[0.08], [0.24, -0.3], [0.32, -0.16, -0.68], [0.42, -0.12, -0.68]][T]) {
         const x = bx * L, w = [4.2, 4.4, 4.6, 4.8][T] * (bx < -0.5 ? 0.7 : 1), bend = royal ? 3 : 1.5;
         const band = (ww) => {
           ctx.beginPath(); ctx.moveTo(x - ww / 2, -Hh - 2); ctx.quadraticCurveTo(x - ww / 2 + bend, 0, x - ww / 2, Hh + 2);
@@ -1237,13 +1240,13 @@
         ctx.fillStyle = rim; band(w + 2.2); ctx.fillStyle = '#fff'; band(w);
       }
       ctx.restore();
-      ctx.save(); ctx.translate(L * 0.14, Hh * 0.36); ctx.rotate(0.55 + Math.sin(t * 9) * 0.3); // side fin: a small leaf, lightly edged
+      ctx.save(); ctx.translate(L * [-0.2, -0.04, 0.04, 0.14][T], Hh * 0.4); ctx.rotate(0.55 + Math.sin(t * 9) * 0.3); // side fin: a small leaf, lightly edged, kept back from the face
       const sf = [4.5, 5.5, 6.5, 8][T];
       ctx.beginPath(); ctx.moveTo(0, -1.6); ctx.quadraticCurveTo(-sf * 0.7, -sf * 0.62, -sf, 0.4); ctx.quadraticCurveTo(-sf * 0.6, sf * 0.5, 0, 1.6); ctx.closePath();
       ctx.fillStyle = P.b; ctx.fill(); ctx.strokeStyle = rim; ctx.lineWidth = 1.2; ctx.stroke();
       ctx.restore();
       shine(ctx, -L * 0.3, -Hh * 0.55);
-      face(ctx, L * 0.66, -1.5, 4.5, o, t, P, [0.68, 0.64, 0.6, 0.78][T], true); // a modest eye, a little larger for its size on the baby
+      face(ctx, L * [0.5, 0.58, 0.62, 0.64][T], -1.5, 4.5, o, t, P, [0.68, 0.64, 0.6, 0.78][T], true); // a modest eye, a little larger for its size on the baby
       if (royal) royalFront(ctx, t);
       return [L * 0.2, -Hh - 1];
     },
