@@ -38,7 +38,7 @@
     ['crab', ['Snip', 'Snipper', 'Snipzilla'], 5, 30, 'none'],
     ['lobster', ['Clack', 'Clacker', 'Clackjaw'], 210, 190, 'spots'],
     ['snail', ['Pebble', 'Pebbler', 'Boulderclaw'], 35, 20, 'spots'],
-    ['hermit', ['Scuttle', 'Scuttler', 'Scuttleking'], 285, 320, 'stripes'],
+    ['hermit', ['Scuttle', 'Scuttler', 'Scuttlora', 'Royal Scuttlora'], 215, 20, 'none'],
     ['fiddler', ['Nib', 'Nibbler', 'Nibsidian'], 160, 200, 'star'],
     ['nautilus', ['Shelly', 'Shellby', 'Shellossus'], 120, 90, 'none'],
     ['barnacle', ['Tumble', 'Tumbler', 'Tidaltum'], 195, 170, 'stripes'],
@@ -74,7 +74,7 @@
   ];
   // Pets redrawn in the flat style with a fixed number of designed stages
   // (Baby, Juvenile, Adult, then a top stage). They stop evolving at the last one.
-  const STAGED = { clownfish: 4, jelly: 4, bluetang: 4, gramma: 4, banggai: 4, firefish: 4, blenny: 4, goby: 4, mandarin: 4, angel: 4, seahorse: 4, yellowtang: 4, chromis: 4, pajama: 4, tailspot: 4, sixline: 4, flasher: 4, flame: 4, beauty: 4, foxface: 4, lionfish: 4, cleaner: 4, fireshrimp: 4, peppermint: 4, anemone: 4, pistol: 4, harlequin: 4 };
+  const STAGED = { clownfish: 4, jelly: 4, bluetang: 4, gramma: 4, banggai: 4, firefish: 4, blenny: 4, goby: 4, mandarin: 4, angel: 4, seahorse: 4, yellowtang: 4, chromis: 4, pajama: 4, tailspot: 4, sixline: 4, flasher: 4, flame: 4, beauty: 4, foxface: 4, lionfish: 4, cleaner: 4, fireshrimp: 4, peppermint: 4, anemone: 4, pistol: 4, harlequin: 4, hermit: 4 };
   // What the top stage is called, when 'Royal' doesn't fit the animal.
   const TOPS = { jelly: 'Crown', gramma: 'Regal', mandarin: 'Emperor', angel: 'Imperial' };
   const CRESTS = ['crown', 'horns', 'halo', 'lure', 'wings'];
@@ -99,7 +99,7 @@
     seaangel: 'Sea angel', krill: 'Krill', scallop: 'Scallop', copepod: 'Copepod', bobtail: 'Bobtail squid',
     seahare: 'Sea hare', conch: 'Conch', clam: 'Clam', yeti: 'Yeti crab', spidercrab: 'Spider crab',
     squid: 'Squid', octopus: 'Octopus', slug: 'Sea slug', vampire: 'Vampire squid', isopod: 'Isopod',
-    crab: 'Crab', lobster: 'Lobster', snail: 'Sea snail', hermit: 'Hermit crab', fiddler: 'Fiddler crab',
+    crab: 'Crab', lobster: 'Lobster', snail: 'Sea snail', hermit: 'Blue leg hermit crab', fiddler: 'Fiddler crab',
     nautilus: 'Nautilus', barnacle: 'Barnacle', limpet: 'Limpet', cowrie: 'Cowrie', shrimp: 'Shrimp', clownfish: 'Clownfish', bluetang: 'Blue tang', gramma: 'Royal gramma', banggai: 'Banggai cardinalfish', firefish: 'Firefish', blenny: 'Blenny', goby: 'Yellow watchman goby', mandarin: 'Mandarin fish', angel: 'Emperor angelfish', seahorse: 'Seahorse', yellowtang: 'Yellow tang', chromis: 'Blue-green chromis', pajama: 'Pajama cardinalfish', tailspot: 'Tailspot blenny', sixline: 'Six line wrasse', flasher: 'Flasher wrasse', flame: 'Flame angelfish', beauty: 'Coral beauty', foxface: 'Foxface', lionfish: 'Lionfish', cleaner: 'Cleaner shrimp', fireshrimp: 'Fire shrimp', peppermint: 'Peppermint shrimp', anemone: 'Sexy anemone shrimp', pistol: 'Tiger pistol shrimp', harlequin: 'Harlequin shrimp',
   };
 
@@ -2907,7 +2907,7 @@
     // Baby: a small crab in a small plain shell. Juvenile: bright blue jointed
     // legs with orange joints. Adult: a bigger shell with orange bands.
     // Royal: a crown on top of the shell.
-    bluehermit(ctx, f, P, t, o) {
+    hermit(ctx, f, P, t, o) {
       const T = Math.max(0, Math.min(3, f.tier != null ? f.tier : f.grow));
       const s = [0.74, 0.84, 0.95, 1][T];
       const SH = '#e3b67a', SHD = '#b9854c', BANDC = '#f07a3a', OPEN = '#4a3226';
@@ -3070,25 +3070,6 @@
       shine(ctx, -9, -12);
       face(ctx, 15, 1, 3, o, t, P, 0.75, true);
       return [-4, -19];
-    },
-
-    hermit(ctx, f, P, t, o) {
-      const g = f.grow;
-      ctx.strokeStyle = P.b; ctx.lineWidth = 2.6; ctx.lineCap = 'round';
-      for (const sd of [-1, 1]) for (let i = 0; i < 2; i++) {
-        ctx.beginPath(); ctx.moveTo(sd * 9, 10); ctx.lineTo(sd * (17 + i * 3), 16 + i * 2 + Math.sin(t * 9 + i + sd) * 1.5); ctx.stroke();
-      }
-      ctx.save(); ctx.translate(-3, -3); ctx.rotate(-0.3); // the borrowed shell
-      ctx.fillStyle = P.c;
-      ctx.beginPath(); ctx.moveTo(-14, 5); ctx.quadraticCurveTo(-12, -12, -2, -22 - g * 2); ctx.quadraticCurveTo(10, -10, 14, 5); ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = P.d; ctx.lineWidth = 2; ctx.globalAlpha = 0.7;
-      for (const y of [-1, -8, -15]) { const w = ((y + 24) / 29) * 14; ctx.beginPath(); ctx.moveTo(-w, y); ctx.quadraticCurveTo(0, y + 4, w, y); ctx.stroke(); }
-      ctx.restore();
-      ctx.fillStyle = P.c; for (const sd of [-1, 1]) E(ctx, sd * 15, 7, 6 + g, 4.5, sd * 0.4); // claws
-      const path = () => { ctx.beginPath(); ctx.ellipse(1, 7, 13, 9, 0, 0, TAU); };
-      fillBody(ctx, path, f, P, -2, 16);
-      face(ctx, 1, 6, 5, o, t, P, 0.9);
-      return [-11, -24, 0.8];
     },
 
     nautilus(ctx, f, P, t, o) {
