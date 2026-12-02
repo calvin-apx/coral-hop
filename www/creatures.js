@@ -2144,6 +2144,64 @@
       return [L * 0.55, -Hh * 1.05 - 1];
     },
 
+    // Six line wrasse, flat style, side view: a slim violet-blue fish with a
+    // pointed face. Baby: a little violet fish. Juvenile: the six thin orange
+    // lines along its body. Adult: its green tail and a long back fin. Royal: a crown.
+    sixline(ctx, f, P, t, o) {
+      const T = Math.max(0, Math.min(3, f.tier != null ? f.tier : f.grow));
+      const L = [13, 16, 19, 21][T], Hh = [6.5, 7.5, 8.5, 9][T];
+      const VIO = '#6c63d8', VIOD = '#5148b8', ORA = '#ffa04d', GRN = '#5cc98a', GRND = '#45ad74', INK = '#2b2440', WH = '#ffffff';
+      const wag = Math.sin(t * 6) * 0.2, green = T >= 2;
+
+      const tw = [6, 8, 9, 10][T], th = [5, 6.5, 7.5, 8][T]; // tail: a soft rounded fan
+      ctx.save(); ctx.translate(-L + 3, 0); ctx.rotate(wag);
+      ctx.fillStyle = green ? GRN : VIOD;
+      ctx.beginPath(); ctx.moveTo(3, 0);
+      ctx.quadraticCurveTo(-tw * 0.4, -th * 1.2, -tw, -th * 0.8); ctx.quadraticCurveTo(-tw * 1.15, 0, -tw, th * 0.8);
+      ctx.quadraticCurveTo(-tw * 0.4, th * 1.2, 3, 0); ctx.fill();
+      ctx.restore();
+
+      ctx.fillStyle = VIOD; ctx.beginPath(); // back fin: short, then one long low fin
+      if (T < 2) { ctx.moveTo(-L * 0.4, -Hh * 0.7); ctx.quadraticCurveTo(-L * 0.1, -Hh - [2.5, 3.5][T] * 1.2, L * 0.25, -Hh * 0.75); }
+      else { const dh = [0, 0, 4, 4.5][T]; ctx.moveTo(-L * 0.82, -Hh * 0.4); ctx.quadraticCurveTo(-L * 0.75, -Hh - dh, -L * 0.5, -Hh - dh * 0.9); ctx.lineTo(L * 0.15, -Hh - dh); ctx.quadraticCurveTo(L * 0.35, -Hh - dh * 0.9, L * 0.45, -Hh * 0.6); }
+      ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(-L * 0.75, Hh * 0.55); ctx.quadraticCurveTo(-L * 0.35, Hh + [2, 3.5, 4, 4.5][T], 0, Hh * 0.7); ctx.closePath(); ctx.fill(); // belly fin
+
+      const body = () => { ctx.beginPath(); ctx.ellipse(0, 0, L, Hh, 0, 0, TAU); };
+      ctx.fillStyle = VIO; body(); ctx.fill();
+      if (T >= 1) { // the six thin orange lines, kept off the face
+        ctx.save(); body(); ctx.clip(); ctx.beginPath(); ctx.rect(-L * 1.2, -Hh * 2, L * 1.62, Hh * 4); ctx.clip();
+        ctx.strokeStyle = ORA; ctx.lineWidth = Hh * 0.1; ctx.lineCap = 'round';
+        for (let i = 0; i < 6; i++) { const y = -Hh * 0.75 + i * Hh * 0.3; ctx.beginPath(); ctx.moveTo(-L * 1.1, y * 0.9); ctx.quadraticCurveTo(0, y * 1.05, L * 0.4, y * 0.85); ctx.stroke(); }
+        ctx.restore();
+      }
+
+      ctx.fillStyle = VIOD; // side fin
+      ctx.save(); ctx.translate(L * 0.3, Hh * 0.35); ctx.rotate(0.6 + Math.sin(t * 7) * 0.25);
+      E(ctx, -3, 0, [3, 3.5, 4.1, 4.4][T], [1.8, 2.1, 2.4, 2.6][T]); ctx.restore();
+
+      if (T === 3 && !(o.style && o.style.hat)) { // a small plain crown (a hat replaces it)
+        ctx.save(); ctx.translate(L * 0.62, -Hh * 0.92); ctx.rotate(0.42);
+        ctx.fillStyle = '#ffc83d';
+        ctx.beginPath(); ctx.moveTo(-5, 1); ctx.lineTo(-5.6, -5.5); ctx.lineTo(-2.5, -2.5); ctx.lineTo(0, -6.8); ctx.lineTo(2.5, -2.5); ctx.lineTo(5.6, -5.5); ctx.lineTo(5, 1); ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
+      const ex = L * [0.6, 0.63, 0.65, 0.66][T], ey = -Hh * 0.15, er = 2.2, blink = (t % 3.4) < 0.12 ? 0.15 : 1; // one eye, ringed so it shows on the violet
+      ctx.fillStyle = WH; E(ctx, ex, ey, er + 1, er + 1);
+      if (o.dead) {
+        ctx.strokeStyle = INK; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(ex - 2, ey - 2); ctx.lineTo(ex + 2, ey + 2); ctx.moveTo(ex + 2, ey - 2); ctx.lineTo(ex - 2, ey + 2); ctx.stroke();
+      } else {
+        ctx.fillStyle = INK; E(ctx, ex, ey, er, er * 1.1 * blink);
+        if (blink === 1) { ctx.fillStyle = WH; E(ctx, ex + er * 0.3, ey - er * 0.38, er * 0.32, er * 0.32); }
+        ctx.strokeStyle = '#ffe2c4'; ctx.lineWidth = 1.3; ctx.lineCap = 'round'; // a pale smile, so it shows on the violet
+        ctx.beginPath(); ctx.arc(L * 0.9, Hh * 0.22, 1.5, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(255,130,170,0.6)'; E(ctx, ex - 0.5, ey + er + 3.2, 1.7, 1.2); // cheek
+      lastFace = [ex, ey, 0, 1, true];
+      return [L * 0.45, -Hh - 1];
+    },
+
     octopus(ctx, f, P, t, o) {
       const g = f.grow, n = 6 + (g >= 2 ? 2 : 0);
       ctx.lineCap = 'round'; ctx.lineWidth = 5;
