@@ -1,7 +1,7 @@
 /* Jelly Drift — the pets.
  *
- * 45 species, each its own animal: cephalopods, other mollusks and
- * crustaceans, fifteen reef fish, plus Mochi the jellyfish (the mascot, once called Pip). Every species
+ * 46 species, each its own animal: cephalopods, other mollusks and
+ * crustaceans, sixteen reef fish, plus Mochi the jellyfish (the mascot, once called Pip). Every species
  * evolves without limit:
  * forms 1-3 are hand-named, and every form after that is generated from a
  * seed (species + form number), so its colours, pattern, crest and aura are
@@ -60,10 +60,11 @@
     ['pajama', ['Jammy', 'Jamlet', 'Jamora', 'Royal Jamora'], 75, 18, 'none'],
     ['tailspot', ['Speck', 'Specklet', 'Speckora', 'Royal Speckora'], 48, 220, 'none'],
     ['sixline', ['Sixie', 'Sixlet', 'Sixora', 'Royal Sixora'], 248, 28, 'none'],
+    ['flasher', ['Flash', 'Flashet', 'Flashora', 'Royal Flashora'], 5, 228, 'none'],
   ];
   // Pets redrawn in the flat style with a fixed number of designed stages
   // (Baby, Juvenile, Adult, then a top stage). They stop evolving at the last one.
-  const STAGED = { clownfish: 4, jelly: 4, bluetang: 4, gramma: 4, banggai: 4, firefish: 4, blenny: 4, goby: 4, mandarin: 4, angel: 4, seahorse: 4, yellowtang: 4, chromis: 4, pajama: 4, tailspot: 4, sixline: 4 };
+  const STAGED = { clownfish: 4, jelly: 4, bluetang: 4, gramma: 4, banggai: 4, firefish: 4, blenny: 4, goby: 4, mandarin: 4, angel: 4, seahorse: 4, yellowtang: 4, chromis: 4, pajama: 4, tailspot: 4, sixline: 4, flasher: 4 };
   // What the top stage is called, when 'Royal' doesn't fit the animal.
   const TOPS = { jelly: 'Crown', gramma: 'Regal', mandarin: 'Emperor', angel: 'Imperial' };
   const CRESTS = ['crown', 'horns', 'halo', 'lure', 'wings'];
@@ -89,7 +90,7 @@
     seahare: 'Sea hare', conch: 'Conch', clam: 'Clam', yeti: 'Yeti crab', spidercrab: 'Spider crab',
     squid: 'Squid', octopus: 'Octopus', slug: 'Sea slug', vampire: 'Vampire squid', isopod: 'Isopod',
     crab: 'Crab', lobster: 'Lobster', snail: 'Sea snail', hermit: 'Hermit crab', fiddler: 'Fiddler crab',
-    nautilus: 'Nautilus', barnacle: 'Barnacle', limpet: 'Limpet', cowrie: 'Cowrie', shrimp: 'Shrimp', clownfish: 'Clownfish', bluetang: 'Blue tang', gramma: 'Royal gramma', banggai: 'Banggai cardinalfish', firefish: 'Firefish', blenny: 'Blenny', goby: 'Yellow watchman goby', mandarin: 'Mandarin fish', angel: 'Emperor angelfish', seahorse: 'Seahorse', yellowtang: 'Yellow tang', chromis: 'Blue-green chromis', pajama: 'Pajama cardinalfish', tailspot: 'Tailspot blenny', sixline: 'Six line wrasse',
+    nautilus: 'Nautilus', barnacle: 'Barnacle', limpet: 'Limpet', cowrie: 'Cowrie', shrimp: 'Shrimp', clownfish: 'Clownfish', bluetang: 'Blue tang', gramma: 'Royal gramma', banggai: 'Banggai cardinalfish', firefish: 'Firefish', blenny: 'Blenny', goby: 'Yellow watchman goby', mandarin: 'Mandarin fish', angel: 'Emperor angelfish', seahorse: 'Seahorse', yellowtang: 'Yellow tang', chromis: 'Blue-green chromis', pajama: 'Pajama cardinalfish', tailspot: 'Tailspot blenny', sixline: 'Six line wrasse', flasher: 'Flasher wrasse',
   };
 
   // A few animals are known for their eyes, so those are not left to the usual rotation.
