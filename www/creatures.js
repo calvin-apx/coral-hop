@@ -1268,6 +1268,75 @@
       return [L * 0.1, -Hh - 1];
     },
 
+    // Blue tang, flat style, side view. Real blue tangs are yellow when tiny, so
+    // Baby is a little yellow fish; Juvenile turns blue with a yellow tail; Adult
+    // gets the black 'palette' marking; Royal gets a small plain crown.
+    bluetang(ctx, f, P, t, o) {
+      const T = Math.max(0, Math.min(3, f.tier != null ? f.tier : f.grow)), baby = T === 0;
+      const L = [13, 16, 19, 21][T], Hh = [11.5, 13.5, 15.5, 16.5][T];
+      const BLUE = '#3f7cf0', BLUED = '#2450c2', YEL = '#ffd23f', YELD = '#f7b21a', BLK = '#26243c', WH = '#ffffff', INK = '#2b2440';
+      const body = baby ? YEL : BLUE, fin = baby ? YELD : BLUED;
+      const wag = Math.sin(t * 6) * 0.2;
+
+      const tw = [7, 9, 11, 12][T], th = [8, 10, 12, 13][T]; // tail: a crescent
+      ctx.save(); ctx.translate(-L + 2, 0); ctx.rotate(wag);
+      ctx.fillStyle = baby ? YELD : YEL;
+      ctx.beginPath(); ctx.moveTo(2, -2.5);
+      ctx.quadraticCurveTo(-tw * 0.5, -th * 0.6, -tw, -th); ctx.quadraticCurveTo(-tw * 0.55, 0, -tw, th);
+      ctx.quadraticCurveTo(-tw * 0.5, th * 0.6, 2, 2.5); ctx.closePath(); ctx.fill();
+      ctx.restore();
+
+      const fh = [3, 4.5, 5.5, 6.5][T]; // long fins along the back and the belly
+      ctx.fillStyle = fin;
+      ctx.beginPath(); ctx.moveTo(-L * 0.85, -Hh * 0.45);
+      ctx.quadraticCurveTo(-L * 0.4, -Hh - fh * 1.4, L * 0.35, -Hh * 0.75); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(-L * 0.85, Hh * 0.45);
+      ctx.quadraticCurveTo(-L * 0.35, Hh + fh * 1.1, L * 0.2, Hh * 0.8); ctx.closePath(); ctx.fill();
+
+      const path = () => { // a tall oval with a small snout at the front
+        ctx.beginPath(); ctx.ellipse(0, 0, L, Hh, 0, 0, TAU);
+        ctx.moveTo(L * 0.7, Hh * 0.1); ctx.ellipse(L * 0.86, Hh * 0.12, L * 0.2, Hh * 0.3, 0, 0, TAU);
+      };
+      ctx.fillStyle = body; path(); ctx.fill();
+      if (T >= 2) { // the black 'palette' marking, with a blue patch inside it
+        ctx.save(); ctx.beginPath(); ctx.ellipse(0, 0, L, Hh, 0, 0, TAU); ctx.clip();
+        ctx.fillStyle = BLK;
+        ctx.beginPath();
+        ctx.moveTo(L * 0.36, -Hh * 0.5);
+        ctx.quadraticCurveTo(-L * 0.2, -Hh * 0.78, -L * 1.05, -Hh * 0.3);
+        ctx.lineTo(-L * 1.05, Hh * 0.22);
+        ctx.quadraticCurveTo(-L * 0.6, Hh * 0.4, -L * 0.15, Hh * 0.02);
+        ctx.quadraticCurveTo(L * 0.15, -Hh * 0.22, L * 0.36, -Hh * 0.5);
+        ctx.closePath(); ctx.fill();
+        ctx.fillStyle = BLUE; E(ctx, -L * 0.52, -Hh * 0.12, L * 0.26, Hh * 0.13, -0.08);
+        ctx.restore();
+      }
+
+      ctx.fillStyle = baby ? YELD : YEL; // side fin
+      ctx.save(); ctx.translate(L * 0.2, Hh * 0.42); ctx.rotate(0.55 + Math.sin(t * 7) * 0.25);
+      E(ctx, -3, 0, [3.4, 4.2, 5, 5.4][T], [2.1, 2.6, 3, 3.2][T]); ctx.restore();
+
+      if (T === 3 && !(o.style && o.style.hat)) { // a small plain crown (a hat replaces it)
+        ctx.save(); ctx.translate(L * 0.42, -Hh * 0.9); ctx.rotate(0.38);
+        ctx.fillStyle = '#ffc83d';
+        ctx.beginPath(); ctx.moveTo(-5.5, 1); ctx.lineTo(-6.2, -6); ctx.lineTo(-2.8, -2.8); ctx.lineTo(0, -7.4); ctx.lineTo(2.8, -2.8); ctx.lineTo(6.2, -6); ctx.lineTo(5.5, 1); ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
+      const ex = L * [0.5, 0.55, 0.58, 0.6][T], ey = -Hh * 0.2, er = 2.5, blink = (t % 3.4) < 0.12 ? 0.15 : 1; // one eye
+      if (o.dead) {
+        ctx.strokeStyle = INK; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(ex - 2.2, ey - 2.2); ctx.lineTo(ex + 2.2, ey + 2.2); ctx.moveTo(ex + 2.2, ey - 2.2); ctx.lineTo(ex - 2.2, ey + 2.2); ctx.stroke();
+      } else {
+        ctx.fillStyle = INK; E(ctx, ex, ey, er, er * 1.15 * blink);
+        if (blink === 1) { ctx.fillStyle = WH; E(ctx, ex + er * 0.3, ey - er * 0.38, er * 0.32, er * 0.32); }
+        ctx.strokeStyle = INK; ctx.lineWidth = 1.3; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.arc(L * 0.9, Hh * 0.12, 1.7, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(255,110,140,0.5)'; E(ctx, ex - 1.5, ey + er + 3, 1.8, 1.3); // cheek
+      lastFace = [ex, ey, 0, 1, true];
+      return [L * 0.1, -Hh - 1];
+    },
+
     octopus(ctx, f, P, t, o) {
       const g = f.grow, n = 6 + (g >= 2 ? 2 : 0);
       ctx.lineCap = 'round'; ctx.lineWidth = 5;

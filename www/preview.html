@@ -32,7 +32,9 @@
   const type = (new URLSearchParams(location.search).get('pet') || 'clownfish').replace(/[^a-zA-Z]/g, '');
   const SIZE = Math.min(400, Math.max(120, +new URLSearchParams(location.search).get('size') || 190));
   document.documentElement.style.setProperty('--s', SIZE + 'px');
-  const sp = window.SP = Creatures.SPECIES.find((s) => s.type === type);
+  // Pets being designed that are not in the game yet.
+  const DRAFT = { bluetang: { label: 'Blue tang', names: ['Azzu', 'Azurel', 'Azurine', 'Royal Azurine'], top: 'Royal' } };
+  const sp = window.SP = Creatures.SPECIES.find((s) => s.type === type) || DRAFT[type];
   const STAGES = ['Baby', 'Juvenile', 'Adult', (sp && sp.top) || 'Royal']; // the last stage is named to fit the animal
   document.getElementById('title').textContent = (sp && sp.names[0] ? sp.names[0] + ' the ' : '') + (sp ? sp.label : type);
   const row = document.getElementById('row'), list = [];
