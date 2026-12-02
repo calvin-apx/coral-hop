@@ -1,0 +1,19 @@
+{
+  "name": "jelly-drift-animations",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Video clips for Jelly Drift, made with Remotion + Three.js. Rendered files are copied into ../www/video/.",
+  "scripts": {
+    "studio": "remotion studio",
+    "render:egg": "node render.mjs EggHatch egg-hatch"
+  },
+  "dependencies": {
+    "@react-three/fiber": "9.8.2",
+    "@remotion/cli": "4.0.548",
+    "@remotion/three": "4.0.548",
+    "react": "19.2.0",
+    "react-dom": "19.2.0",
+    "remotion": "4.0.548",
+    "three": "0.187.0"
+  }
+}

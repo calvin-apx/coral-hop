@@ -211,13 +211,59 @@
 
   // ---------- a new player's first egg ----------
   let eggRaf = 0;
+  // The egg plays as a video (www/video, made in animations/) when it can: a rocking loop,
+  // then the hatch clip, whose shell bursts at EGG_BURST seconds; the pet is drawn on top
+  // from then on. If video is off (reduced motion) or fails, the CSS egg is used instead.
+  const EGG_BURST = 43 / 30;
+  let eggVideo = false;
+  function eggFallback() {
+    if (!eggVideo) return;
+    eggVideo = false;
+    $('egg-idle').pause(); $('egg-burst').pause();
+    $('egg-stage').classList.add('hidden'); $('egg-stage').classList.remove('playing');
+    $('egg-shell').classList.remove('hidden');
+  }
+  function startEggVideo() {
+    const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const idle = $('egg-idle');
+    if (reduce || !idle.canPlayType('video/mp4')) return;
+    eggVideo = true;
+    $('egg-shell').classList.add('hidden');
+    $('egg-stage').classList.remove('hidden'); $('egg-stage').classList.add('playing');
+    idle.addEventListener('error', eggFallback);
+    $('egg-burst').addEventListener('error', eggFallback);
+    idle.src = 'video/egg-idle.mp4';
+    $('egg-burst').src = 'video/egg-hatch.mp4';
+    const p = idle.play();
+    if (p && p.catch) p.catch(eggFallback); // e.g. autoplay blocked in Low Power Mode
+  }
+  // calls reveal() when the hatch clip reaches the burst; any failure reveals straight away
+  function playEggHatch(reveal) {
+    const idle = $('egg-idle'), burst = $('egg-burst');
+    let done = false;
+    const go = () => { if (!done) { done = true; reveal(); } };
+    const fail = () => { if (done) return; eggFallback(); setTimeout(go, 1100); };
+    burst.addEventListener('error', fail, { once: true });
+    burst.currentTime = 0;
+    const p = burst.play();
+    const shown = () => { burst.classList.remove('hidden'); idle.classList.add('hidden'); idle.pause(); };
+    if (p && p.then) p.then(shown, fail); else shown();
+    const watch = () => {
+      if (done || !eggVideo) return;
+      if (burst.currentTime >= EGG_BURST || burst.ended) return go();
+      requestAnimationFrame(watch);
+    };
+    requestAnimationFrame(watch);
+    setTimeout(go, 4000); // never leave the player waiting on a stuck video
+  }
+
   $('egg-hatch').addEventListener('click', () => {
     const btn = $('egg-hatch'), shell = $('egg-shell');
     btn.disabled = true;
     shell.classList.add('cracking');
     $('egg-title').textContent = 'It\'s hatching…';
     $('egg-sub').textContent = '';
-    setTimeout(() => {
+    const reveal = () => {
       const id = Math.floor(Math.random() * C.SPECIES.length);
       const kept = s; // pearls and bought items survive a reset
       s = { selected: id, pearls: kept.pearls || 0, owned: { [id]: { stage: 0, passes: 0 } }, gen: SAVE_GEN };
@@ -226,16 +272,19 @@
       save(); renderButton();
       if (window.ReefMap) window.ReefMap.render();
       const cv = $('egg-canvas');
-      shell.classList.add('hidden'); cv.classList.remove('hidden'); cv.classList.add('pop');
+      shell.classList.add('hidden'); $('egg-stage').classList.remove('hidden');
+      cv.classList.remove('hidden'); cv.classList.add('pop');
       btn.classList.add('hidden'); $('egg-ok').classList.remove('hidden');
       $('egg-title').textContent = 'It\'s ' + nameOf(id, 0) + '!';
       $('egg-sub').textContent = 'A ' + species(id).label.toLowerCase() + ' · your very first pet. Swim well together and it will evolve.';
       const tick = (now) => { C.renderTo(cv, species(id), 0, { size: 180, t: now / 1000 }); eggRaf = requestAnimationFrame(tick); };
       eggRaf = requestAnimationFrame(tick);
-    }, 1100);
+    };
+    if (eggVideo) playEggHatch(reveal); else setTimeout(reveal, 1100);
   });
   $('egg-ok').addEventListener('click', () => {
     cancelAnimationFrame(eggRaf);
+    $('egg-idle').pause(); $('egg-burst').pause();
     document.body.classList.remove('egg-open');
   });
   $('egg').addEventListener('pointerdown', (e) => e.stopPropagation());
@@ -243,7 +292,7 @@
   // ---------- wire up ----------
   load();
   renderButton();
-  if (needsFirstEgg) document.body.classList.add('egg-open');
+  if (needsFirstEgg) { document.body.classList.add('egg-open'); startEggVideo(); }
   $('pets-btn').addEventListener('click', open);
   $('pets-close').addEventListener('click', close);
   $('pet-use').addEventListener('click', () => { s.selected = viewing; save(); render(); });
