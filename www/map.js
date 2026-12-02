@@ -7,7 +7,8 @@
 (() => {
   'use strict';
   const $ = (id) => document.getElementById(id);
-  const SAND = '<ellipse cx="0" cy="19" rx="48" ry="12" fill="#b8915a"/><ellipse cx="0" cy="16" rx="48" ry="12" fill="#e8c98a"/>';
+  // Each spot's picture sits on a soft pastel disc, one colour after another.
+  const DISCS = ['#ffe6ef', '#e3f3ff', '#ece7ff', '#dff7ef', '#ffeede', '#fff6d6', '#ffe6ef', '#ece7ff'];
 
   const SPOTS = [
     { go: 'solo', x: 150, y: 150, name: 'Sunny Reef', sub: 'Solo swim', art:
@@ -47,33 +48,33 @@
       '<text x="0" y="-28.5" font-size="13" font-weight="800" text-anchor="middle" fill="#f6e7c4">?</text>' },
   ];
 
-  function kelp(x, h, lean) {
-    let d = 'M' + x + ' 640';
-    for (let i = 1; i <= 5; i++) d += ' Q' + (x + (i % 2 ? lean : -lean)) + ' ' + (640 - h * (i - 0.5) / 5) + ' ' + x + ' ' + (640 - h * i / 5);
-    return '<path d="' + d + '" stroke="#0a5a5e" stroke-width="7" fill="none" stroke-linecap="round"/>';
+  function kelp(x, h, lean) { // a plain rounded blade
+    return '<path d="M' + (x - 6) + ' 640 Q' + (x - 9 + lean) + ' ' + (640 - h * 0.5) + ' ' + (x + lean) + ' ' + (640 - h) +
+      ' Q' + (x + 9 + lean) + ' ' + (640 - h * 0.5) + ' ' + (x + 6) + ' 640Z" fill="#2fb48f" opacity="0.55"/>';
   }
 
   function build() {
-    let s = '<defs><linearGradient id="mp-sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#25bcd0"/><stop offset="0.5" stop-color="#0f7598"/><stop offset="1" stop-color="#06283d"/></linearGradient></defs>' +
-      '<rect width="480" height="640" fill="url(#mp-sea)"/>' +
-      '<path d="M90 0 L150 0 L60 520 L-40 520Z M300 0 L350 0 L270 480 L190 480Z M430 0 L470 0 L420 420 L360 420Z" fill="#c8fffa" opacity="0.06"/>' +
-      '<path d="M0 640 L0 590 Q60 560 120 588 Q200 620 280 592 Q380 560 480 596 L480 640Z" fill="#083a55"/>';
-    for (const [x, h, l] of [[22, 210, 12], [50, 130, 9], [78, 260, 14], [408, 240, 13], [436, 150, 10], [462, 280, 14]]) s += kelp(x, h, l);
-    for (const [x, y, r] of [[40, 120, 4], [64, 300, 3], [30, 430, 5], [440, 90, 5], [418, 300, 3], [452, 470, 4], [240, 120, 3], [232, 470, 4], [70, 520, 3]]) {
-      s += '<circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="rgba(220,250,255,0.12)" stroke="rgba(220,250,255,0.45)"/>';
+    // Flat water in three bands, like the play area, with sand along the bottom.
+    let s = '<rect width="480" height="640" fill="#5cc9ec"/>' +
+      '<path d="M0 640 L0 250 Q60 238 120 250 Q200 266 280 250 Q380 232 480 252 L480 640Z" fill="#45b8e3"/>' +
+      '<path d="M0 640 L0 440 Q70 426 140 440 Q220 456 300 440 Q390 424 480 442 L480 640Z" fill="#33a6d8"/>';
+    for (const [x, h, l] of [[22, 150, 8], [52, 96, -6], [80, 180, 10], [406, 170, -9], [436, 104, 7], [462, 196, -10]]) s += kelp(x, h, l);
+    s += '<path d="M0 640 L0 616 Q60 606 120 614 Q200 624 280 614 Q380 604 480 616 L480 640Z" fill="#f5d78f"/>';
+    for (const [x, y, r] of [[40, 120, 4], [64, 300, 3], [30, 430, 5], [440, 90, 5], [418, 300, 3], [452, 470, 4], [240, 132, 3], [232, 470, 4], [70, 520, 3]]) {
+      s += '<circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="rgba(255,255,255,0.35)"/>';
     }
     // the trail that links the spots
-    s += '<path d="M150 150 Q250 130 332 205 Q250 225 148 270 Q250 270 332 325 Q250 345 148 390 Q250 390 332 445 Q250 465 148 510 Q250 520 332 565" stroke="rgba(255,255,255,0.38)" stroke-width="4" stroke-dasharray="1 10" stroke-linecap="round" fill="none"/>';
+    s += '<path d="M150 150 Q250 130 332 205 Q250 225 148 270 Q250 270 332 325 Q250 345 148 390 Q250 390 332 445 Q250 465 148 510 Q250 520 332 565" stroke="rgba(255,255,255,0.7)" stroke-width="4" stroke-dasharray="1 10" stroke-linecap="round" fill="none"/>';
     s += '<text x="240" y="58" class="mp-title">Jelly Drift</text><text x="240" y="84" class="mp-ask">Where to today?</text>' +
-      '<g transform="translate(240 106)"><rect id="map-pearls-box" x="-52" y="-11" width="104" height="22" rx="11" fill="rgba(3,30,48,0.6)" stroke="rgba(255,233,168,0.55)"/><text id="map-pearls" x="0" y="4.5" class="mp-pearls"></text></g>';
-    for (const p of SPOTS) {
+      '<g transform="translate(240 106)"><rect id="map-pearls-box" x="-52" y="-11" width="104" height="22" rx="11" fill="#ffffff"/><text id="map-pearls" x="0" y="4.5" class="mp-pearls"></text></g>';
+    SPOTS.forEach((p, i) => {
       const w = Math.round(p.name.length * 7 + 24);
       s += '<g class="spot' + (p.go === 'soon' ? ' soon' : '') + '" data-go="' + p.go + '" transform="translate(' + p.x + ' ' + p.y + ')"' +
         (p.go === 'soon' ? ' aria-label="' + p.name + ', coming soon"' : ' tabindex="0" role="button" aria-label="' + p.name + ': ' + p.sub + '"') + '>' +
-        '<rect x="-56" y="-46" width="112" height="112" fill="transparent"/>' + SAND + p.art +
+        '<rect x="-56" y="-46" width="112" height="112" fill="transparent"/><circle cx="0" cy="-9" r="44" fill="' + DISCS[i % DISCS.length] + '"/>' + p.art +
         '<rect class="pill" x="' + (-w / 2) + '" y="26" width="' + w + '" height="21" rx="10.5"/>' +
         '<text class="mp-name" x="0" y="41">' + p.name + '</text><text class="mp-sub" x="0" y="60">' + p.sub + '</text></g>';
-    }
+    });
     s += '<text x="240" y="634" class="mp-build">build ' + (window.JELLY_VERSION || '?') + '</text>';
     $('map-svg').innerHTML = s;
   }
