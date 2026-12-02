@@ -1,0 +1,247 @@
+// Jelly Drift smoke test: `node tests/smoke.js`
+//
+// Needs nothing installed: it serves www/ itself, starts the Chrome or Edge
+// already on this computer in headless mode, and drives the game over the
+// DevTools protocol (Node 22+ has WebSocket built in). Firebase is blocked,
+// so it never touches the live database: solo and bot fights run with
+// computer rivals, and online play uses the ?net=local stand-in, with two
+// copies of the game side by side in iframes on one page.
+//
+// It checks the main flows run without throwing; it is not a full test of
+// the rules. Set CHROME=path\to\chrome.exe to pick the browser.
+'use strict';
+const http = require('http');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { spawn } = require('child_process');
+
+const ROOT = path.join(__dirname, '..', 'www');
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json' };
+const TWO = '<!doctype html><body style="margin:0;display:flex">' +
+  '<iframe id="A" src="/?net=local" style="width:375px;height:780px;border:0"></iframe>' +
+  '<iframe id="B" src="/?net=local" style="width:375px;height:780px;border:0"></iframe></body>';
+
+function serve() {
+  const server = http.createServer((req, res) => {
+    const p = decodeURIComponent(req.url.split('?')[0]);
+    if (p === '/__two.html') { res.writeHead(200, { 'Content-Type': 'text/html' }); return res.end(TWO); }
+    const file = path.normalize(path.join(ROOT, p === '/' ? 'index.html' : p));
+    if (!file.startsWith(ROOT)) { res.writeHead(403); return res.end(); }
+    fs.readFile(file, (err, data) => {
+      if (err) { res.writeHead(404); return res.end('Not found'); }
+      res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
+      res.end(data);
+    });
+  });
+  return new Promise((ok) => server.listen(0, '127.0.0.1', () => ok(server)));
+}
+
+function findBrowser() {
+  const c = [process.env.CHROME,
+    'C:/Program Files/Google/Chrome/Application/chrome.exe',
+    'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'];
+  const hit = c.find((p) => p && fs.existsSync(p));
+  if (!hit) throw new Error('No Chrome or Edge found. Set CHROME to its path.');
+  return hit;
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function launch() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'jd-smoke-'));
+  const proc = spawn(findBrowser(), ['--headless=new', '--remote-debugging-port=0', '--user-data-dir=' + dir,
+    '--no-first-run', '--no-default-browser-check', '--disable-background-timer-throttling',
+    '--disable-renderer-backgrounding', '--autoplay-policy=no-user-gesture-required', '--window-size=800,820', 'about:blank'], { stdio: 'ignore' });
+  const portFile = path.join(dir, 'DevToolsActivePort');
+  for (let i = 0; i < 100 && !fs.existsSync(portFile); i++) await sleep(100);
+  const port = fs.readFileSync(portFile, 'utf8').split('\n')[0].trim();
+  const list = await (await fetch('http://127.0.0.1:' + port + '/json/list')).json();
+  const page = list.find((t) => t.type === 'page');
+  return { proc, dir, ws: page.webSocketDebuggerUrl };
+}
+
+function connect(url) {
+  const ws = new WebSocket(url);
+  let id = 0;
+  const waiting = new Map(), errors = [];
+  ws.onmessage = (ev) => {
+    const m = JSON.parse(ev.data);
+    if (m.id && waiting.has(m.id)) {
+      const { ok, fail } = waiting.get(m.id); waiting.delete(m.id);
+      m.error ? fail(new Error(m.error.message)) : ok(m.result);
+    } else if (m.method === 'Runtime.exceptionThrown') {
+      const d = m.params.exceptionDetails;
+      errors.push((d.exception && d.exception.description) || d.text);
+    } else if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') {
+      errors.push('console.error: ' + m.params.args.map((a) => a.value || a.description).join(' '));
+    }
+  };
+  const send = (method, params = {}) => new Promise((ok, fail) => { waiting.set(++id, { ok, fail }); ws.send(JSON.stringify({ id, method, params })); });
+  // Evaluate an async function body in the page and return its JSON result.
+  async function run(body) {
+    const r = await send('Runtime.evaluate', { expression: '(async () => {' + body + '})()', awaitPromise: true, returnByValue: true });
+    if (r.exceptionDetails) throw new Error((r.exceptionDetails.exception && r.exceptionDetails.exception.description) || r.exceptionDetails.text);
+    return r.result.value;
+  }
+  return new Promise((ok) => { ws.onopen = () => ok({ send, run, errors, close: () => ws.close() }); });
+}
+
+// Helpers injected into every page: wait for a condition, and an autopilot that steers through the gaps.
+const HELPERS = `
+  window.__until = (fn, ms = 20000) => new Promise((ok, fail) => { const t0 = Date.now(); const t = setInterval(() => {
+    let v; try { v = fn(); } catch (e) {} if (v) { clearInterval(t); ok(v); } else if (Date.now() - t0 > ms) { clearInterval(t); fail(new Error('timed out waiting for ' + fn)); } }, 25); });
+  window.__pilot = (w, on) => { clearInterval(w.__ap); if (!on) return; w.__ap = setInterval(() => { const J = w.__jelly; if (J.state !== 1) return;
+    const f = J.reefs.find((f) => f.x + 62 > 83); if (J.y > (f ? f.gy + 18 : 300) && J.jelly.vy > -100) J.press(); }, 16); };
+`;
+
+const results = [];
+async function step(name, fn) {
+  const t0 = Date.now();
+  try { const info = await fn(); results.push({ name, ok: true }); console.log('  ok   ' + name + (info ? '  (' + info + ')' : '') + '  ' + (Date.now() - t0) + 'ms'); }
+  catch (e) { results.push({ name, ok: false }); console.log('  FAIL ' + name + ': ' + e.message); }
+}
+function check(cond, what) { if (!cond) throw new Error(what); }
+
+(async () => {
+  const server = await serve();
+  const base = 'http://127.0.0.1:' + server.address().port;
+  const b = await launch();
+  const cdp = await connect(b.ws);
+  const { send, run } = cdp;
+  await send('Runtime.enable'); await send('Page.enable'); await send('Network.enable');
+  await send('Network.setBlockedURLs', { urls: ['*firebase-config.js', '*googleapis.com*', '*firebaseio.com*', '*firebasedatabase.app*'] });
+  await send('Emulation.setDeviceMetricsOverride', { width: 375, height: 812, deviceScaleFactor: 1, mobile: true });
+  const go = async (url) => { await send('Page.navigate', { url }); await sleep(300); await run('await new Promise((ok) => document.readyState === "complete" ? ok() : addEventListener("load", ok));'); await run(HELPERS); await run('if (window.Online) await Online.ready;'); };
+  console.log('Jelly Drift smoke test on ' + base);
+
+  await go(base + '/');
+  await run('localStorage.clear();');
+  await go(base + '/');
+
+  await step('first launch: sign-in sheet and egg', async () => {
+    const r = await run(`return { body: document.body.className, online: Online.enabled, ver: window.JELLY_VERSION };`);
+    check(/egg-open/.test(r.body) && /auth-open/.test(r.body) && /map-open/.test(r.body), 'expected map, egg and sign-in open, got "' + r.body + '"');
+    check(!r.online, 'Firebase should be blocked in the test');
+    await run(`document.getElementById('btn-guest').click(); document.getElementById('egg-hatch').click();
+      await __until(() => !document.getElementById('egg-ok').classList.contains('hidden')); document.getElementById('egg-ok').click();`);
+    const s = await run(`return { body: document.body.className, save: JSON.parse(localStorage.jd_pets) };`);
+    check(s.body === 'map-open', 'after hatching only the map should be open, got "' + s.body + '"');
+    check(Object.keys(s.save.owned).length === 1, 'one pet should be saved');
+    return 'build ' + r.ver;
+  });
+
+  await step('map steps open and close their screens', async () => {
+    await run(`
+      const visit = (go) => document.querySelector('#map .step[data-go="' + go + '"]').click();
+      visit('pets'); await __until(() => document.body.classList.contains('pets-open')); document.getElementById('pets-close').click();
+      visit('style'); await __until(() => document.body.classList.contains('style-open')); document.getElementById('style-close').click();
+      visit('account'); await __until(() => document.body.classList.contains('auth-open')); document.getElementById('btn-guest').click();
+      if (document.querySelector('#map .step[data-go="soon"]').disabled !== true) throw new Error('Friends Cove should be disabled');
+      visit('duel'); await __until(() => !document.body.classList.contains('map-open') && Game.mode === 'duel', 3000);
+      document.getElementById('fight-btn').click(); await __until(() => document.body.classList.contains('map-open'));
+      visit('solo'); await __until(() => !document.body.classList.contains('map-open') && Game.mode === 'solo', 3000);`);
+  });
+
+  await step('solo swim: score, crash, result, retry', async () => {
+    const r = await run(`const J = __jelly; J.press(); __pilot(window, true);
+      await __until(() => J.score >= 3 || J.state === 2, 30000); __pilot(window, false);
+      await __until(() => J.state === 2); const score = J.score;
+      await new Promise((ok) => setTimeout(ok, 800)); J.press();
+      return { score, after: J.state, best: +localStorage.jd_best };`);
+    check(r.score >= 3, 'autopilot should pass a few reefs, got ' + r.score);
+    check(r.after === 0, 'a tap after the result card should start a new run');
+    check(r.best >= r.score, 'best score should be saved');
+    return 'score ' + r.score;
+  });
+
+  await step('Style Shop: buy, wear, not enough pearls', async () => {
+    const r = await run(`Pets.addPearls(30); StyleShop.open(); // every hat costs 25 pearls or less
+      const tiles = () => [...document.querySelectorAll('#style-hats .tile')];
+      const before = Pets.state.pearls; tiles()[1].click();
+      const bought = Pets.state.pearls < before && !!(Pets.current().style || {}).hat;
+      Pets.state.pearls = 0; tiles()[tiles().length - 1].click();
+      const msg = document.getElementById('style-msg').textContent; StyleShop.close();
+      return { bought, msg, pearls: Pets.state.pearls };`);
+    check(r.bought, 'buying a hat should take pearls and put it on');
+    check(/more pearl/.test(r.msg) && r.pearls === 0, 'buying with no pearls should be refused');
+  });
+
+  await step('Pet Nursery: hatch and switch pets', async () => {
+    const r = await run(`Pets.addPearls(100); Pets.open(); document.getElementById('pet-hatch').click();
+      document.getElementById('pet-use').click(); const sel = Pets.state.selected; Pets.close();
+      return { owned: Object.keys(Pets.state.owned).length, sel };`);
+    check(r.owned === 2, 'hatching should add a second pet');
+  });
+
+  await step('evolution pop-up', async () => {
+    const r = await run(`Pets.showEvolution({ id: Pets.state.selected, from: 0, to: 1 });
+      await __until(() => !document.getElementById('evo-ok').classList.contains('hidden'), 5000);
+      const title = document.getElementById('evo-title').textContent; document.getElementById('evo-ok').click();
+      return { title, body: document.body.className };`);
+    check(/evolved into/.test(r.title) && !/evo-open/.test(r.body), 'evolution pop-up should show and close');
+  });
+
+  for (const mode of ['duel', 'death']) {
+    await step('bot fight: ' + mode, async () => {
+      const r = await run(`const J = __jelly; J.setMode('${mode}'); const bots = J.match.bots.length; J.press();
+        await __until(() => J.state === 2); await __until(() => J.match.over, 30000);
+        return { bots, res: J.match.result };`);
+      check(r.bots === (mode === 'duel' ? 1 : 7), 'wrong number of bots: ' + r.bots);
+      check(r.res && typeof r.res.win === 'boolean', 'fight should end with a result');
+      return 'place ' + r.res.place + ' of ' + r.res.of;
+    });
+  }
+
+  await step('saved progress survives a reload', async () => {
+    const before = await run(`return localStorage.jd_pets;`);
+    await go(base + '/');
+    const r = await run(`return { save: localStorage.jd_pets, body: document.body.className, mode: Game.mode };`);
+    check(r.save === before, 'save changed on reload');
+    check(r.body === 'map-open', 'returning player should land on the map only, got "' + r.body + '"');
+  });
+
+  await step('online (local stand-in): friend room, chat, fight, back to lobby', async () => {
+    await run(`localStorage.removeItem('jd_localnet'); localStorage.jd_mode = 'duel';`);
+    await go(base + '/__two.html');
+    const r = await run(`
+      const [A, B] = ['A', 'B'].map((id) => document.getElementById(id).contentWindow);
+      await __until(() => A.__jelly && B.__jelly && A.Online.uid && B.Online.uid);
+      await A.Online.ready; await B.Online.ready;
+      const $ = (w, id) => w.document.getElementById(id);
+      for (const w of [A, B]) { w.ReefMap.close(); w.__jelly.press(); }
+      $(A, 'lobby-create').click();
+      const code = (await __until(() => $(A, 'lobby-code-line').querySelector('b'))).textContent;
+      $(B, 'lobby-code').value = code; $(B, 'lobby-join').click();
+      await __until(() => $(A, 'lobby-players').children.length === 2);
+      $(A, 'lobby-text').value = 'hello'; $(A, 'lobby-form').requestSubmit();
+      await __until(() => /hello/.test($(B, 'lobby-chat').textContent));
+      $(A, 'lobby-ready').click(); $(B, 'lobby-ready').click();
+      await __until(() => A.__jelly.net && A.__jelly.net.phase === 'live' && B.__jelly.net.phase === 'live', 8000);
+      __pilot(A, true);
+      await __until(() => A.__jelly.match.over && B.__jelly.match.over, 30000);
+      __pilot(A, false);
+      const ra = A.__jelly.match.result, rb = B.__jelly.match.result;
+      await __until(() => A.__jelly.state === 2);
+      await new Promise((ok) => setTimeout(ok, 1500));
+      A.__jelly.press(); B.__jelly.press();
+      await __until(() => A.document.body.classList.contains('lobby-open') && B.document.body.classList.contains('lobby-open'));
+      await __until(() => $(A, 'lobby-players').children.length === 2 && !/fight/.test($(A, 'lobby-players').textContent), 5000);
+      return { code, ra, rb, chat: $(A, 'lobby-chat').textContent };`);
+    check(r.ra.win !== r.rb.win || (r.ra.draw && r.rb.draw), 'both players should agree on the winner: ' + JSON.stringify([r.ra, r.rb]));
+    check(/hello/.test(r.chat), 'chat should still be there after the fight');
+    return 'room ' + r.code + ', A ' + (r.ra.win ? 'won' : 'lost');
+  });
+
+  await step('no uncaught errors', async () => {
+    check(!cdp.errors.length, cdp.errors.length + ' error(s):\n    ' + cdp.errors.join('\n    '));
+  });
+
+  cdp.close(); b.proc.kill(); server.close();
+  try { fs.rmSync(b.dir, { recursive: true, force: true }); } catch (e) {}
+  const failed = results.filter((r) => !r.ok).length;
+  console.log(failed ? '\n' + failed + ' of ' + results.length + ' checks failed' : '\nAll ' + results.length + ' checks passed');
+  process.exit(failed ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(1); });
