@@ -1183,6 +1183,12 @@
       ctx.save(); ctx.translate(-L * 0.08, Hh * 0.32); ctx.rotate(0.5 + Math.sin(t * 7) * 0.25);
       E(ctx, -3, 0, [3.5, 4.2, 5, 5.6][T], [2.2, 2.6, 3, 3.3][T]); ctx.restore();
 
+      if (royal) { // a small plain crown, sitting on its head
+        ctx.save(); ctx.translate(L * 0.5, -Hh * 0.84); ctx.rotate(0.42);
+        ctx.fillStyle = '#ffc83d';
+        ctx.beginPath(); ctx.moveTo(-5.5, 1); ctx.lineTo(-6.2, -6); ctx.lineTo(-2.8, -2.8); ctx.lineTo(0, -7.4); ctx.lineTo(2.8, -2.8); ctx.lineTo(6.2, -6); ctx.lineTo(5.5, 1); ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
       const ex = L * [0.56, 0.6, 0.63, 0.64][T], ey = -Hh * 0.12, er = 2.6, blink = (t % 3.4) < 0.12 ? 0.15 : 1; // a simple face
       if (o.dead) {
         ctx.strokeStyle = INK; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
