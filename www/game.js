@@ -373,6 +373,7 @@
     match.over = true; match.result = res; match.endedAt = time;
     res.bonus = 0;
     if (res.win) {
+      if (window.Celebrate) window.Celebrate.play(); // confetti for a fight win
       fights[mode]++;
       if (score < BONUS_MIN_SCORE) res.note = 'Score ' + BONUS_MIN_SCORE + '+ in a fight to earn the win bonus';
       else if (paidToday() >= BONUS_PER_DAY) res.note = 'Daily win bonuses used up · back tomorrow';
@@ -413,6 +414,7 @@
     score = 0;
     scroll = 0;
     newBest = false;
+    if (window.Celebrate) window.Celebrate.stop();
     flash = 0;
     runPearls = 0;
     runResult = null;
@@ -512,6 +514,7 @@
   }
   function endRun() {
     if (score > best) { best = score; newBest = true; saveBest(); }
+    if (newBest && !match && window.Celebrate) window.Celebrate.play(); // a solo new best gets confetti
     runResult = window.Pets.recordRun(score, runPearls);
     if (runResult.evolved) { const ev = runResult.evolved; setTimeout(() => window.Pets.showEvolution(ev), 1100); }
   }

@@ -417,6 +417,10 @@
   }
 
 
+  /* win confetti (celebrate.js): over the game, under the pop-ups, never in the way of taps */
+  #celebrate { position: fixed; z-index: 6; pointer-events: none; display: none; }
+  #celebrate.on { display: block; }
+
   .hidden { display: none !important; }
 </style>
 </head>
@@ -586,6 +590,7 @@
 <script src="pets.js"></script>
 <script src="online.js"></script>
 <script src="lobby.js"></script>
+<script src="celebrate.js"></script>
 <script src="game.js"></script>
 <script src="style.js"></script>
 <script src="map.js"></script>
