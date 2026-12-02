@@ -10,7 +10,7 @@
   const $ = (id) => document.getElementById(id);
 
   const W = 320;     // the path is laid out in a 320 px wide column, centred
-  const STEP = 124;  // distance between steps
+  const STEP = 144; // distance between steps: a step's subtitle must clear the next disc and its "current" ring
   const TOP = 64;    // first step's centre, from the top of the path
 
   // face / base: each step is a flat pastel button standing on a darker edge.
