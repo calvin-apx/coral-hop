@@ -1,6 +1,6 @@
 /* Jelly Drift — pet collection, eggs and evolution.
  *
- * - A new player hatches a first egg and gets one of the 30 pets at random.
+ * - A new player hatches a first egg and gets one of the pets at random.
  *   Pearls collected in runs are banked and spent on more mystery eggs, each
  *   hatching a pet you don't own yet.
  * - A pet evolves by "passing" runs: reach the target score with it a set
