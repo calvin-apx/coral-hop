@@ -2713,6 +2713,62 @@
       return [L * 0.5, -Hh * 1.0 - 1];
     },
 
+    // Sexy anemone shrimp, flat style, side view: a little orange shrimp that
+    // holds its tail up over its back and wiggles it. Baby: a small orange shrimp
+    // with its tail held low. Juvenile: the tail lifted high over its back.
+    // Adult: white patches with thin blue rims. Royal: a crown.
+    anemone(ctx, f, P, t, o) {
+      const T = Math.max(0, Math.min(3, f.tier != null ? f.tier : f.grow));
+      const L = [10, 12, 13.5, 14.5][T], Hh = [7, 8, 9, 9.5][T];
+      const BOD = '#ec8a34', BODD = '#c8691f', WH = '#ffffff', BLU = '#3d8ff0', INK = '#2b2440';
+      const kick = Math.sin(t * 8), wig = Math.sin(t * 4) * 0.12;
+      const patchAt = (x, y, r) => { if (T >= 2) { ctx.fillStyle = BLU; E(ctx, x, y, r + 0.7, r * 0.8 + 0.7); ctx.fillStyle = WH; E(ctx, x, y, r, r * 0.8); } };
+
+      // the tail: one smooth tapering curve that bends up over the back, then a fan
+      const bend = T === 0 ? 0.6 : 2.1, S = L * 1.35, N = 16, pts = [];
+      let x = -L * 0.05, y = -Hh * 0.05, a = Math.PI;
+      for (let i = 0; i <= N; i++) { const u = i / N; pts.push([x, y, a, Hh * (0.6 - 0.3 * u)]); a += bend / N + wig * 0.06 * u; x += Math.cos(a) * S / N; y += Math.sin(a) * S / N; }
+      ctx.save(); ctx.translate(x, y); ctx.rotate(a); // tail fan
+      ctx.fillStyle = BODD;
+      for (const b of [-0.55, 0, 0.55]) { ctx.save(); ctx.rotate(b); E(ctx, 3.4, 0, 4.2, 2.1); ctx.restore(); }
+      ctx.restore();
+      ctx.fillStyle = BOD; pts.forEach(([px, py, , w]) => E(ctx, px, py, w, w));
+      ctx.strokeStyle = BODD; ctx.lineWidth = 1.1; // segment lines across the tail
+      for (const i of [5, 10, 14]) { const [px, py, pa, w] = pts[i], nx = -Math.sin(pa), ny = Math.cos(pa); ctx.beginPath(); ctx.moveTo(px + nx * w * 0.9, py + ny * w * 0.9); ctx.lineTo(px - nx * w * 0.9, py - ny * w * 0.9); ctx.stroke(); }
+      patchAt(pts[8][0], pts[8][1], 1.5); patchAt(pts[13][0], pts[13][1], 1.1);
+
+      ctx.strokeStyle = BODD; ctx.lineWidth = 1.2; ctx.lineCap = 'round'; // little walking legs
+      for (let i = 0; i < 4; i++) { const lx = L * (0.55 - i * 0.22), sw = (i % 2 ? kick : -kick); ctx.beginPath(); ctx.moveTo(lx, Hh * 0.4); ctx.lineTo(lx + 0.6 + sw, Hh * 0.95 + 1.5); ctx.stroke(); }
+
+      ctx.fillStyle = BOD; E(ctx, L * 0.3, 0, L * 0.62, Hh * 0.68); // the front body
+      patchAt(L * 0.12, -Hh * 0.3, 1.8); patchAt(L * 0.0, Hh * 0.28, 1.2);
+      ctx.fillStyle = BOD; // a short nose spike
+      ctx.beginPath(); ctx.moveTo(L * 0.62, -Hh * 0.55); ctx.lineTo(L * 1.12, -Hh * 0.42); ctx.lineTo(L * 0.8, -Hh * 0.2); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = BODD; ctx.lineWidth = 1; // short feelers
+      for (const k of [0, 1]) { ctx.beginPath(); ctx.moveTo(L * 0.8, -Hh * 0.3); ctx.quadraticCurveTo(L * 1.2, -Hh * (0.9 + k * 0.4), L * (1.35 + k * 0.08), -Hh * (1.25 + k * 0.45) + wig * 6); ctx.stroke(); }
+
+      if (T === 3 && !(o.style && o.style.hat)) { // a small plain crown (a hat replaces it)
+        ctx.save(); ctx.translate(L * 0.58, -Hh * 0.78); ctx.rotate(0.3);
+        ctx.fillStyle = '#ffc83d';
+        ctx.beginPath(); ctx.moveTo(-5, 1); ctx.lineTo(-5.6, -5.5); ctx.lineTo(-2.5, -2.5); ctx.lineTo(0, -6.8); ctx.lineTo(2.5, -2.5); ctx.lineTo(5.6, -5.5); ctx.lineTo(5, 1); ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
+      const ex = L * 0.62, ey = -Hh * 0.18, er = 2, blink = (t % 3.4) < 0.12 ? 0.15 : 1; // one eye
+      ctx.fillStyle = WH; E(ctx, ex, ey, er + 1, er + 1);
+      if (o.dead) {
+        ctx.strokeStyle = INK; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(ex - 1.8, ey - 1.8); ctx.lineTo(ex + 1.8, ey + 1.8); ctx.moveTo(ex + 1.8, ey - 1.8); ctx.lineTo(ex - 1.8, ey + 1.8); ctx.stroke();
+      } else {
+        ctx.fillStyle = INK; E(ctx, ex, ey, er, er * 1.1 * blink);
+        if (blink === 1) { ctx.fillStyle = WH; E(ctx, ex + er * 0.3, ey - er * 0.38, er * 0.32, er * 0.32); }
+        ctx.strokeStyle = INK; ctx.lineWidth = 1.1; // a little smile
+        ctx.beginPath(); ctx.arc(L * 0.86, Hh * 0.3, 1.2, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(255,110,140,0.5)'; E(ctx, ex - 1.2, ey + er + 2.6, 1.5, 1.05); // cheek
+      lastFace = [ex, ey, 0, 1, true];
+      return [L * 0.58, -Hh * 0.72 - 1];
+    },
+
     octopus(ctx, f, P, t, o) {
       const g = f.grow, n = 6 + (g >= 2 ? 2 : 0);
       ctx.lineCap = 'round'; ctx.lineWidth = 5;
