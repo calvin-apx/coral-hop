@@ -1198,12 +1198,6 @@
       ctx.fillStyle = 'rgba(255,110,140,0.5)'; E(ctx, ex - 1.2, ey + er + 2.8, 1.8, 1.3); // cheek
       lastFace = [ex, ey, 0, 1, true];
 
-      if (royal) { // a few flat glints that twinkle
-        [[-28, -22, 4.4], [30, -24, 5.2], [35, 8, 3.2], [-34, 12, 3.6], [14, 28, 3.8]].forEach((q, i) => {
-          const tw2 = 0.55 + 0.45 * Math.sin(t * 2.4 + i * 1.9);
-          ctx.fillStyle = i % 2 ? WH : GOLD; glint(ctx, q[0], q[1], q[2] * tw2);
-        });
-      }
       return [L * 0.1, -Hh - 1];
     },
 
