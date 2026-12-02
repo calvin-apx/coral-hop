@@ -628,8 +628,69 @@
     ctx.fillStyle = hg; E(ctx, x, y, r, r);
   }
 
+  // Pip in the flat style, seen from the front: 0 baby, 1 juvenile, 2 adult, 3 crown.
+  // Baby: a little round bell with three stubby tentacles. Juvenile: a frilled rim
+  // and more tentacles. Adult: two ruffled arms in the middle. Crown: a small crown.
+  function flatJelly(ctx, f, t, o) {
+    const T = Math.max(0, Math.min(3, f.tier != null ? f.tier : f.grow));
+    const W = [12, 15, 18, 20][T], H = [12, 14.5, 17, 19][T], rim = 3;
+    const BELL = '#ff9cc6', DEEP = '#f479b0', TENT = '#ffc2dc', INK = '#2b2440';
+    const pulse = 1 + Math.sin(t * 3) * 0.035, sw = (o.tilt || 0) * 8;
+    const n = [3, 5, 5, 7][T], len = [7, 12, 15, 18][T];
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.strokeStyle = TENT; ctx.lineWidth = [3, 2.4, 2.4, 2.4][T]; // tentacles, behind the bell
+    for (let i = 0; i < n; i++) {
+      const x0 = (i - (n - 1) / 2) * ((W * 1.6) / (n - 1 || 1)), L = len * (i % 2 ? 0.8 : 1);
+      ctx.beginPath(); ctx.moveTo(x0, rim);
+      for (let s = 1; s <= 6; s++) {
+        const k = s / 6;
+        ctx.lineTo(x0 + Math.sin(t * 3 + i * 1.3 + k * 4) * 1.6 * k - sw * k, rim + L * k);
+      }
+      ctx.stroke();
+    }
+    if (T >= 2) { // ruffled arms: rows of soft round lobes
+      ctx.fillStyle = DEEP;
+      for (const sd of [-1, 1]) {
+        const ax = sd * W * 0.18, al = [0, 0, 15, 18][T];
+        for (let s = 0; s <= 6; s++) {
+          const k = s / 6, r = 3.2 - k * 1.6;
+          E(ctx, ax + Math.sin(t * 2.6 + k * 4 + sd) * 2 * k - sw * k + sd * k * 2, rim + 1 + k * al, r, r);
+        }
+      }
+    }
+    ctx.save(); ctx.translate(0, rim); ctx.scale(1, pulse); // the bell
+    ctx.fillStyle = BELL; ctx.beginPath(); ctx.moveTo(W, 0);
+    ctx.bezierCurveTo(W * 1.02, -H * 1.3, -W * 1.02, -H * 1.3, -W, 0);
+    if (T === 0) ctx.quadraticCurveTo(0, 3.5, W, 0);
+    else { // a frilled rim of little scallops
+      const m = [0, 5, 6, 7][T];
+      for (let i = 0; i < m; i++) { const x1 = -W + ((i + 1) * 2 * W) / m; ctx.quadraticCurveTo(x1 - W / m, 5.5, x1, 0); }
+    }
+    ctx.fill(); ctx.restore();
+    const top = rim - H * 0.98 * pulse;
+    if (T === 3) { // a small plain crown on top of the bell
+      ctx.save(); ctx.translate(0, top + 1.5); ctx.fillStyle = '#ffc83d';
+      ctx.beginPath(); ctx.moveTo(-5.5, 1); ctx.lineTo(-6.2, -6); ctx.lineTo(-2.8, -2.8); ctx.lineTo(0, -7.4); ctx.lineTo(2.8, -2.8); ctx.lineTo(6.2, -6); ctx.lineTo(5.5, 1); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+    const g = W * 0.32, ey = rim - H * 0.42 * pulse, er = 2.3, blink = (t % 3.4) < 0.12 ? 0.15 : 1; // face
+    if (o.dead) {
+      ctx.strokeStyle = INK; ctx.lineWidth = 1.6;
+      for (const ex of [-g, g]) { ctx.beginPath(); ctx.moveTo(ex - 2, ey - 2); ctx.lineTo(ex + 2, ey + 2); ctx.moveTo(ex + 2, ey - 2); ctx.lineTo(ex - 2, ey + 2); ctx.stroke(); }
+    } else {
+      ctx.fillStyle = INK; for (const ex of [-g, g]) E(ctx, ex, ey, er, er * 1.15 * blink);
+      if (blink === 1) { ctx.fillStyle = '#fff'; for (const ex of [-g, g]) E(ctx, ex + er * 0.3, ey - er * 0.38, er * 0.32, er * 0.32); }
+      ctx.strokeStyle = INK; ctx.lineWidth = 1.3;
+      ctx.beginPath(); ctx.arc(0, ey + 2.2, 1.9, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(255,90,140,0.4)'; for (const ex of [-g - 3.6, g + 3.6]) E(ctx, ex, ey + 3.2, 2, 1.4); // cheeks
+    lastFace = [0, ey, g, 1, false];
+    return [0, top - 1];
+  }
+
   const BODY = {
     jelly(ctx, f, P, t, o) {
+      if (f.flat) return flatJelly(ctx, f, t, o);
       const n = 5 + f.grow;
       ctx.lineCap = 'round'; ctx.lineWidth = 2.6;
       for (let i = 0; i < n; i++) {
@@ -1365,7 +1426,7 @@
     opts = opts || {};
     const css = opts.size || canvas.clientWidth || 64;
     const dpr = Math.min(window.devicePixelRatio || 1, 3);
-    if (canvas.width !== Math.round(css * dpr)) { canvas.width = canvas.height = Math.round(css * dpr); }
+    if (canvas.width !== Math.round(css * dpr) || canvas.height !== canvas.width) { canvas.width = canvas.height = Math.round(css * dpr); }
     const c = canvas.getContext('2d');
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.globalCompositeOperation = 'source-over';
@@ -1393,7 +1454,7 @@
   function previewTo(canvas, type, tier, opts) {
     opts = opts || {};
     const css = opts.size || canvas.clientWidth || 64, dpr = Math.min(window.devicePixelRatio || 1, 3);
-    if (canvas.width !== Math.round(css * dpr)) canvas.width = canvas.height = Math.round(css * dpr);
+    if (canvas.width !== Math.round(css * dpr) || canvas.height !== canvas.width) canvas.width = canvas.height = Math.round(css * dpr);
     const c = canvas.getContext('2d'), look = opts.look || {};
     c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, canvas.width, canvas.height);
     const k = (css * dpr) / 92;
@@ -1403,6 +1464,7 @@
       crest: null, crest2: null, finish: look.finish || 'gloss', spark: tier >= 3 ? 'star' : 'diamond',
       sparks: 0, rings: 0, grow: tier, tier, // designed stages bring their own effects
       extra: null, extra2: null, mark: 'none', sx: 1, sy: 1, eyes: look.eyes || 'big', mouth: look.mouth || 'smile',
+      flat: !!opts.flat,
     };
     const P = palette(f), t = opts.t || 0;
     c.save();

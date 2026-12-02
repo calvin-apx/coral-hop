@@ -14,8 +14,8 @@
   h1 { margin: 0 0 4px; font-size: 26px; color: #ffd0f4; text-transform: capitalize; }
   p.lead { margin: 0 0 18px; font-size: 13px; color: #c9f4ff; }
   .row { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; gap: 6px; }
-  .stage { width: 190px; }
-  .stage canvas { display: block; margin: 0 auto; width: 190px; height: 190px; border-radius: 22px; background: #e4f1fb; }
+  .stage { width: var(--s, 190px); }
+  .stage canvas { display: block; margin: 0 auto; width: var(--s, 190px); height: var(--s, 190px); border-radius: 22px; background: #e4f1fb; }
   .stage b { display: inline-block; margin-top: 10px; padding: 5px 14px; border-radius: 999px; background: rgba(3,30,48,0.7); font-size: 14px; }
   .stage span { display: block; margin-top: 4px; font-size: 12px; color: #ffe9a8; }
   .arrow { align-self: center; font-size: 26px; color: #8fc3d6; padding-bottom: 46px; }
@@ -30,8 +30,12 @@
 <script src="creatures.js"></script>
 <script>
   const type = (new URLSearchParams(location.search).get('pet') || 'clownfish').replace(/[^a-zA-Z]/g, '');
-  const STAGES = ['Baby', 'Juvenile', 'Adult', 'Royal'];
-  document.getElementById('title').textContent = type;
+  const SIZE = Math.min(400, Math.max(120, +new URLSearchParams(location.search).get('size') || 190));
+  document.documentElement.style.setProperty('--s', SIZE + 'px');
+  const TOP = { jelly: 'Crown' }; // the last stage, named to fit the animal (default Royal)
+  const STAGES = ['Baby', 'Juvenile', 'Adult', TOP[type] || 'Royal'];
+  const sp = Creatures.SPECIES.find((s) => s.type === type);
+  document.getElementById('title').textContent = (sp && sp.names[0] ? sp.names[0] + ' the ' : '') + (sp ? sp.label : type);
   const row = document.getElementById('row'), list = [];
   STAGES.forEach((name, i) => {
     if (i) { const a = document.createElement('div'); a.className = 'arrow'; a.textContent = '›'; row.append(a); }
@@ -41,7 +45,7 @@
     d.append(cv, b, sp); row.append(d); list.push(cv);
   });
   function frame(now) {
-    list.forEach((cv, i) => Creatures.previewTo(cv, type, i, { size: 190, t: now / 1000, zoom: [1.05, 1.12, 1.16, 1.02][i], flat: true }));
+    list.forEach((cv, i) => Creatures.previewTo(cv, type, i, { size: SIZE, t: now / 1000, zoom: [1.05, 1.12, 1.16, 1.02][i], flat: true }));
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
