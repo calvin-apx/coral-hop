@@ -1769,6 +1769,73 @@
       return [hx, hy - R - 0.5];
     },
 
+    // Emperor angelfish, flat style, side view: a round disc of a fish. Like the
+    // real one, the young are navy with white rings and the grown-ups turn blue
+    // with yellow stripes. Baby: one ring. Juvenile: rings all over and bigger fins.
+    // Adult: yellow stripes, a dark eye mask and a yellow tail. Imperial: a crown.
+    angel(ctx, f, P, t, o) {
+      const T = Math.max(0, Math.min(3, f.tier != null ? f.tier : f.grow)), adult = T >= 2;
+      const L = [12, 15, 17.5, 19.5][T], Hh = [11, 13, 15, 16][T];
+      const NAV = '#2c3f8e', NAVD = '#22316f', BLU = '#3b63d4', BLUD = '#2d4fb3', YEL = '#ffd23f', LBL = '#8fd0ff', MASK = '#1d275a', FACE = '#e3edff', INK = '#2b2440', WH = '#ffffff';
+      const body1 = adult ? BLU : NAV, fin1 = adult ? BLUD : NAVD, wag = Math.sin(t * 6) * 0.2;
+
+      const tw = [6, 7.5, 9, 10][T], th = [6, 7.5, 9, 9.5][T]; // tail: a rounded fan
+      ctx.save(); ctx.translate(-L + 3, 0); ctx.rotate(wag);
+      ctx.fillStyle = adult ? YEL : fin1;
+      ctx.beginPath(); ctx.moveTo(3, 0); ctx.quadraticCurveTo(-tw * 0.4, -th * 1.2, -tw, -th * 0.8); ctx.quadraticCurveTo(-tw * 1.2, 0, -tw, th * 0.8); ctx.quadraticCurveTo(-tw * 0.4, th * 1.2, 3, 0); ctx.fill();
+      ctx.restore();
+
+      const fh = [3, 5.5, 6.5, 7][T]; // rounded back and belly fins that follow the body round
+      ctx.fillStyle = fin1;
+      for (const sd of [-1, 1]) {
+        ctx.beginPath(); ctx.moveTo(L * 0.25, sd * Hh * 0.85);
+        ctx.quadraticCurveTo(-L * 0.25, sd * (Hh + fh * 1.3), -L * 0.85, sd * Hh * 0.35);
+        ctx.lineTo(-L * 0.6, 0); ctx.closePath(); ctx.fill();
+      }
+
+      const body = () => { ctx.beginPath(); ctx.ellipse(0, 0, L, Hh, 0, 0, TAU); ctx.moveTo(L * 0.7, Hh * 0.15); ctx.ellipse(L * 0.85, Hh * 0.15, L * 0.22, Hh * 0.32, 0, 0, TAU); };
+      ctx.fillStyle = body1; body(); ctx.fill();
+      const ex = L * [0.52, 0.55, 0.56, 0.57][T], ey = -Hh * 0.2, er = 2.4;
+      ctx.save(); body(); ctx.clip();
+      ctx.lineCap = 'round';
+      if (!adult) { // white and pale-blue rings, centred toward the tail
+        const rings = T === 0 ? [L * 0.75] : [L * 0.5, L * 0.85, L * 1.2]; // arcs around a point near the tail, as on the real young
+        rings.forEach((r, i) => { ctx.strokeStyle = i % 2 ? LBL : WH; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(-L * 0.95, Hh * 0.05, r, 0, TAU); ctx.stroke(); });
+      } else {
+        ctx.strokeStyle = YEL; ctx.lineWidth = 1.7; // thin yellow stripes, gently slanted
+        for (let y = -Hh * 1.1; y <= Hh * 1.1; y += 3.4) { ctx.beginPath(); ctx.moveTo(-L * 1.05, y + L * 0.18); ctx.quadraticCurveTo(-L * 0.2, y - 1, ex - 3, y - L * 0.08); ctx.stroke(); }
+        ctx.fillStyle = LBL; ctx.fillRect(ex - 4.6, -Hh * 2, 9.2, Hh * 4); // the eye mask, edged in pale blue
+        ctx.fillStyle = MASK; ctx.fillRect(ex - 3.6, -Hh * 2, 7.2, Hh * 4);
+        ctx.fillStyle = NAVD; E(ctx, ex - 6.5, Hh * 0.35, 3.5, Hh * 0.55); // the dark patch behind the head
+      }
+      ctx.restore();
+
+      ctx.fillStyle = adult ? YEL : LBL; // side fin
+      ctx.save(); ctx.translate(L * 0.18, Hh * 0.35); ctx.rotate(0.55 + Math.sin(t * 7) * 0.25);
+      E(ctx, -3, 0, [3.2, 3.8, 4.4, 4.7][T], [2, 2.3, 2.6, 2.8][T]); ctx.restore();
+
+      if (T === 3 && !(o.style && o.style.hat)) { // a small plain crown (a hat replaces it)
+        ctx.save(); ctx.translate(L * 0.42, -Hh * 0.9); ctx.rotate(0.35);
+        ctx.fillStyle = '#ffc83d';
+        ctx.beginPath(); ctx.moveTo(-5.5, 1); ctx.lineTo(-6.2, -6); ctx.lineTo(-2.8, -2.8); ctx.lineTo(0, -7.4); ctx.lineTo(2.8, -2.8); ctx.lineTo(6.2, -6); ctx.lineTo(5.5, 1); ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
+      const blink = (t % 3.4) < 0.12 ? 0.15 : 1; // one eye, ringed in white so it shows on the dark body
+      ctx.fillStyle = WH; E(ctx, ex, ey, er + 1.1, er + 1.1);
+      if (o.dead) {
+        ctx.strokeStyle = INK; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(ex - 2, ey - 2); ctx.lineTo(ex + 2, ey + 2); ctx.moveTo(ex + 2, ey - 2); ctx.lineTo(ex - 2, ey + 2); ctx.stroke();
+      } else {
+        ctx.fillStyle = INK; E(ctx, ex, ey, er, er * 1.1 * blink);
+        if (blink === 1) { ctx.fillStyle = WH; E(ctx, ex + er * 0.3, ey - er * 0.38, er * 0.32, er * 0.32); }
+        ctx.strokeStyle = FACE; ctx.lineWidth = 1.3; ctx.lineCap = 'round'; // a pale smile, so it shows on the dark body
+        ctx.beginPath(); ctx.arc(L * 0.88, Hh * 0.2, 1.7, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(255,110,150,0.55)'; E(ctx, L * 0.78, Hh * 0.42, 1.7, 1.2); // cheek
+      lastFace = [ex, ey, 0, 1, true];
+      return [L * 0.1, -Hh - 1];
+    },
+
     octopus(ctx, f, P, t, o) {
       const g = f.grow, n = 6 + (g >= 2 ? 2 : 0);
       ctx.lineCap = 'round'; ctx.lineWidth = 5;
