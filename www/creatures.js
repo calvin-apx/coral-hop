@@ -1958,6 +1958,65 @@
       return [L * 0.1, -Hh - 1];
     },
 
+    // Yellow watchman goby, flat style, side view: a long bright-yellow goby
+    // with a big round head. Baby: a little yellow goby with low fins. Juvenile:
+    // two tall back fins, the front one like a sail. Adult: pale blue spots on
+    // its head and body, and blue edges on its fins. Royal: a crown.
+    watchman(ctx, f, P, t, o) {
+      const T = Math.max(0, Math.min(3, f.tier != null ? f.tier : f.grow));
+      const L = [13, 16, 19, 21][T], Hh = [6.5, 7.5, 8.5, 9][T];
+      const YEL = '#ffcc33', YELD = '#f2a91a', BLU = '#6cc7ff', INK = '#2b2440', WH = '#ffffff';
+      const wag = Math.sin(t * 6) * 0.2;
+
+      const tw = [6, 8, 9.5, 10.5][T], th = [5, 6.5, 7.5, 8][T]; // tail: a soft rounded fan
+      ctx.save(); ctx.translate(-L + 3, 0); ctx.rotate(wag);
+      const tail = () => { ctx.beginPath(); ctx.moveTo(3, 0); ctx.quadraticCurveTo(-tw * 0.4, -th * 1.2, -tw, -th * 0.8); ctx.quadraticCurveTo(-tw * 1.25, 0, -tw, th * 0.8); ctx.quadraticCurveTo(-tw * 0.4, th * 1.2, 3, 0); };
+      ctx.fillStyle = YELD; tail(); ctx.fill();
+      ctx.restore();
+
+      // back fins: one low fin on a baby, then a tall sail at the front and a long fin behind it
+      const fin = (x0, x1, h, peak) => { ctx.beginPath(); ctx.moveTo(x0, -Hh * 0.6); ctx.quadraticCurveTo(x0 + (x1 - x0) * peak * 0.4, -Hh - h * 1.25, x0 + (x1 - x0) * peak, -Hh - h); ctx.quadraticCurveTo(x1, -Hh - h * 0.75, x1, -Hh * 0.6); ctx.closePath(); };
+      const fins = T === 0 ? [[-L * 0.45, L * 0.15, 2.5, 0.5]] : [[-L * 0.08, L * 0.42, [0, 7, 8.5, 9][T], 0.45], [-L * 0.8, -L * 0.14, [0, 3.5, 4.5, 5][T], 0.5]];
+      for (const [x0, x1, h, pk] of fins) {
+        ctx.fillStyle = YELD; fin(x0, x1, h, pk); ctx.fill();
+        if (T >= 2) { ctx.save(); fin(x0, x1, h, pk); ctx.clip(); ctx.fillStyle = BLU; ctx.fillRect(x0 - 2, -Hh - h * 1.4, x1 - x0 + 4, h * 0.85); ctx.restore(); } // blue fin edges
+      }
+      ctx.fillStyle = YELD; // belly fin
+      ctx.beginPath(); ctx.moveTo(-L * 0.7, Hh * 0.6); ctx.quadraticCurveTo(-L * 0.4, Hh + [2, 3.5, 4.5, 5][T], -L * 0.05, Hh * 0.7); ctx.closePath(); ctx.fill();
+
+      const body = () => { ctx.beginPath(); ctx.ellipse(0, 0, L, Hh, 0, 0, TAU); ctx.ellipse(L * 0.5, -Hh * 0.05, L * 0.48, Hh * 1.08, 0, 0, TAU); };
+      ctx.fillStyle = YEL; body(); ctx.fill(); // a long body and a big round head
+      if (T >= 2) { // pale blue spots on the head and body (kept clear of the eye and mouth)
+        ctx.save(); body(); ctx.clip(); ctx.fillStyle = BLU;
+        [[0.4, 0.5], [0.18, -0.3], [0.0, 0.3], [-0.25, -0.2], [-0.5, 0.2], [-0.72, -0.1], [0.42, -0.7]].forEach(([x, y]) => E(ctx, L * x, Hh * y, 1.25, 1.25));
+        ctx.restore();
+      }
+
+      ctx.fillStyle = YELD; // side fin
+      ctx.save(); ctx.translate(L * 0.25, Hh * 0.35); ctx.rotate(0.6 + Math.sin(t * 7) * 0.25);
+      E(ctx, -3, 0, [3, 3.5, 4.1, 4.4][T], [1.8, 2.1, 2.4, 2.6][T]); ctx.restore();
+
+      if (T === 3 && !(o.style && o.style.hat)) { // a small plain crown (a hat replaces it)
+        ctx.save(); ctx.translate(L * 0.8, -Hh * 1.0); ctx.rotate(0.45);
+        ctx.fillStyle = '#ffb02e';
+        ctx.beginPath(); ctx.moveTo(-5, 1); ctx.lineTo(-5.6, -5.5); ctx.lineTo(-2.5, -2.5); ctx.lineTo(0, -6.8); ctx.lineTo(2.5, -2.5); ctx.lineTo(5.6, -5.5); ctx.lineTo(5, 1); ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
+      const ex = L * [0.62, 0.66, 0.68, 0.69][T], ey = -Hh * 0.3, er = 2.3, blink = (t % 3.4) < 0.12 ? 0.15 : 1; // one eye, set high on the head
+      if (o.dead) {
+        ctx.strokeStyle = INK; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(ex - 2, ey - 2); ctx.lineTo(ex + 2, ey + 2); ctx.moveTo(ex + 2, ey - 2); ctx.lineTo(ex - 2, ey + 2); ctx.stroke();
+      } else {
+        ctx.fillStyle = INK; E(ctx, ex, ey, er, er * 1.15 * blink);
+        if (blink === 1) { ctx.fillStyle = WH; E(ctx, ex + er * 0.3, ey - er * 0.38, er * 0.32, er * 0.32); }
+        ctx.strokeStyle = INK; ctx.lineWidth = 1.2; ctx.lineCap = 'round'; // a little smile low on the blunt face
+        ctx.beginPath(); ctx.arc(L * 0.9, Hh * 0.35, 1.5, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(255,110,140,0.5)'; E(ctx, ex - 1.5, ey + er + 3.2, 1.7, 1.2); // cheek
+      lastFace = [ex, ey, 0, 1, true];
+      return [L * 0.6, -Hh * 1.1 - 1];
+    },
+
     octopus(ctx, f, P, t, o) {
       const g = f.grow, n = 6 + (g >= 2 ? 2 : 0);
       ctx.lineCap = 'round'; ctx.lineWidth = 5;
