@@ -621,75 +621,45 @@
   }
 
   // ---------- drawing ----------
+  // The play area is drawn in a flat style: solid colours and simple rounded
+  // shapes, with no gradients, glows or textures.
+  const TAU = Math.PI * 2;
+  function wave(color, baseY, amp, len, par) { // a band of deeper water with a gently wavy top
+    ctx.fillStyle = color;
+    ctx.beginPath(); ctx.moveTo(0, H);
+    for (let x = 0; x <= W + 12; x += 12) ctx.lineTo(x, baseY + Math.sin((x + scroll * par) / len) * amp);
+    ctx.lineTo(W + 12, H); ctx.closePath(); ctx.fill();
+  }
   function drawBackground() {
-    const g = ctx.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, '#1fb6c9');
-    g.addColorStop(0.45, '#0e6f95');
-    g.addColorStop(1, '#06283d');
-    ctx.fillStyle = g;
+    ctx.fillStyle = '#5cc9ec';
     ctx.fillRect(0, 0, W, H);
+    wave('#45b8e3', H * 0.4, 10, 170, 0.05);
+    wave('#33a6d8', H * 0.68, 12, 130, 0.1);
 
-    // light shafts
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    for (let i = 0; i < 5; i++) {
-      const x = ((i * 130 - scroll * 0.05) % (W + 260) + W + 260) % (W + 260) - 130;
-      const a = 0.05 + 0.03 * Math.sin(time * 0.7 + i * 2);
-      const lg = ctx.createLinearGradient(0, 0, 0, H * 0.8);
-      lg.addColorStop(0, `rgba(200,255,250,${a})`);
-      lg.addColorStop(1, 'rgba(200,255,250,0)');
-      ctx.fillStyle = lg;
-      ctx.beginPath();
-      ctx.moveTo(x, 0); ctx.lineTo(x + 46, 0); ctx.lineTo(x - 60, H * 0.8); ctx.lineTo(x - 150, H * 0.8);
+    ctx.fillStyle = '#2a93c8'; // distant rounded mounds
+    for (let i = 0; i < 6; i++) {
+      const span = W + 220, x = ((i * 150 - scroll * 0.2) % span + span) % span - 110, r = 44 + (i * 23) % 34;
+      ctx.beginPath(); ctx.arc(x, FLOOR - 4 + r * 0.42, r, 0, TAU); ctx.fill();
+    }
+
+    ctx.fillStyle = 'rgba(38,176,140,0.6)'; // kelp: plain rounded blades that sway
+    for (let i = 0; i < 6; i++) {
+      const span = W + 120, x = ((i * 113 - scroll * 0.35) % span + span) % span - 60;
+      const h = 58 + (i * 37) % 52, sway = Math.sin(time * 1.2 + i) * 5;
+      ctx.beginPath(); ctx.moveTo(x - 5, FLOOR + 4);
+      ctx.quadraticCurveTo(x - 8 + sway, FLOOR - h * 0.5, x + sway, FLOOR - h);
+      ctx.quadraticCurveTo(x + 8 + sway, FLOOR - h * 0.5, x + 5, FLOOR + 4);
       ctx.closePath(); ctx.fill();
     }
-    ctx.restore();
-
-    // distant reef silhouettes (two parallax layers)
-    hills(0.18, '#0b4f6e', FLOOR - 70, 46, 150);
-    hills(0.35, '#083a55', FLOOR - 30, 34, 110);
-
-    // far kelp
-    ctx.strokeStyle = '#0a5a5e';
-    ctx.lineWidth = 5; ctx.lineCap = 'round';
-    for (let i = 0; i < 7; i++) {
-      const span = W + 120;
-      const x = ((i * 97 - scroll * 0.35) % span + span) % span - 60;
-      const h = 70 + (i * 37) % 60;
-      ctx.beginPath();
-      ctx.moveTo(x, FLOOR);
-      for (let s = 1; s <= 6; s++) {
-        const yy = FLOOR - (h * s) / 6;
-        ctx.lineTo(x + Math.sin(time * 1.3 + i + s * 0.8) * (3 + s * 1.5), yy);
-      }
-      ctx.stroke();
-    }
-  }
-
-  function hills(par, color, baseY, amp, wave) {
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.moveTo(0, H);
-    for (let x = 0; x <= W + 10; x += 10) {
-      const u = (x + scroll * par) / wave;
-      const y = baseY - amp * (0.5 + 0.5 * Math.sin(u) * Math.cos(u * 0.37 + 1.3));
-      ctx.lineTo(x, y);
-    }
-    ctx.lineTo(W + 10, H);
-    ctx.closePath(); ctx.fill();
   }
 
   function drawBubbles() {
-    ctx.lineWidth = 1;
-    for (const b of bubbles) {
-      ctx.strokeStyle = 'rgba(220,250,255,0.45)';
-      ctx.fillStyle = 'rgba(220,250,255,0.10)';
-      ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
-      ctx.fill(); ctx.stroke();
-    }
+    ctx.fillStyle = 'rgba(255,255,255,0.32)';
+    for (const b of bubbles) { ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, TAU); ctx.fill(); }
   }
 
   function roundRect(x, y, w, h, r) {
+    r = Math.max(0, Math.min(r, w / 2, h / 2));
     ctx.beginPath();
     ctx.moveTo(x + r, y);
     ctx.arcTo(x + w, y, x + w, y + h, r);
@@ -699,42 +669,21 @@
     ctx.closePath();
   }
 
-  // A coral tower: rounded stone body with lumpy coral heads at the gap end.
+  // A coral tower: one flat rounded column with a few buds at the open end.
+  const REEF_COLORS = { 330: ['#ff8fb1', '#ffc4d6'], 12: ['#ff9f6b', '#ffd2b3'], 280: ['#b596ff', '#ded2ff'], 195: ['#4fcfc2', '#b9f0e9'] };
   function drawCoral(x, y, w, h, hue, seed, fromTop) {
     if (h <= 0) return;
-    const g = ctx.createLinearGradient(x, 0, x + w, 0);
-    g.addColorStop(0, `hsl(${hue},62%,62%)`);
-    g.addColorStop(0.55, `hsl(${hue},58%,50%)`);
-    g.addColorStop(1, `hsl(${hue},55%,34%)`);
-    ctx.fillStyle = g;
-    const yy = fromTop ? y - 30 : y;
-    roundRect(x + 5, yy, w - 10, h + 30, 20);
-    ctx.fill();
-
-    // coral heads clustered at the tip
-    const tip = fromTop ? y + h : y;
-    const dir = fromTop ? -1 : 1;
-    for (let i = 0; i < 4; i++) {
-      const bx = x + 8 + (i * (w - 16)) / 3;
-      const br = 12 + ((seed * (i + 3) * 7.3) % 7);
-      const by = tip + dir * (6 + ((seed * (i + 1) * 3.1) % 6));
-      ctx.fillStyle = `hsl(${hue},66%,${58 - i * 4}%)`;
-      ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.fill();
+    const c = REEF_COLORS[hue] || REEF_COLORS[330];
+    const tip = fromTop ? y + h : y, dir = fromTop ? -1 : 1;
+    ctx.fillStyle = c[1]; // buds, peeking out from behind the end of the column
+    for (let i = 0; i < 3; i++) {
+      const bx = x + 13 + i * ((w - 26) / 2), br = 8 + ((seed * (i + 3) * 7.3) % 4);
+      ctx.beginPath(); ctx.arc(bx, tip - dir * (4 + ((seed * (i + 1) * 3.1) % 5)), br, 0, TAU); ctx.fill();
     }
-    // pores
-    ctx.fillStyle = `hsla(${hue},50%,26%,0.45)`;
-    const n = Math.floor(h / 26);
-    for (let i = 0; i < n; i++) {
-      const px = x + 14 + ((seed * 13 + i * 29) % (w - 28));
-      const py = (fromTop ? y : y + 24) + i * 26 + ((seed * 7 + i * 11) % 9);
-      if (py > y + 4 && py < y + h - 4) {
-        ctx.beginPath(); ctx.arc(px, py, 2.4, 0, Math.PI * 2); ctx.fill();
-      }
-    }
-    // highlight
-    ctx.fillStyle = 'rgba(255,255,255,0.16)';
-    roundRect(x + 10, fromTop ? y : y + 18, 6, Math.max(0, h - 22), 3);
-    ctx.fill();
+    ctx.fillStyle = c[0];
+    roundRect(x + 2, fromTop ? y - 40 : y, w - 4, h + 40, 14); ctx.fill(); // the far end runs off the screen
+    ctx.fillStyle = 'rgba(255,255,255,0.24)'; // one soft stripe
+    roundRect(x + 11, fromTop ? y + 4 : y + 16, 7, Math.max(0, h - 22), 3.5); ctx.fill();
   }
 
   function drawReefs() {
@@ -749,38 +698,23 @@
     for (const p of pearls) {
       if (p.got) continue;
       const y = p.y + Math.sin(time * 3 + p.x * 0.01) * 4;
-      const glow = ctx.createRadialGradient(p.x, y, 2, p.x, y, 22);
-      glow.addColorStop(0, 'rgba(255,250,220,0.55)');
-      glow.addColorStop(1, 'rgba(255,250,220,0)');
-      ctx.fillStyle = glow;
-      ctx.beginPath(); ctx.arc(p.x, y, 22, 0, Math.PI * 2); ctx.fill();
-      const g = ctx.createRadialGradient(p.x - 3, y - 3, 1, p.x, y, 9);
-      g.addColorStop(0, '#ffffff');
-      g.addColorStop(0.6, '#f6ecd0');
-      g.addColorStop(1, '#c9b48a');
-      ctx.fillStyle = g;
-      ctx.beginPath(); ctx.arc(p.x, y, 9, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.3)'; ctx.beginPath(); ctx.arc(p.x, y, 15, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#fff6d8'; ctx.beginPath(); ctx.arc(p.x, y, 9, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(p.x - 3, y - 3, 2.8, 0, TAU); ctx.fill();
     }
   }
 
   function drawFloor() {
-    const g = ctx.createLinearGradient(0, FLOOR, 0, H);
-    g.addColorStop(0, '#e8c98a');
-    g.addColorStop(1, '#b8915a');
-    ctx.fillStyle = g;
+    ctx.fillStyle = '#f5d78f';
     ctx.beginPath();
     ctx.moveTo(0, H);
-    for (let x = 0; x <= W + 8; x += 8) {
-      ctx.lineTo(x, FLOOR + Math.sin((x + scroll) / 22) * 3);
-    }
+    for (let x = 0; x <= W + 8; x += 8) ctx.lineTo(x, FLOOR + Math.sin((x + scroll) / 22) * 3);
     ctx.lineTo(W + 8, H);
     ctx.closePath(); ctx.fill();
-    // pebbles & shells
-    for (let i = 0; i < 9; i++) {
-      const span = W + 80;
-      const x = ((i * 71 - scroll) % span + span) % span - 40;
-      ctx.fillStyle = i % 3 === 0 ? '#f6e7c4' : '#a37d4c';
-      ctx.beginPath(); ctx.ellipse(x, FLOOR + 16 + (i * 13) % 20, 5 + (i % 3) * 2, 3, 0, 0, Math.PI * 2); ctx.fill();
+    for (let i = 0; i < 9; i++) { // pebbles and shells
+      const span = W + 80, x = ((i * 71 - scroll) % span + span) % span - 40;
+      ctx.fillStyle = i % 3 === 0 ? '#fff3cf' : '#e7bf72';
+      ctx.beginPath(); ctx.ellipse(x, FLOOR + 16 + (i * 13) % 20, 5 + (i % 3) * 2, 3, 0, 0, TAU); ctx.fill();
     }
   }
 
@@ -839,7 +773,7 @@
     ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
     ctx.lineWidth = Math.max(3, size * 0.16);
-    ctx.strokeStyle = 'rgba(3,30,48,0.75)';
+    ctx.strokeStyle = 'rgba(18,58,92,0.85)';
     ctx.strokeText(str, x, y);
     ctx.fillStyle = color || '#fff';
     ctx.fillText(str, x, y);
@@ -873,10 +807,8 @@
     } else {
       const t = Math.min(1, (time - deadAt) * 2.5);
       const py = 150 + (1 - t) * (1 - t) * -200;
-      ctx.fillStyle = 'rgba(3,30,48,0.72)';
-      roundRect(cx - 125, py, 250, 262, 22); ctx.fill();
-      ctx.strokeStyle = 'rgba(255,208,244,0.6)'; ctx.lineWidth = 2;
-      roundRect(cx - 125, py, 250, 262, 22); ctx.stroke();
+      ctx.fillStyle = 'rgba(18,58,92,0.95)';
+      roundRect(cx - 125, py, 250, 262, 26); ctx.fill();
       let title = 'Washed up!', detail = newBest ? 'New best!' : '', bonus = 0, waiting = false, note = '';
       if (match) {
         const res = match.result, ord = (n) => n + (['th', 'st', 'nd', 'rd'][n % 10 > 3 || (n % 100 > 10 && n % 100 < 14) ? 0 : n % 10]);

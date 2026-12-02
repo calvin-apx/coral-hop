@@ -1149,7 +1149,7 @@
       const L = [13, 16, 19, 21][T], Hh = [11, 12.5, 14, 15][T];
       const OR = '#ff8a3d', OD = '#f0681f', WH = '#ffffff', INK = '#2b2440', GOLD = '#ffc83d';
       const wag = Math.sin(t * 6) * 0.22;
-      if (royal) { ctx.fillStyle = 'rgba(255,200,61,0.28)'; E(ctx, 0, 0, 39, 39); } // a plain disc behind it
+      if (royal) { ctx.fillStyle = 'rgba(255,240,190,0.5)'; E(ctx, 0, 0, 39, 39); } // a plain disc behind it
 
       const tw = [8, 10, 12, 17][T], th = [7, 9, 11, 15][T]; // tail: a soft rounded fan
       ctx.save(); ctx.translate(-L + 3, 0); ctx.rotate(wag);
