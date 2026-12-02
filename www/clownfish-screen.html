@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Clownfish evolution screen</title>
+<!-- A design study, not part of the game and not linked from it: one iOS
+     portrait screen (390 x 844) showing the clownfish's four stages. The fish
+     here are drawn for this screen only; the game's own clownfish is untouched. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #2e1f4f;                       /* dark purple, never black */
+    --ink-soft: rgba(46, 31, 79, 0.62);   /* the same purple, quieter */
+    --accent: #5b3fd6;                    /* the one saturated colour */
+    --card: #ffffff;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0; display: grid; place-items: center; background: #e6e0f6; color: var(--ink);
+    font-family: Nunito, "Avenir Next Rounded", "SF Pro Rounded", system-ui, sans-serif; font-weight: 400;
+    -webkit-font-smoothing: antialiased;
+  }
+  .screen {
+    width: 390px; height: 844px; display: flex; flex-direction: column; overflow: hidden;
+    padding: 64px 16px 34px; border-radius: 44px; text-align: center;
+    background: linear-gradient(#f6f2ff, #ece6fb);
+    box-shadow: 0 24px 60px rgba(46, 31, 79, 0.18);
+  }
+  @media (max-width: 430px) { .screen { width: 100vw; height: 100dvh; min-height: 720px; border-radius: 0; box-shadow: none; } }
+
+  h1 { margin: 0; font-size: 28px; line-height: 34px; font-weight: 600; }
+  .sub { margin: 6px 0 0; font-size: 16px; line-height: 22px; color: var(--ink-soft); }
+
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 28px; }
+  .card {
+    padding: 8px 12px 16px; border: 0; border-radius: 24px; background: var(--card); color: inherit; font: inherit;
+    cursor: pointer; box-shadow: 0 6px 18px rgba(46, 31, 79, 0.06); transition: box-shadow 0.18s ease;
+  }
+  .card svg { display: block; width: 100%; height: auto; }
+  .card .stage { display: block; margin-top: 2px; font-size: 12px; line-height: 16px; letter-spacing: 0.04em; color: var(--ink-soft); }
+  .card .name { display: block; margin-top: 2px; font-size: 16px; line-height: 22px; font-weight: 600; }
+  .card .line { display: block; margin-top: 2px; font-size: 12px; line-height: 16px; color: var(--ink-soft); }
+  .card[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--accent), 0 6px 18px rgba(46, 31, 79, 0.06); }
+  .card[aria-pressed="true"] .stage { color: var(--accent); }
+  .card:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+  .primary {
+    margin-top: auto; width: 100%; padding: 18px 24px; border: 0; border-radius: 20px;
+    background: var(--accent); color: #fff; font: inherit; font-size: 16px; font-weight: 600; cursor: pointer;
+  }
+  .primary:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+</style>
+</head>
+<body>
+<main class="screen">
+  <h1>Clownfish</h1>
+  <p class="sub">Four stages, from sprout to crown.</p>
+  <div class="grid" id="grid"></div>
+  <button class="primary" id="go" type="button"></button>
+</main>
+
+<script>
+  // Colours: the fish carry the brightest colours on the screen.
+  const PLUM = '#4a2545', ORANGE = '#ff8a3d', DEEP = '#f0702c', WHITE = '#ffffff', GOLD = '#ffc94a', TEAL = '#1fb5a8', PINK = '#ff9fbc';
+  const LINE = 3; // one outline weight for every stage
+
+  const STAGES = [
+    { name: 'Baby',     R: 16, eye: 0.36, bands: [0.12],            line: 'Two anemone sprouts' },
+    { name: 'Juvenile', R: 22, eye: 0.31, bands: [0.12, -0.45],      line: 'A three-spike crest' },
+    { name: 'Adult',    R: 28, eye: 0.29, bands: [0.12, -0.42],      line: 'Swept mane, crescent tail' },
+    { name: 'Royal',    R: 34, eye: 0.28, bands: [0.12, -0.42],      line: 'Gold crown and fin trim' },
+  ];
+
+  const n = v => Math.round(v * 10) / 10;
+
+  // One fish, facing right, in a 160 x 120 box. Every stage uses the same
+  // units, so the four read as one creature growing.
+  function fish(i) {
+    const s = STAGES[i], R = s.R, cx = 80 + R * 0.3, cy = 66 + (i === 3 ? 4 : 0);
+    const X = k => n(cx + k * R), Y = k => n(cy + k * R);
+    const st = 'stroke="' + PLUM + '" stroke-width="' + LINE + '" stroke-linejoin="round" stroke-linecap="round"';
+    const id = 'body' + i;
+    let o = '';
+
+    // tail: a small fan while young, a crescent once grown
+    if (i < 2) {
+      o += '<path d="M' + X(-0.8) + ' ' + Y(0) + ' Q' + X(-1.2) + ' ' + Y(-0.5) + ' ' + X(-1.55) + ' ' + Y(-0.55) +
+        ' Q' + X(-1.32) + ' ' + Y(0) + ' ' + X(-1.55) + ' ' + Y(0.55) + ' Q' + X(-1.2) + ' ' + Y(0.5) + ' ' + X(-0.8) + ' ' + Y(0) + 'Z" fill="' + DEEP + '" ' + st + '/>';
+    } else {
+      o += '<path d="M' + X(-0.8) + ' ' + Y(0) + ' Q' + X(-1.3) + ' ' + Y(-0.35) + ' ' + X(-1.78) + ' ' + Y(-0.86) +
+        ' Q' + X(-1.3) + ' ' + Y(0) + ' ' + X(-1.78) + ' ' + Y(0.86) + ' Q' + X(-1.3) + ' ' + Y(0.35) + ' ' + X(-0.8) + ' ' + Y(0) + 'Z" fill="' + DEEP + '" ' + st + '/>';
+      if (i === 3) { // gold trim along the tail's edge
+        o += '<path d="M' + X(-1.78) + ' ' + Y(-0.86) + ' Q' + X(-1.3) + ' ' + Y(0) + ' ' + X(-1.78) + ' ' + Y(0.86) +
+          ' Q' + X(-0.92) + ' ' + Y(0) + ' ' + X(-1.78) + ' ' + Y(-0.86) + 'Z" fill="' + GOLD + '" ' + st + '/>';
+      }
+    }
+
+    // belly fin
+    o += '<path d="M' + X(-0.05) + ' ' + Y(0.7) + ' Q' + X(-0.3) + ' ' + Y(1.12) + ' ' + X(-0.55) + ' ' + Y(1.05) +
+      ' Q' + X(-0.42) + ' ' + Y(0.82) + ' ' + X(-0.48) + ' ' + Y(0.58) + 'Z" fill="' + (i === 3 ? GOLD : DEEP) + '" ' + st + '/>';
+
+    // what each stage gains, on top of the head
+    if (i === 0) {
+      for (const [x0, x1, y1] of [[0.28, 0.42, -1.3], [-0.05, -0.2, -1.22]]) {
+        const d = 'M' + X(x0) + ' ' + Y(-0.7) + ' L' + X(x1) + ' ' + Y(y1);
+        o += '<path d="' + d + '" stroke="' + PLUM + '" stroke-width="' + (LINE * 2 + 4) + '" stroke-linecap="round"/>' +
+          '<path d="' + d + '" stroke="' + DEEP + '" stroke-width="4" stroke-linecap="round"/>' +
+          '<circle cx="' + X(x1) + '" cy="' + Y(y1) + '" r="4.5" fill="' + PINK + '" ' + st + '/>';
+      }
+    } else if (i === 1) {
+      o += '<path d="M' + X(0.38) + ' ' + Y(-0.65) + ' L' + X(0.2) + ' ' + Y(-1.25) + ' L' + X(-0.02) + ' ' + Y(-0.88) +
+        ' L' + X(-0.2) + ' ' + Y(-1.2) + ' L' + X(-0.4) + ' ' + Y(-0.82) + ' L' + X(-0.6) + ' ' + Y(-1.05) + ' L' + X(-0.7) + ' ' + Y(-0.5) + 'Z" fill="' + DEEP + '" ' + st + '/>';
+    } else {
+      o += '<path d="M' + X(0.42) + ' ' + Y(-0.66) + ' Q' + X(0.2) + ' ' + Y(-1.28) + ' ' + X(-0.3) + ' ' + Y(-1.34) +
+        ' Q' + X(-0.08) + ' ' + Y(-1.14) + ' ' + X(-0.14) + ' ' + Y(-1.02) + ' Q' + X(-0.45) + ' ' + Y(-1.28) + ' ' + X(-0.78) + ' ' + Y(-1.16) +
+        ' Q' + X(-0.56) + ' ' + Y(-1.02) + ' ' + X(-0.56) + ' ' + Y(-0.9) + ' Q' + X(-0.85) + ' ' + Y(-1.0) + ' ' + X(-1.06) + ' ' + Y(-0.78) +
+        ' Q' + X(-0.78) + ' ' + Y(-0.74) + ' ' + X(-0.66) + ' ' + Y(-0.5) + 'Z" fill="' + DEEP + '" ' + st + '/>';
+    }
+
+    // body: flat orange, white bands, one hard-edged shadow along the belly
+    o += '<clipPath id="' + id + '"><ellipse cx="' + cx + '" cy="' + cy + '" rx="' + R + '" ry="' + n(R * 0.8) + '"/></clipPath>' +
+      '<ellipse cx="' + cx + '" cy="' + cy + '" rx="' + R + '" ry="' + n(R * 0.8) + '" fill="' + ORANGE + '"/><g clip-path="url(#' + id + ')">';
+    for (const b of s.bands) {
+      const w = 0.2;
+      o += '<path d="M' + X(b - w) + ' ' + Y(-1) + ' Q' + X(b - w - 0.14) + ' ' + Y(0) + ' ' + X(b - w) + ' ' + Y(1) + ' L' + X(b + w * 0.6) + ' ' + Y(1) +
+        ' Q' + X(b + w * 0.6 - 0.14) + ' ' + Y(0) + ' ' + X(b + w * 0.6) + ' ' + Y(-1) + 'Z" fill="' + WHITE + '"/>';
+    }
+    o += '<path d="M' + X(-1.1) + ' ' + Y(0.2) + ' Q' + X(0) + ' ' + Y(0.72) + ' ' + X(1.1) + ' ' + Y(0.12) + ' L' + X(1.1) + ' ' + Y(1) + ' L' + X(-1.1) + ' ' + Y(1) + 'Z" fill="' + PLUM + '" opacity="0.14"/></g>' +
+      '<ellipse cx="' + cx + '" cy="' + cy + '" rx="' + R + '" ry="' + n(R * 0.8) + '" fill="none" ' + st + '/>';
+
+    // side fin
+    o += '<path d="M' + X(-0.02) + ' ' + Y(0.1) + ' Q' + X(-0.42) + ' ' + Y(0.12) + ' ' + X(-0.5) + ' ' + Y(0.46) +
+      ' Q' + X(-0.14) + ' ' + Y(0.52) + ' ' + X(-0.02) + ' ' + Y(0.1) + 'Z" fill="' + (i === 3 ? GOLD : DEEP) + '" ' + st + '/>';
+
+    // one big eye: teal iris, plum pupil, two white highlights
+    const er = R * s.eye, ex = cx + R * 0.5, ey = cy - R * 0.12;
+    o += '<circle cx="' + n(ex) + '" cy="' + n(ey) + '" r="' + n(er) + '" fill="' + WHITE + '" ' + st + '/>' +
+      '<circle cx="' + n(ex + er * 0.1) + '" cy="' + n(ey) + '" r="' + n(er * 0.68) + '" fill="' + TEAL + '"/>' +
+      '<circle cx="' + n(ex + er * 0.14) + '" cy="' + n(ey) + '" r="' + n(er * 0.38) + '" fill="' + PLUM + '"/>' +
+      '<circle cx="' + n(ex - er * 0.2) + '" cy="' + n(ey - er * 0.3) + '" r="' + n(er * 0.22) + '" fill="' + WHITE + '"/>' +
+      '<circle cx="' + n(ex + er * 0.32) + '" cy="' + n(ey + er * 0.3) + '" r="' + n(er * 0.11) + '" fill="' + WHITE + '"/>';
+
+    // a small smile, kept clear of the eye
+    o += '<path d="M' + X(0.68) + ' ' + Y(0.36) + ' Q' + X(0.78) + ' ' + Y(0.48) + ' ' + X(0.88) + ' ' + Y(0.3) + '" fill="none" ' + st + '/>';
+
+    // the royal's crown: three points, each tipped with gold
+    if (i === 3) {
+      const bx = cx + R * 0.36, by = cy - R * 0.72, w = R * 0.34, h = R * 0.46;
+      o += '<path d="M' + n(bx - w) + ' ' + n(by) + ' L' + n(bx - w * 1.15) + ' ' + n(by - h * 0.8) + ' L' + n(bx - w * 0.5) + ' ' + n(by - h * 0.42) +
+        ' L' + n(bx) + ' ' + n(by - h) + ' L' + n(bx + w * 0.5) + ' ' + n(by - h * 0.42) + ' L' + n(bx + w * 1.15) + ' ' + n(by - h * 0.8) + ' L' + n(bx + w) + ' ' + n(by) + 'Z" fill="' + DEEP + '" ' + st + '/>';
+      for (const [dx, dy] of [[-1.15, 0.8], [0, 1], [1.15, 0.8]]) {
+        o += '<circle cx="' + n(bx + w * dx) + '" cy="' + n(by - h * dy) + '" r="3.6" fill="' + GOLD + '" ' + st + '/>';
+      }
+    }
+    return '<svg viewBox="14 16 132 99" role="img" aria-label="' + s.name + ' clownfish">' + o + '</svg>';
+  }
+
+  const grid = document.getElementById('grid'), go = document.getElementById('go');
+  let picked = 0;
+  STAGES.forEach((s, i) => {
+    const b = document.createElement('button');
+    b.className = 'card'; b.type = 'button';
+    b.innerHTML = fish(i) + '<span class="stage">Stage ' + (i + 1) + '</span><span class="name">' + s.name + '</span><span class="line">' + s.line + '</span>';
+    b.addEventListener('click', () => { picked = i; show(); });
+    grid.append(b);
+  });
+  function show() {
+    [...grid.children].forEach((c, i) => c.setAttribute('aria-pressed', i === picked));
+    go.textContent = 'View ' + STAGES[picked].name;
+  }
+  show();
+</script>
+</body>
+</html>
