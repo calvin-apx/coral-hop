@@ -48,8 +48,10 @@
     ['clownfish', ['Tango', 'Tangelo', 'Tangerine', 'Royal Tangerine'], 24, 40, 'none'],
   ];
   // Pets redrawn in the flat style with a fixed number of designed stages
-  // (Baby, Juvenile, Adult, Royal). They stop evolving at the last one.
-  const STAGED = { clownfish: 4 };
+  // (Baby, Juvenile, Adult, then a top stage). They stop evolving at the last one.
+  const STAGED = { clownfish: 4, jelly: 4 };
+  // What the top stage is called, when 'Royal' doesn't fit the animal.
+  const TOPS = { jelly: 'Crown' };
   const CRESTS = ['crown', 'horns', 'halo', 'lure', 'wings'];
   const PATTERNS = ['spots', 'stripes', 'star', 'none', 'bands'];
   const SPARKS = ['diamond', 'star', 'bubble', 'flame'];
@@ -80,7 +82,7 @@
   const FIXED_EYES = { mantis: 'big' };
 
   const SPECIES = RAW.map((r, i) => ({
-    id: i, type: r[0], label: LABELS[r[0]] || r[0], stages: STAGED[r[0]] || 0, flat: !!STAGED[r[0]], names: r[1], h1: r[2], h2: r[3], pattern: r[4], crest: CRESTS[i % 4],
+    id: i, type: r[0], label: LABELS[r[0]] || r[0], stages: STAGED[r[0]] || 0, flat: !!STAGED[r[0]], top: TOPS[r[0]] || 'Royal', names: r[1], h1: r[2], h2: r[3], pattern: r[4], crest: CRESTS[i % 4],
     shape: SHAPES[(i * 7 + 3) % 4], eyes: FIXED_EYES[r[0]] || EYES[(i * 3 + 1) % 4], mouth: MOUTHS[(i * 5 + 2) % 4],
     extra: EXTRAS[(i * 11 + 4) % 6],
   }));
@@ -668,7 +670,7 @@
     }
     ctx.fill(); ctx.restore();
     const top = rim - H * 0.98 * pulse;
-    if (T === 3) { // a small plain crown on top of the bell
+    if (T === 3 && !(o.style && o.style.hat)) { // a small plain crown on top of the bell (a hat replaces it)
       ctx.save(); ctx.translate(0, top + 1.5); ctx.fillStyle = '#ffc83d';
       ctx.beginPath(); ctx.moveTo(-5.5, 1); ctx.lineTo(-6.2, -6); ctx.lineTo(-2.8, -2.8); ctx.lineTo(0, -7.4); ctx.lineTo(2.8, -2.8); ctx.lineTo(6.2, -6); ctx.lineTo(5.5, 1); ctx.closePath(); ctx.fill();
       ctx.restore();
