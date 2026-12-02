@@ -21,7 +21,13 @@
     canvas.width = Math.round(cssW * dpr);
     canvas.height = Math.round(cssH * dpr);
     scale = canvas.height / H;
+    // The result card sits just below the buttons over the game; on short
+    // screens those buttons reach further down the play field.
+    const pill = document.getElementById('fight-btn');
+    const below = pill ? (pill.getBoundingClientRect().bottom + 10) * H / cssH : 0;
+    cardTop = Math.round(Math.min(280, Math.max(150, below)));
   }
+  let cardTop = 150;
   window.addEventListener('resize', resize);
   resize();
 
@@ -39,6 +45,9 @@
   const FLOOR = H - 46;
   const JELLY_X = 96;
   const JELLY_R = 15;
+  // Before a fight the pets wait a little lower than in a solo swim, so their
+  // name tags (and "YOU") clear the line that says what kind of fight it is.
+  const FIGHT_Y = H * 0.5;
 
   // ---------- storage ----------
   let best = 0;
@@ -81,7 +90,7 @@
   let state = READY;
   let time = 0;
   let jelly, reefs, pearls, bubbles, sparks, score, scroll, deadAt, newBest, flash, runPearls, runResult;
-  let reefCount = 0, won = false;
+  let reefCount = 0, won = false, evoPending = false;
 
   // ---------- fights ----------
   // Everyone swims the same reef at once. Rivals are computer-controlled for
@@ -108,7 +117,7 @@
   function today() { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
   function paidToday() { return fights.day === today() ? (fights.paid || 0) : 0; }
   try {
-    const m = localStorage.getItem('jd_mode'); if (MODES[m]) mode = m;
+    const m = localStorage.getItem('jd_mode'); if (MODES[m] && m !== 'team') mode = m;
     Object.assign(fights, JSON.parse(localStorage.getItem('jd_fights') || '{}'));
   } catch (e) {}
   function saveFights() { try { localStorage.setItem('jd_fights', JSON.stringify(fights)); localStorage.setItem('jd_mode', mode); } catch (e) {} }
@@ -125,7 +134,7 @@
     for (let i = 0; i < count; i++) {
       bots.push({
         name: names[i], ally: i < m.allies,
-        x: JELLY_X + BOT_X[i], y: H * 0.45, vy: 0, squash: 0, tilt: 0,
+        x: JELLY_X + BOT_X[i], y: FIGHT_Y, vy: 0, squash: 0, tilt: 0,
         alive: true, deadAt: 0, score: 0, lastN: -1, aim: 0, aimN: -1,
         sp: all[Math.floor(Math.random() * all.length)],
         stage: Math.max(0, mine + Math.floor(Math.random() * 3) - 1),
@@ -170,7 +179,7 @@
       bots.push({
         id: r.id, name: r.name, human: !r.bot, remote: !(r.bot && info.host === Online.uid),
         ally: mode === 'team' && r.team === me.team,
-        x: home, home, y: H * 0.45, ty: H * 0.45, d: null, vy: 0, squash: 0, tilt: 0,
+        x: home, home, y: FIGHT_Y, ty: FIGHT_Y, d: null, vy: 0, squash: 0, tilt: 0,
         alive: true, deadAt: 0, score: 0, lastN: -1, aim: 0, aimN: -1, seen: 0, trail: [], off, back: off,
         sp: all[r.pet.id % all.length], stage: r.pet.stage, style: r.pet.style || null,
         slip: 0.02 + Math.random() * 0.07, phase: i * 0.9,
@@ -219,6 +228,7 @@
           const b = match && match.online && match.bots.find((x) => x.id === id && x.remote);
           if (!b) return;
           b.d = v.d; b.score = v.s; b.seen = time;
+          if (v.w) b.won = true; // they won: they stop sending soon, which must not read as leaving
           if (v.a && b.trail) b.trail.push({ d: v.d, y: v.y, v: v.v || 0 }); // where along the reef, how high, how fast
           if (!v.a && !b.gone) { b.gone = true; b.goneAt = time; b.dd = v.d; }
         },
@@ -247,7 +257,7 @@
     if (match.over && !match.keep && time - match.endedAt > 2) return;
     net.sentAt = time;
     const out = {};
-    out[Online.uid] = { y: Math.round(jelly.y), v: Math.round(jelly.vy), d: Math.round(match.myD != null ? match.myD : match.dist), t: Online.now(), s: score, a: state === PLAY || won ? 1 : 0 };
+    out[Online.uid] = { y: Math.round(jelly.y), v: Math.round(jelly.vy), d: Math.round(match.myD != null ? match.myD : match.dist), t: Online.now(), s: score, a: state === PLAY || won ? 1 : 0, w: won ? 1 : 0 };
     for (const b of match.bots) {
       if (!b.remote) out[b.id] = { y: Math.round(b.y), d: Math.round(b.alive ? match.dist : b.dd), s: b.score, a: b.alive ? 1 : 0 };
     }
@@ -267,8 +277,9 @@
     const R = JELLY_R - 2;
     for (const b of match.bots) {
       b.squash = Math.max(0, b.squash - dt * 4);
-      if (state === READY) { b.y = H * 0.45 + Math.sin(time * 2.2 + b.phase) * 9; continue; }
-      if (b.alive && match.over && !match.keep) { b.tilt *= 0.9; b.y += Math.sin(time * 2.2 + b.phase) * 0.2; continue; }
+      if (state === READY) { b.y = FIGHT_Y + Math.sin(time * 2.2 + b.phase) * 9; continue; }
+      // The fight is decided, or this one won it: float in place.
+      if (b.alive && ((match.over && !match.keep) || b.won)) { b.tilt *= 0.9; b.y += Math.sin(time * 2.2 + b.phase) * 0.2; continue; }
       if (b.remote && b.alive) { // a real player (or a bot the host runs): follow what they publish
         // Everyone swims the same reef at the same pace. A rival is drawn a few
         // steps behind us, at exactly the height they had at that point of the
@@ -472,7 +483,7 @@
       if (match && Online.enabled) openLobby(); else begin();
     } else if (state === PLAY) {
       pulse();
-    } else if (state === DEAD && time - deadAt > 0.6 && (!match || (match.over && time - match.endedAt > 0.8))) {
+    } else if (state === DEAD && !evoPending && time - deadAt > 0.6 && (!match || (match.over && time - match.endedAt > 0.8))) {
       if (match && match.online && room && Online.inRoom) returnToLobby(); else reset();
     }
   }
@@ -516,7 +527,13 @@
     if (score > best) { best = score; newBest = true; saveBest(); }
     if (newBest && !match && window.Celebrate) window.Celebrate.play(); // a solo new best gets confetti
     runResult = window.Pets.recordRun(score, runPearls);
-    if (runResult.evolved) { const ev = runResult.evolved; setTimeout(() => window.Pets.showEvolution(ev), 1100); }
+    if (runResult.evolved) {
+      // The reveal waits a moment so the crash can be seen. Until it shows, a
+      // tap must not start the next run, or the reveal would cover it.
+      const ev = runResult.evolved;
+      evoPending = true;
+      setTimeout(() => { evoPending = false; window.Pets.showEvolution(ev); }, 1100);
+    }
   }
 
   function advanceWorld(dt) {
@@ -553,7 +570,7 @@
     jelly.squash = Math.max(0, jelly.squash - dt * 4);
 
     if (state === READY) {
-      jelly.y = H * 0.45 + Math.sin(time * 2.2) * 9;
+      jelly.y = (match ? FIGHT_Y : H * 0.45) + Math.sin(time * 2.2) * 9;
       scroll += SPEED_START * dt;
       if (match) updateBots(dt, false);
       if (net && net.phase === 'count' && Online.now() >= net.startAt) {
@@ -577,7 +594,7 @@
       if (!match) return;
       if (match.over) {
         // Keep the reef moving while real players still swim, so they can be watched.
-        match.keep = !!match.online && time - match.endedAt < 90 && match.bots.some((b) => b.human && b.alive);
+        match.keep = !!match.online && time - match.endedAt < 90 && match.bots.some((b) => b.human && b.alive && !b.won);
         if (match.keep) advanceWorld(dt);
         updateBots(dt, match.keep);
         return;
@@ -816,7 +833,7 @@
       }
     } else {
       const t = Math.min(1, (time - deadAt) * 2.5);
-      const py = 150 + (1 - t) * (1 - t) * -200;
+      const py = cardTop + (1 - t) * (1 - t) * -200;
       // A plain white card with a soft shadow, in the clean iOS manner.
       ctx.save(); ctx.shadowColor = 'rgba(80,70,140,0.25)'; ctx.shadowBlur = 26; ctx.shadowOffsetY = 8;
       ctx.fillStyle = '#ffffff'; roundRect(cx - 125, py, 250, 262, 28); ctx.fill();
@@ -849,7 +866,7 @@
         if (note) text(note, cx, py + 280, 12, '#fff', 600);
         plain(runResult.evolved ? 'Something is happening…' : runResult.text, cx, py + 206, 13, runResult.passed ? '#35c29b' : '#8f8ba8', 500);
       }
-      if (time - deadAt > 0.6 && !waiting) {
+      if (time - deadAt > 0.6 && !waiting && !evoPending) {
         ctx.globalAlpha = 0.65 + 0.35 * Math.sin(time * 4);
         plain(!match ? 'Tap to try again' : match.online ? 'Tap to go back to the lobby' : 'Tap for a rematch', cx, py + 238, 16, '#8b7bf7', 700);
         ctx.globalAlpha = 1;

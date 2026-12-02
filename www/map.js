@@ -10,7 +10,7 @@
   const $ = (id) => document.getElementById(id);
 
   const W = 320;     // the path is laid out in a 320 px wide column, centred
-  const STEP = 124;  // distance between steps
+  const STEP = 144; // distance between steps: a step's subtitle must clear the next disc and its "current" ring
   const TOP = 64;    // first step's centre, from the top of the path
 
   // face / base: each step is a flat pastel button standing on a darker edge.
@@ -23,11 +23,6 @@
       '<path d="M-36 18 Q-32 -12 -8 -17 Q22 -22 36 18Z" fill="#5d7f95"/><path d="M-22 4 Q-14 -10 2 -12" stroke="#8fb0c4" stroke-width="4" fill="none" stroke-linecap="round"/>' +
       '<path d="M-10 -14 L-20 -42" stroke="#fff" stroke-width="3" stroke-linecap="round"/><path d="M-20 -42 L-38 -35 L-17 -30Z" fill="#7fe3ff"/>' +
       '<path d="M10 -14 L20 -42" stroke="#fff" stroke-width="3" stroke-linecap="round"/><path d="M20 -42 L38 -35 L17 -30Z" fill="#ff8a70"/>' },
-    { go: 'team', name: 'Team Wreck', sub: '3 vs 3', face: '#ffe7cc', base: '#efbd8a', art:
-      '<path d="M0 -4 L0 -42" stroke="#6b4329" stroke-width="4" stroke-linecap="round"/><path d="M3 -40 L28 -24 L3 -14Z" fill="#f6e7c4"/>' +
-      '<path d="M-40 -6 L40 -6 L27 18 L-27 18Z" fill="#8a5a3c"/><path d="M-40 -6 L40 -6 L37 0 L-37 0Z" fill="#a9744f"/>' +
-      '<circle cx="-22" cy="8" r="4" fill="#7fe3ff"/><circle cx="-11" cy="8" r="4" fill="#7fe3ff"/><circle cx="0" cy="8" r="4" fill="#7fe3ff"/>' +
-      '<circle cx="11" cy="8" r="4" fill="#ff8a70"/><circle cx="22" cy="8" r="4" fill="#ff8a70"/>' },
     { go: 'death', name: 'The Abyss', sub: 'Death match', face: '#e3dcff', base: '#b3a3ee', art:
       '<path d="M-40 18 Q-42 -36 0 -38 Q42 -36 40 18Z" fill="#2c3e55"/><path d="M-30 -8 Q-22 -28 -4 -31" stroke="#4a6585" stroke-width="4" fill="none" stroke-linecap="round"/>' +
       '<path d="M-22 18 Q-22 -16 0 -16 Q22 -16 22 18Z" fill="#04121d"/>' +
@@ -51,7 +46,7 @@
       '<path d="M0 6 L0 -30" stroke="#8a7a6c" stroke-width="4" stroke-linecap="round"/><rect x="-16" y="-42" width="32" height="18" rx="4" fill="#b7a99b"/>' +
       '<text x="0" y="-28.5" font-size="13" font-weight="800" text-anchor="middle" fill="#f3efe9">?</text>' },
   ];
-  const GAME = { solo: 1, duel: 1, team: 1, death: 1 }; // steps that start a swim
+  const GAME = { solo: 1, duel: 1, death: 1 }; // steps that start a swim
 
   // The path winds gently left and right, like a trail across the reef.
   const posOf = (i) => ({ x: Math.round(W / 2 + 70 * Math.sin(i * 0.9)), y: TOP + i * STEP });
