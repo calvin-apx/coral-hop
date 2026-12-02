@@ -766,7 +766,14 @@
     ctx.globalAlpha = 1;
   }
 
-  const FONT = '"Trebuchet MS", "Avenir Next", "Segoe UI", system-ui, sans-serif';
+  const FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, system-ui, sans-serif';
+  // Text on a card: plain, with no dark edge (text() is for words drawn straight onto the water).
+  function plain(str, x, y, size, color, weight) {
+    ctx.font = `${weight || 700} ${size}px ${FONT}`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = color || '#1c1c1e';
+    ctx.fillText(str, x, y);
+  }
   function text(str, x, y, size, color, weight) {
     ctx.font = `${weight || 800} ${size}px ${FONT}`;
     ctx.textAlign = 'center';
@@ -807,8 +814,10 @@
     } else {
       const t = Math.min(1, (time - deadAt) * 2.5);
       const py = 150 + (1 - t) * (1 - t) * -200;
-      ctx.fillStyle = 'rgba(18,58,92,0.95)';
-      roundRect(cx - 125, py, 250, 262, 26); ctx.fill();
+      // A plain white card with a soft shadow, in the clean iOS manner.
+      ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.18)'; ctx.shadowBlur = 26; ctx.shadowOffsetY = 8;
+      ctx.fillStyle = '#ffffff'; roundRect(cx - 125, py, 250, 262, 28); ctx.fill();
+      ctx.restore();
       let title = 'Washed up!', detail = newBest ? 'New best!' : '', bonus = 0, waiting = false, note = '';
       if (match) {
         const res = match.result, ord = (n) => n + (['th', 'st', 'nd', 'rd'][n % 10 > 3 || (n % 100 > 10 && n % 100 < 14) ? 0 : n % 10]);
@@ -822,20 +831,21 @@
         if (res) bonus = res.bonus;
         if (res && res.note) note = res.note;
       }
-      text(title, cx, py + 40, title.length > 12 ? 25 : 30, match && match.result && match.result.win ? '#ffe98a' : '#ffd0f4');
-      text('Score', cx - 58, py + 88, 15, '#c9f4ff', 600);
-      text(String(score), cx - 58, py + 122, 40, '#fff');
-      text('Best', cx + 58, py + 88, 15, '#c9f4ff', 600);
-      text(String(best), cx + 58, py + 122, 40, '#ffe9a8');
-      if (detail) text(detail, cx, py + 158, 14, '#9dffb0', 700);
+      plain(title, cx, py + 42, title.length > 12 ? 23 : 28, '#1c1c1e', 700);
+      plain('Score', cx - 58, py + 86, 13, '#8e8e93', 600);
+      plain(String(score), cx - 58, py + 120, 38, '#1c1c1e', 700);
+      plain('Best', cx + 58, py + 86, 13, '#8e8e93', 600);
+      plain(String(best), cx + 58, py + 120, 38, '#1c1c1e', 700);
+      ctx.fillStyle = 'rgba(60,60,67,0.12)'; ctx.fillRect(cx - 101, py + 146, 202, 1); // hairline
+      if (detail) plain(detail, cx, py + 164, 14, '#34c759', 600);
       if (runResult) {
-        text('+' + (runPearls + bonus) + ' pearl' + (runPearls + bonus === 1 ? '' : 's') + (bonus ? ' (win bonus +' + bonus + ')' : ''), cx, py + 182, 14, '#ffe9a8', 700);
-        if (note) text(note, cx, py + 276, 12, '#ffe9a8', 600);
-        text(runResult.evolved ? 'Something is happening…' : runResult.text, cx, py + 206, 13, runResult.passed ? '#9dffb0' : '#c9f4ff', 600);
+        plain('+' + (runPearls + bonus) + ' pearl' + (runPearls + bonus === 1 ? '' : 's') + (bonus ? ' (win bonus +' + bonus + ')' : ''), cx, py + 186, 14, '#ff9500', 600);
+        if (note) text(note, cx, py + 280, 12, '#fff', 600);
+        plain(runResult.evolved ? 'Something is happening…' : runResult.text, cx, py + 208, 13, runResult.passed ? '#34c759' : '#8e8e93', 500);
       }
       if (time - deadAt > 0.6 && !waiting) {
-        ctx.globalAlpha = 0.6 + 0.4 * Math.sin(time * 4);
-        text(!match ? 'Tap to try again' : match.online ? 'Tap to go back to the lobby' : 'Tap for a rematch', cx, py + 236, match && match.online ? 16 : 18, '#fff');
+        ctx.globalAlpha = 0.65 + 0.35 * Math.sin(time * 4);
+        plain(!match ? 'Tap to try again' : match.online ? 'Tap to go back to the lobby' : 'Tap for a rematch', cx, py + 238, 16, '#007aff', 600);
         ctx.globalAlpha = 1;
       }
     }

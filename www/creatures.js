@@ -1376,10 +1376,10 @@
     if (opts.silhouette) {
       c.setTransform(1, 0, 0, 1, 0, 0);
       c.globalCompositeOperation = 'source-in';
-      c.fillStyle = '#04202f';
+      c.fillStyle = '#d9d9de'; // a soft grey shape on the light panels
       c.fillRect(0, 0, canvas.width, canvas.height);
       c.globalCompositeOperation = 'source-over';
-      c.fillStyle = 'rgba(201,244,255,0.75)';
+      c.fillStyle = '#8e8e93';
       c.font = `800 ${canvas.width * 0.34}px "Trebuchet MS", system-ui, sans-serif`;
       c.textAlign = 'center'; c.textBaseline = 'middle';
       c.fillText('?', canvas.width / 2, canvas.height / 2);

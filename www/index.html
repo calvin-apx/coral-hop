@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#06283d">
+<meta name="theme-color" content="#5cc9ec">
 <title>Jelly Drift</title>
 <style>
   html, body {
@@ -248,6 +248,106 @@
   @keyframes pop { from { filter: brightness(5); transform: scale(0.4); } to { filter: brightness(1); transform: scale(1); } }
   #evo-title { margin: 8px 0 4px; font-size: 22px; color: #ffd0f4; }
   #evo-sub { margin: 0 0 18px; min-height: 18px; font-size: 13px; color: #c9f4ff; }
+
+  /* ==========================================================================
+     Clean iOS look. Everything above lays the screens out; this block gives
+     buttons, pills, sheets and panels their colours: light surfaces, dark text,
+     one accent colour, no gradients or outlines.
+     ========================================================================== */
+  :root {
+    --bg: #f2f2f7; --card: #ffffff; --ink: #1c1c1e; --muted: #8e8e93; --faint: #c7c7cc;
+    --line: rgba(60, 60, 67, 0.14); --fill: #e9e9ee; --accent: #007aff; --good: #34c759; --warn: #ff9500; --bad: #ff3b30;
+  }
+  html, body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, system-ui, sans-serif; }
+
+  /* the three pills over the game */
+  #account, #pets-btn, #fight-btn {
+    border: 0; background: rgba(255, 255, 255, 0.92); color: var(--ink); font-weight: 600;
+    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.12);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  }
+  #account img, #account .dot { background: var(--fill); color: var(--muted); }
+  #pets-btn .pearl { background: #ffcc00; }
+
+  /* buttons */
+  .btn { border-radius: 14px; font-weight: 600; font-size: 17px; }
+  .btn[disabled] { opacity: 0.4; }
+  .use { background: var(--accent); color: #fff; }
+  .egg { background: var(--fill); color: var(--accent); }
+  .google { background: var(--card); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
+  .guest { background: var(--fill); color: var(--accent); border: 0; }
+  .signout { background: var(--fill); color: var(--bad); }
+  .mini { border-radius: 12px; background: var(--accent); color: #fff; font-weight: 600; font-size: 15px; }
+
+  /* the sign-in sheet */
+  #auth { background: rgba(0, 0, 0, 0.35); }
+  .sheet { border-top: 0; border-radius: 22px 22px 0 0; background: var(--card); color: var(--ink); box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.16); }
+  .sheet h1 { font-size: 22px; font-weight: 700; color: var(--ink); }
+  .sheet p { color: var(--muted); }
+  .divider { color: var(--muted); }
+  .divider::before, .divider::after { background: var(--line); }
+  #auth-msg { color: var(--warn); }
+
+  /* full-screen panels: pets, style shop, lobby */
+  #pets, #evo, #style, #lobby, #egg { background: rgba(0, 0, 0, 0.4); }
+  #pets-panel, #style-panel, #lobby-panel { background: var(--bg); color: var(--ink); }
+  .pets-head { margin-bottom: 8px; }
+  .pets-head h1 { font-size: 26px; font-weight: 700; color: var(--ink); }
+  .pets-head button { background: transparent; color: var(--accent); font-weight: 600; font-size: 17px; padding: 8px 2px; border-radius: 8px; }
+  #pets-count, #style-count, #pet-stage, #lobby-status, .lobby-hint { color: var(--muted); }
+  #pet-name, #style-name { font-weight: 700; }
+  #pet-progress { color: var(--ink); font-weight: 500; }
+  .bar { height: 8px; overflow: visible; border-radius: 4px; background: #e5e5ea; margin-bottom: 30px; }
+  #pet-bar-fill { border-radius: 4px; background: var(--good); }
+  #pet-bar-text { position: absolute; top: 14px; left: 0; right: 0; line-height: 1.2; font-weight: 500; color: var(--muted); }
+  #pet-line .slot { color: var(--muted); }
+  #pet-line .slot canvas { background: var(--card); }
+  #pet-line .slot.now canvas { outline: 2px solid var(--accent); }
+  #pet-line i { color: var(--faint); }
+  #pets-msg { color: var(--good); }
+  .tile { border-radius: 14px; background: var(--card); color: var(--ink); font-weight: 500; }
+  .tile.locked { color: var(--faint); }
+  .tile.viewing { border-color: var(--accent); }
+  .tile.selected { background: rgba(0, 122, 255, 0.1); }
+  .tile small { color: var(--muted); }
+  .tile.on { border-color: var(--accent); background: rgba(0, 122, 255, 0.08); }
+
+  /* style shop */
+  #style-msg { color: var(--warn); }
+  #style-panel h3 { font-size: 13px; font-weight: 600; letter-spacing: 0.02em; color: var(--muted); }
+  .swatch { border: 2px solid #fff; box-shadow: 0 0 0 1px var(--line); }
+  .swatch.on { border-color: #fff; box-shadow: 0 0 0 3px var(--accent); }
+  .chip { border: 0; background: var(--card); color: var(--ink); font-weight: 600; }
+  .chip.on { background: var(--accent); color: #fff; }
+
+  /* lobby and chat */
+  .lobby-join input, #lobby-form input { border: 1px solid var(--line); background: var(--card); color: var(--ink); font-weight: 500; }
+  .lobby-join input::placeholder, #lobby-form input::placeholder { color: var(--faint); font-weight: 500; }
+  #lobby-msg { color: var(--warn); }
+  #lobby-code-line { color: var(--muted); }
+  #lobby-code-line b { color: var(--ink); }
+  #lobby-players li { border-radius: 12px; background: var(--card); color: var(--ink); font-weight: 600; }
+  #lobby-players li span { color: var(--muted); font-weight: 500; }
+  #lobby-players li.ready span { color: var(--good); }
+  #lobby-chat { border-radius: 14px; background: var(--card); color: var(--ink); }
+  #lobby-chat b { color: var(--accent); }
+  #lobby-chat p.mine b { color: var(--good); }
+
+  /* pop-ups: first egg and evolution, shown as a white card */
+  body.egg-open #egg { background: rgba(0, 0, 0, 0.45); }
+  .evo-box { width: min(88vw, 340px); padding: 26px 22px 18px; border-radius: 26px; background: var(--card); color: var(--ink); box-shadow: 0 18px 50px rgba(0, 0, 0, 0.25); }
+  #egg-title, #evo-title { font-size: 22px; font-weight: 700; color: var(--ink); }
+  #egg-sub, #evo-sub { color: var(--muted); }
+  .evo-box .btn { margin-bottom: 0; }
+  #egg-shell {
+    box-shadow: none;
+    background:
+      radial-gradient(circle at 68% 62%, #ff9fc6 0 9px, transparent 10px),
+      radial-gradient(circle at 34% 72%, #8fdcff 0 7px, transparent 8px),
+      radial-gradient(circle at 56% 30%, #ff9fc6 0 6px, transparent 7px),
+      #ffe08a;
+  }
+
   .hidden { display: none !important; }
 </style>
 </head>
@@ -338,7 +438,7 @@
     <canvas id="egg-canvas" class="hidden"></canvas>
     <h1 id="egg-title">A mystery egg!</h1>
     <p id="egg-sub" role="status">Every player starts with a different pet. Hatch yours to find out who it is.</p>
-    <button class="btn egg" id="egg-hatch" type="button">Hatch the egg</button>
+    <button class="btn use" id="egg-hatch" type="button">Hatch the egg</button>
     <button class="btn use hidden" id="egg-ok" type="button">Let's swim!</button>
   </div>
 </div>
