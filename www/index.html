@@ -254,9 +254,14 @@
      buttons, pills, sheets and panels their colours: light surfaces, dark text,
      one accent colour, no gradients or outlines.
      ========================================================================== */
+  /* The palette is pastel, picked to sit with the reef's corals: lilac leads,
+     with pink, mint, peach and sky as supporting colours. */
   :root {
-    --bg: #f2f2f7; --card: #ffffff; --ink: #1c1c1e; --muted: #8e8e93; --faint: #c7c7cc;
-    --line: rgba(60, 60, 67, 0.14); --fill: #e9e9ee; --accent: #007aff; --good: #34c759; --warn: #ff9500; --bad: #ff3b30;
+    --bg: #f6f2ff; --card: #ffffff; --ink: #2d2a45; --muted: #8f8ba8; --faint: #cdc8e4;
+    --line: rgba(80, 70, 140, 0.13); --fill: #ece7ff; --accent: #8b7bf7;
+    --pink: #ff8fb1; --pink-soft: #ffe6ef; --pink-ink: #d9457f;
+    --mint-soft: #dff7ef; --peach-soft: #ffeede; --sky-soft: #e3f3ff;
+    --good: #35c29b; --warn: #f58a4b; --bad: #f0577c;
   }
   html, body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, system-ui, sans-serif; }
 
@@ -267,13 +272,15 @@
     backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
   }
   #account img, #account .dot { background: var(--fill); color: var(--muted); }
-  #pets-btn .pearl { background: #ffcc00; }
+  #pets-btn .pearl { background: #ffcf6b; }
+  #account, #pets-btn, #fight-btn { box-shadow: 0 2px 12px rgba(80, 70, 140, 0.16); }
+  #fight-btn { color: var(--accent); }
 
   /* buttons */
   .btn { border-radius: 14px; font-weight: 600; font-size: 17px; }
   .btn[disabled] { opacity: 0.4; }
   .use { background: var(--accent); color: #fff; }
-  .egg { background: var(--fill); color: var(--accent); }
+  .egg { background: var(--pink-soft); color: var(--pink-ink); }
   .google { background: var(--card); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
   .guest { background: var(--fill); color: var(--accent); border: 0; }
   .signout { background: var(--fill); color: var(--bad); }
@@ -281,7 +288,7 @@
 
   /* the sign-in sheet */
   #auth { background: rgba(0, 0, 0, 0.35); }
-  .sheet { border-top: 0; border-radius: 22px 22px 0 0; background: var(--card); color: var(--ink); box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.16); }
+  .sheet { border-top: 0; border-radius: 26px 26px 0 0; background: var(--card); color: var(--ink); box-shadow: 0 -8px 30px rgba(80, 70, 140, 0.2); }
   .sheet h1 { font-size: 22px; font-weight: 700; color: var(--ink); }
   .sheet p { color: var(--muted); }
   .divider { color: var(--muted); }
@@ -297,27 +304,29 @@
   #pets-count, #style-count, #pet-stage, #lobby-status, .lobby-hint { color: var(--muted); }
   #pet-name, #style-name { font-weight: 700; }
   #pet-progress { color: var(--ink); font-weight: 500; }
-  .bar { height: 8px; overflow: visible; border-radius: 4px; background: #e5e5ea; margin-bottom: 30px; }
-  #pet-bar-fill { border-radius: 4px; background: var(--good); }
+  .bar { height: 10px; overflow: visible; border-radius: 5px; background: var(--fill); margin-bottom: 30px; }
+  #pet-bar-fill { border-radius: 5px; background: var(--good); }
   #pet-bar-text { position: absolute; top: 14px; left: 0; right: 0; line-height: 1.2; font-weight: 500; color: var(--muted); }
   #pet-line .slot { color: var(--muted); }
-  #pet-line .slot canvas { background: var(--card); }
+  #pet-line .slot canvas { background: var(--sky-soft); }
+  #pet-big, #style-big { border-radius: 50%; background: var(--sky-soft); }
+  #egg-canvas, #evo-canvas { border-radius: 50%; background: var(--sky-soft); }
   #pet-line .slot.now canvas { outline: 2px solid var(--accent); }
   #pet-line i { color: var(--faint); }
   #pets-msg { color: var(--good); }
   .tile { border-radius: 14px; background: var(--card); color: var(--ink); font-weight: 500; }
   .tile.locked { color: var(--faint); }
   .tile.viewing { border-color: var(--accent); }
-  .tile.selected { background: rgba(0, 122, 255, 0.1); }
+  .tile.selected { background: var(--pink-soft); }
   .tile small { color: var(--muted); }
-  .tile.on { border-color: var(--accent); background: rgba(0, 122, 255, 0.08); }
+  .tile.on { border-color: var(--accent); background: var(--fill); }
 
   /* style shop */
   #style-msg { color: var(--warn); }
-  #style-panel h3 { font-size: 13px; font-weight: 600; letter-spacing: 0.02em; color: var(--muted); }
+  #style-panel h3 { font-size: 13px; font-weight: 700; letter-spacing: 0.02em; color: var(--accent); }
   .swatch { border: 2px solid #fff; box-shadow: 0 0 0 1px var(--line); }
   .swatch.on { border-color: #fff; box-shadow: 0 0 0 3px var(--accent); }
-  .chip { border: 0; background: var(--card); color: var(--ink); font-weight: 600; }
+  .chip { border: 0; background: var(--card); color: var(--ink); font-weight: 600; box-shadow: 0 1px 0 var(--line); }
   .chip.on { background: var(--accent); color: #fff; }
 
   /* lobby and chat */
@@ -329,6 +338,7 @@
   #lobby-players li { border-radius: 12px; background: var(--card); color: var(--ink); font-weight: 600; }
   #lobby-players li span { color: var(--muted); font-weight: 500; }
   #lobby-players li.ready span { color: var(--good); }
+  #lobby-players li.ready { background: var(--mint-soft); }
   #lobby-chat { border-radius: 14px; background: var(--card); color: var(--ink); }
   #lobby-chat b { color: var(--accent); }
   #lobby-chat p.mine b { color: var(--good); }

@@ -815,7 +815,7 @@
       const t = Math.min(1, (time - deadAt) * 2.5);
       const py = 150 + (1 - t) * (1 - t) * -200;
       // A plain white card with a soft shadow, in the clean iOS manner.
-      ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.18)'; ctx.shadowBlur = 26; ctx.shadowOffsetY = 8;
+      ctx.save(); ctx.shadowColor = 'rgba(80,70,140,0.25)'; ctx.shadowBlur = 26; ctx.shadowOffsetY = 8;
       ctx.fillStyle = '#ffffff'; roundRect(cx - 125, py, 250, 262, 28); ctx.fill();
       ctx.restore();
       let title = 'Washed up!', detail = newBest ? 'New best!' : '', bonus = 0, waiting = false, note = '';
@@ -831,21 +831,24 @@
         if (res) bonus = res.bonus;
         if (res && res.note) note = res.note;
       }
-      plain(title, cx, py + 42, title.length > 12 ? 23 : 28, '#1c1c1e', 700);
-      plain('Score', cx - 58, py + 86, 13, '#8e8e93', 600);
-      plain(String(score), cx - 58, py + 120, 38, '#1c1c1e', 700);
-      plain('Best', cx + 58, py + 86, 13, '#8e8e93', 600);
-      plain(String(best), cx + 58, py + 120, 38, '#1c1c1e', 700);
-      ctx.fillStyle = 'rgba(60,60,67,0.12)'; ctx.fillRect(cx - 101, py + 146, 202, 1); // hairline
-      if (detail) plain(detail, cx, py + 164, 14, '#34c759', 600);
+      const won = match && match.result && match.result.win;
+      plain(title, cx, py + 40, title.length > 12 ? 23 : 28, won ? '#35c29b' : '#2d2a45', 700);
+      // score and best each sit on their own pastel tile
+      ctx.fillStyle = '#ece7ff'; roundRect(cx - 107, py + 66, 100, 76, 18); ctx.fill();
+      ctx.fillStyle = '#ffe6ef'; roundRect(cx + 7, py + 66, 100, 76, 18); ctx.fill();
+      plain('Score', cx - 57, py + 84, 12, '#8b7bf7', 700);
+      plain(String(score), cx - 57, py + 115, 36, '#2d2a45', 700);
+      plain('Best', cx + 57, py + 84, 12, '#d9457f', 700);
+      plain(String(best), cx + 57, py + 115, 36, '#2d2a45', 700);
+      if (detail) plain(detail, cx, py + 162, 14, '#35c29b', 600);
       if (runResult) {
-        plain('+' + (runPearls + bonus) + ' pearl' + (runPearls + bonus === 1 ? '' : 's') + (bonus ? ' (win bonus +' + bonus + ')' : ''), cx, py + 186, 14, '#ff9500', 600);
+        plain('+' + (runPearls + bonus) + ' pearl' + (runPearls + bonus === 1 ? '' : 's') + (bonus ? ' (win bonus +' + bonus + ')' : ''), cx, py + 184, 14, '#f58a4b', 600);
         if (note) text(note, cx, py + 280, 12, '#fff', 600);
-        plain(runResult.evolved ? 'Something is happening…' : runResult.text, cx, py + 208, 13, runResult.passed ? '#34c759' : '#8e8e93', 500);
+        plain(runResult.evolved ? 'Something is happening…' : runResult.text, cx, py + 206, 13, runResult.passed ? '#35c29b' : '#8f8ba8', 500);
       }
       if (time - deadAt > 0.6 && !waiting) {
         ctx.globalAlpha = 0.65 + 0.35 * Math.sin(time * 4);
-        plain(!match ? 'Tap to try again' : match.online ? 'Tap to go back to the lobby' : 'Tap for a rematch', cx, py + 238, 16, '#007aff', 600);
+        plain(!match ? 'Tap to try again' : match.online ? 'Tap to go back to the lobby' : 'Tap for a rematch', cx, py + 238, 16, '#8b7bf7', 700);
         ctx.globalAlpha = 1;
       }
     }
