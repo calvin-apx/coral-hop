@@ -95,7 +95,7 @@
 
   // What each kind is called on the pet screen.
   const LABELS = {
-    jelly: 'Jellyfish', dumbo: 'Dumbo octopus', firefly: 'Firefly squid', mantis: 'Mantis shrimp', cuttlefish: 'Cuttlefish',
+    jelly: 'Moon jellyfish', dumbo: 'Dumbo octopus', firefly: 'Firefly squid', mantis: 'Mantis shrimp', cuttlefish: 'Cuttlefish',
     seaangel: 'Sea angel', krill: 'Krill', scallop: 'Scallop', copepod: 'Copepod', bobtail: 'Bobtail squid',
     seahare: 'Sea hare', conch: 'Conch', clam: 'Clam', yeti: 'Yeti crab', spidercrab: 'Spider crab',
     squid: 'Squid', octopus: 'Octopus', slug: 'Sea slug', vampire: 'Vampire squid', isopod: 'Isopod',
@@ -655,19 +655,21 @@
     ctx.fillStyle = hg; E(ctx, x, y, r, r);
   }
 
-  // Mochi in the flat style, seen from the front: 0 baby, 1 juvenile, 2 adult, 3 crown.
-  // Baby: a little round bell with three stubby tentacles. Juvenile: a frilled rim
-  // and more tentacles. Adult: two ruffled arms in the middle. Crown: a small crown.
+  // Mochi the moon jellyfish, flat style, seen from the front: 0 baby, 1 juvenile,
+  // 2 adult, 3 crown. A pale see-through pink bell. Baby: a little round bell with
+  // three stubby tentacles. Juvenile: a frilled rim with a fringe of many short fine
+  // tentacles. Adult: the moon jelly's four horseshoe rings on top of the bell, and
+  // two ruffled arms in the middle. Crown: a small crown.
   function flatJelly(ctx, f, t, o) {
     const T = Math.max(0, Math.min(3, f.tier != null ? f.tier : f.grow));
     const W = [12, 15, 18, 20][T], H = [12, 14.5, 17, 19][T], rim = 3;
-    const BELL = '#ff9cc6', DEEP = '#f479b0', TENT = '#ffc2dc', INK = '#2b2440';
+    const BELL = '#ffc9df', DEEP = '#f590bf', TENT = '#ffd9e8', RING = '#ec86b9', INK = '#2b2440';
     const pulse = 1 + Math.sin(t * 3) * 0.035, sw = (o.tilt || 0) * 8;
-    const n = [3, 5, 5, 7][T], len = [7, 12, 15, 18][T];
+    const n = [3, 11, 13, 15][T], len = [7, 7, 8, 9][T];
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    ctx.strokeStyle = TENT; ctx.lineWidth = [3, 2.4, 2.4, 2.4][T]; // tentacles, behind the bell
+    ctx.strokeStyle = TENT; ctx.lineWidth = [3, 1.4, 1.4, 1.4][T]; // tentacles, behind the bell: a short fine fringe once grown
     for (let i = 0; i < n; i++) {
-      const x0 = (i - (n - 1) / 2) * ((W * 1.6) / (n - 1 || 1)), L = len * (i % 2 ? 0.8 : 1);
+      const x0 = (i - (n - 1) / 2) * ((W * (T ? 1.9 : 1.6)) / (n - 1 || 1)), L = len * (i % 2 ? 0.8 : 1);
       ctx.beginPath(); ctx.moveTo(x0, rim);
       for (let s = 1; s <= 6; s++) {
         const k = s / 6;
@@ -693,7 +695,13 @@
       const m = [0, 5, 6, 7][T];
       for (let i = 0; i < m; i++) { const x1 = -W + ((i + 1) * 2 * W) / m; ctx.quadraticCurveTo(x1 - W / m, 5.5, x1, 0); }
     }
-    ctx.fill(); ctx.restore();
+    ctx.fill();
+    if (T >= 2) { // the four horseshoe rings showing through the top of the bell
+      ctx.strokeStyle = RING; ctx.lineWidth = 1.5;
+      const cy = -H * 0.7; // a little four-leaf clover in the middle of the bell
+      for (const [dx, dy] of [[-2.3, -1.9], [2.3, -1.9], [-2.3, 1.7], [2.3, 1.7]]) { ctx.beginPath(); ctx.ellipse(dx, cy + dy, 1.9, 1.6, 0, 0, TAU); ctx.stroke(); }
+    }
+    ctx.restore();
     const top = rim - H * 0.98 * pulse;
     if (T === 3 && !(o.style && o.style.hat)) { // a small plain crown on top of the bell (a hat replaces it)
       ctx.save(); ctx.translate(0, top + 1.5); ctx.fillStyle = '#ffc83d';
