@@ -1147,7 +1147,7 @@
     clownfish(ctx, f, P, t, o) {
       const T = Math.max(0, Math.min(3, f.tier != null ? f.tier : f.grow)), royal = T === 3;
       const L = [13, 16, 19, 21][T], Hh = [11, 12.5, 14, 15][T];
-      const OR = '#ff8a3d', OD = '#f0681f', WH = '#ffffff', INK = '#2b2440', GOLD = '#ffc83d';
+      const OR = '#ff8a3d', OD = '#f0681f', WH = '#ffffff', INK = '#2b2440';
       const wag = Math.sin(t * 6) * 0.22;
 
       const tw = [8, 10, 12, 17][T], th = [7, 9, 11, 15][T]; // tail: a soft rounded fan
@@ -1156,7 +1156,6 @@
       ctx.beginPath(); ctx.moveTo(3, 0);
       ctx.quadraticCurveTo(-tw * 0.4, -th * 1.25, -tw, -th * 0.8); ctx.quadraticCurveTo(-tw * 0.55, 0, -tw, th * 0.8);
       ctx.quadraticCurveTo(-tw * 0.4, th * 1.25, 3, 0); ctx.fill();
-      if (royal) { ctx.fillStyle = GOLD; E(ctx, -tw + 1.5, -th * 0.72, 3.4, 3.4); E(ctx, -tw + 1.5, th * 0.72, 3.4, 3.4); } // gold-tipped
       ctx.restore();
 
       const dh = [4, 7, 9, 14][T]; // back fin: a low bump that grows, with a dip once adult
@@ -1165,7 +1164,6 @@
       if (T >= 2) { ctx.quadraticCurveTo(L * 0.12, -Hh - dh * 0.1, L * 0.2, -Hh - dh * 0.6); ctx.quadraticCurveTo(L * 0.42, -Hh - dh * 0.5, L * 0.45, -Hh * 0.6); }
       else ctx.quadraticCurveTo(L * 0.35, -Hh - dh * 0.3, L * 0.4, -Hh * 0.6);
       ctx.closePath(); ctx.fill();
-      if (royal) { ctx.fillStyle = GOLD; E(ctx, -L * 0.2, -Hh - dh * 0.92, 3.2, 3.2); }
       if (T >= 1) { // belly fin
         const d = [0, 5, 7, 10][T];
         ctx.fillStyle = OD; ctx.beginPath(); ctx.moveTo(-L * 0.3, Hh * 0.7); ctx.quadraticCurveTo(-L * 0.25, Hh + d * 1.2, L * 0.08, Hh * 0.75); ctx.closePath(); ctx.fill();
