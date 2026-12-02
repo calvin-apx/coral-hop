@@ -2017,6 +2017,64 @@
       return [L * 0.35, -Hh - 1];
     },
 
+    // Pajama cardinalfish, flat style, side view: a tall round fish in three
+    // parts, a lime face, a dark belt and a pale back half. Baby: a little pale
+    // fish with a lime face. Juvenile: the dark belt across its middle. Adult:
+    // orange polka dots on its back half. Royal: a crown.
+    pajama(ctx, f, P, t, o) {
+      const T = Math.max(0, Math.min(3, f.tier != null ? f.tier : f.grow));
+      const L = [11, 13.5, 15.5, 17][T], Hh = [9, 10.5, 12, 13][T];
+      const PALE = '#f3efe6', LIME = '#c9e266', BELT = '#5b4040', DOT = '#ff7a45', FIN = '#dcd5c6', INK = '#2b2440', WH = '#ffffff';
+      const wag = Math.sin(t * 6) * 0.2;
+
+      const tw = [6, 8, 9, 10][T], th = [6, 8, 9, 10][T]; // tail: a small fork
+      ctx.save(); ctx.translate(-L + 2, 0); ctx.rotate(wag); ctx.fillStyle = FIN;
+      ctx.beginPath(); ctx.moveTo(2, -2.5); ctx.quadraticCurveTo(-tw * 0.4, -th * 0.5, -tw, -th); ctx.quadraticCurveTo(-tw * 0.75, 0, -tw, th);
+      ctx.quadraticCurveTo(-tw * 0.4, th * 0.5, 2, 2.5); ctx.closePath(); ctx.fill();
+      ctx.restore();
+
+      ctx.fillStyle = FIN; // two rounded back fins and a belly fin
+      const fin = (x0, x1, h) => { ctx.beginPath(); ctx.moveTo(x0, -Hh * 0.7); ctx.quadraticCurveTo(x0 + (x1 - x0) * 0.2, -Hh - h * 1.2, (x0 + x1) / 2, -Hh - h); ctx.quadraticCurveTo(x1, -Hh - h * 0.8, x1, -Hh * 0.6); ctx.closePath(); ctx.fill(); };
+      fin(-L * 0.05, L * 0.4, [3, 5.5, 6.5, 7][T]); fin(-L * 0.7, -L * 0.15, [2, 4.5, 5.5, 6][T]);
+      ctx.beginPath(); ctx.moveTo(L * 0.1, Hh * 0.8); ctx.quadraticCurveTo(-L * 0.25, Hh + [3, 5, 6, 6.5][T], -L * 0.55, Hh * 0.6); ctx.closePath(); ctx.fill();
+
+      const body = () => { ctx.beginPath(); ctx.ellipse(0, 0, L, Hh, 0, 0, TAU); };
+      ctx.fillStyle = PALE; body(); ctx.fill();
+      ctx.save(); body(); ctx.clip();
+      ctx.fillStyle = LIME; E(ctx, L * 1.05, -Hh * 0.05, L * 0.75, Hh * 1.3); // the lime face
+      if (T >= 1) { // the dark belt across the middle
+        ctx.fillStyle = BELT; ctx.beginPath();
+        ctx.moveTo(-L * 0.12, -Hh * 1.2); ctx.quadraticCurveTo(-L * 0.24, 0, -L * 0.12, Hh * 1.2);
+        ctx.lineTo(L * 0.26, Hh * 1.2); ctx.quadraticCurveTo(L * 0.14, 0, L * 0.26, -Hh * 1.2); ctx.closePath(); ctx.fill();
+      }
+      if (T >= 2) { ctx.fillStyle = DOT; [[-0.4, -0.5], [-0.62, -0.05], [-0.42, 0.45], [-0.8, 0.4], [-0.82, -0.42], [-0.3, 0.02]].forEach(([x, y]) => E(ctx, L * x, Hh * y, 1.5, 1.5)); } // orange polka dots
+      ctx.restore();
+
+      ctx.fillStyle = '#a9c94a'; // side fin, on the lime face
+      ctx.save(); ctx.translate(L * 0.52, Hh * 0.62); ctx.rotate(0.55 + Math.sin(t * 7) * 0.25);
+      E(ctx, -3, 0, [3, 3.6, 4.2, 4.6][T], [1.9, 2.3, 2.6, 2.8][T]); ctx.restore();
+
+      if (T === 3 && !(o.style && o.style.hat)) { // a small plain crown (a hat replaces it)
+        ctx.save(); ctx.translate(L * 0.55, -Hh * 0.88); ctx.rotate(0.45);
+        ctx.fillStyle = '#ffc83d';
+        ctx.beginPath(); ctx.moveTo(-5, 1); ctx.lineTo(-5.6, -5.5); ctx.lineTo(-2.5, -2.5); ctx.lineTo(0, -6.8); ctx.lineTo(2.5, -2.5); ctx.lineTo(5.6, -5.5); ctx.lineTo(5, 1); ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
+      const ex = L * [0.56, 0.58, 0.6, 0.6][T], ey = -Hh * 0.18, er = 2.3, blink = (t % 3.4) < 0.12 ? 0.15 : 1; // one eye
+      if (o.dead) {
+        ctx.strokeStyle = INK; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(ex - 2, ey - 2); ctx.lineTo(ex + 2, ey + 2); ctx.moveTo(ex + 2, ey - 2); ctx.lineTo(ex - 2, ey + 2); ctx.stroke();
+      } else {
+        ctx.fillStyle = INK; E(ctx, ex, ey, er, er * 1.15 * blink);
+        if (blink === 1) { ctx.fillStyle = WH; E(ctx, ex + er * 0.3, ey - er * 0.38, er * 0.32, er * 0.32); }
+        ctx.strokeStyle = INK; ctx.lineWidth = 1.2; ctx.lineCap = 'round'; // a little smile
+        ctx.beginPath(); ctx.arc(L * 0.88, Hh * 0.22, 1.5, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(255,110,140,0.5)'; E(ctx, ex - 0.5, ey + er + 3, 1.7, 1.2); // cheek
+      lastFace = [ex, ey, 0, 1, true];
+      return [L * 0.45, -Hh - 1];
+    },
+
     octopus(ctx, f, P, t, o) {
       const g = f.grow, n = 6 + (g >= 2 ? 2 : 0);
       ctx.lineCap = 'round'; ctx.lineWidth = 5;
