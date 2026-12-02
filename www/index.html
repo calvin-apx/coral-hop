@@ -315,8 +315,8 @@
   /* The palette is pastel, picked to sit with the reef's corals: lilac leads,
      with pink, mint, peach and sky as supporting colours. */
   :root {
-    --bg: #f6f2ff; --card: #ffffff; --ink: #2d2a45; --muted: #8f8ba8; --faint: #cdc8e4;
-    --line: rgba(80, 70, 140, 0.13); --fill: #ece7ff; --accent: #8b7bf7;
+    --bg: #f6f2ff; --card: #ffffff; --ink: #2d2a45; --muted: #6e6a8a; --faint: #cdc8e4;
+    --line: rgba(80, 70, 140, 0.13); --fill: #ece7ff; --accent: #6a5ae2;
     --pink: #ff8fb1; --pink-soft: #ffe6ef; --pink-ink: #d9457f;
     --mint-soft: #dff7ef; --peach-soft: #ffeede; --sky-soft: #e3f3ff;
     --good: #35c29b; --warn: #f58a4b; --bad: #f0577c;
@@ -333,6 +333,25 @@
   #pets-btn .pearl { background: #ffcf6b; }
   #account, #pets-btn, #fight-btn { box-shadow: 0 2px 12px rgba(80, 70, 140, 0.16); }
   #fight-btn { color: var(--accent); }
+
+  /* one top bar over the game: back to the map on the left, pearls on the right.
+     The account lives in Shell House on the map. It spans the canvas column, not the window. */
+  #account { display: none !important; }
+  #topbar { position: fixed; z-index: 5; top: calc(env(safe-area-inset-top, 0px) + 12px); left: 50%; transform: translateX(-50%);
+    width: min(100vw, 75vh); box-sizing: border-box; padding: 0 14px; display: flex; justify-content: space-between; align-items: center; pointer-events: none; }
+  #topbar > button { position: static; transform: none; pointer-events: auto; box-sizing: border-box; height: 44px; min-width: 44px; margin: 0;
+    padding: 0 16px 0 12px; display: flex; align-items: center; gap: 6px; border-radius: 999px; font-size: 16px; font-weight: 600; color: var(--ink); }
+  #topbar #fight-btn svg { width: 18px; height: 18px; flex: none; }
+  #topbar #pets-btn { padding: 0 16px 0 14px; gap: 8px; }
+  #topbar #pets-btn .pearl { width: 14px; height: 14px; background: radial-gradient(circle at 35% 35%, #fff 0 22%, #ffcf6b 24%); }
+
+  /* the result card's buttons: real buttons laid over the card drawn on the canvas (game.js placeActions) */
+  #result-actions { position: fixed; z-index: 5; display: none; gap: 10px; }
+  body.result-on #result-actions { display: flex; }
+  body.map-open #result-actions, body.pets-open #result-actions, body.evo-open #result-actions, body.auth-open #result-actions, body.lobby-open #result-actions { display: none; }
+  #result-actions .btn { width: auto; height: 48px; margin: 0; padding: 0 12px; font-size: 16px; white-space: nowrap; }
+  #res-map { flex: 0 0 36%; background: var(--fill); color: var(--accent); }
+  #res-again { flex: 1; }
 
   /* buttons */
   .btn { border-radius: 14px; font-weight: 600; font-size: 17px; }
@@ -374,6 +393,13 @@
   #pets-msg { color: var(--good); }
   .tile { border-radius: 14px; background: var(--card); color: var(--ink); font-weight: 500; }
   .tile.locked { color: var(--faint); }
+  #pets-grid { grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  #pets-grid .tile { font-size: 12px; padding: 6px 0 8px; min-height: 76px; }
+  #pets-grid .tile.locked { background: rgba(255, 255, 255, 0.55); }
+  #pet-line .slot { font-size: 12px; }
+  #pet-status { display: flex; align-items: center; justify-content: center; gap: 8px; height: 50px; margin: 0 0 10px; border-radius: 14px;
+    background: var(--mint-soft); color: #1b7a60; font-size: 16px; font-weight: 600; }
+  #pet-status svg { width: 18px; height: 18px; flex: none; }
   .tile.viewing { border-color: var(--accent); }
   .tile.selected { background: var(--pink-soft); }
   .tile small { color: var(--muted); }
@@ -402,7 +428,10 @@
   #lobby-chat p.mine b { color: var(--good); }
 
   /* pop-ups: first egg and evolution, shown as a white card */
-  body.egg-open #egg { background: rgba(0, 0, 0, 0.45); }
+  /* the first egg comes before anything else: on its own, on the app's pastel background, with the map out of sight until it hatches */
+  body.egg-open #egg { background: var(--bg); }
+  body.egg-open #topbar { opacity: 0; pointer-events: none; }
+  #egg .evo-box { box-shadow: 0 10px 30px rgba(80, 70, 140, 0.12); }
   .evo-box { width: min(88vw, 340px); padding: 26px 22px 18px; border-radius: 26px; background: var(--card); color: var(--ink); box-shadow: 0 18px 50px rgba(0, 0, 0, 0.25); }
   #egg-title, #evo-title { font-size: 22px; font-weight: 700; color: var(--ink); }
   #egg-sub, #evo-sub { color: var(--muted); }
@@ -461,9 +490,15 @@
   <span class="name" id="account-name">Guest</span>
 </button>
 
-<button id="pets-btn" type="button"><span class="pearl"></span><span id="pets-label">Pets</span></button>
+<div id="topbar">
+  <button id="fight-btn" type="button" aria-label="Back to the map"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span id="fight-label">Map</span></button>
+  <button id="pets-btn" type="button"><span class="pearl" aria-hidden="true"></span><span id="pets-label">0</span></button>
+</div>
 
-<button id="fight-btn" type="button"><span id="fight-label">Mode</span></button>
+<div id="result-actions">
+  <button class="btn" id="res-map" type="button">Map</button>
+  <button class="btn use" id="res-again" type="button">Swim again</button>
+</div>
 
 <div id="lobby" role="dialog" aria-modal="true" aria-labelledby="lobby-title">
   <div id="lobby-panel">
@@ -512,9 +547,9 @@
   </div>
 </div>
 
-<div id="pets" role="dialog" aria-modal="true" aria-label="Your pets">
+<div id="pets" role="dialog" aria-modal="true" aria-label="Pet Nursery">
   <div id="pets-panel">
-    <div class="pets-head"><h1>Your pets</h1><button id="pets-close" type="button">Done</button></div>
+    <div class="pets-head"><h1>Pet Nursery</h1><button id="pets-close" type="button">Done</button></div>
     <p id="pets-count"></p>
     <canvas id="pet-big"></canvas>
     <h2 id="pet-name"></h2>
@@ -523,6 +558,7 @@
     <p id="pet-progress"></p>
     <div class="bar"><div id="pet-bar-fill"></div><div id="pet-bar-text"></div></div>
     <button class="btn use" id="pet-use" type="button"></button>
+    <div id="pet-status" class="hidden" role="status"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Swimming with you</div>
     <button class="btn egg" id="pet-hatch" type="button"></button>
     <div id="pets-msg" role="status"></div>
     <div id="pets-grid"></div>

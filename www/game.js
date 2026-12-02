@@ -21,13 +21,17 @@
     canvas.width = Math.round(cssW * dpr);
     canvas.height = Math.round(cssH * dpr);
     scale = canvas.height / H;
-    // The result card sits just below the buttons over the game; on short
-    // screens those buttons reach further down the play field.
-    const pill = document.getElementById('fight-btn');
-    const below = pill ? (pill.getBoundingClientRect().bottom + 10) * H / cssH : 0;
-    cardTop = Math.round(Math.min(280, Math.max(150, below)));
+    // Where the canvas sits on the page, so real buttons can be laid over the result card.
+    const rect = canvas.getBoundingClientRect();
+    view = { x: rect.left, y: rect.top, k: cssH / H };
+    // The result card sits just below the top bar over the game; it must never
+    // slide under the bar, even on short screens.
+    const bar = document.getElementById('topbar');
+    const below = bar ? (bar.getBoundingClientRect().bottom + 12) * H / cssH : 0;
+    cardTop = Math.round(Math.min(200, Math.max(130, below)));
+    lastActions = '';
   }
-  let cardTop = 150;
+  let cardTop = 150, view = { x: 0, y: 0, k: 1 }, lastActions = '';
   window.addEventListener('resize', resize);
   resize();
 
@@ -483,9 +487,20 @@
       if (match && Online.enabled) openLobby(); else begin();
     } else if (state === PLAY) {
       pulse();
-    } else if (state === DEAD && !evoPending && time - deadAt > 0.6 && (!match || (match.over && time - match.endedAt > 0.8))) {
-      if (match && match.online && room && Online.inRoom) returnToLobby(); else reset();
+    } else if (resultReady()) {
+      again(false);
     }
+  }
+  // The result card's buttons (and a tap on the game) wait until the card has
+  // landed and the fight is decided.
+  function resultReady() {
+    return state === DEAD && !evoPending && time - deadAt > 0.6 && (!match || (match.over && time - match.endedAt > 0.8));
+  }
+  // "Swim again" / "Rematch" / "Back to lobby". From the button, a solo swim starts straight away.
+  function again(fromButton) {
+    if (match && match.online && room && Online.inRoom) { returnToLobby(); return; }
+    reset();
+    if (fromButton && !match) begin();
   }
   function begin() {
     state = PLAY;
@@ -527,6 +542,7 @@
     if (score > best) { best = score; newBest = true; saveBest(); }
     if (newBest && !match && window.Celebrate) window.Celebrate.play(); // a solo new best gets confetti
     runResult = window.Pets.recordRun(score, runPearls);
+    try { localStorage.setItem('jd_ran', '1'); } catch (e) {} // sign-in is offered after the first run (auth.js)
     if (runResult.evolved) {
       // The reveal waits a moment so the crash can be seen. Until it shows, a
       // tap must not start the next run, or the reveal would cover it.
@@ -760,10 +776,10 @@
       ctx.restore();
     }
     if (state === READY) {
-      ctx.fillStyle = '#fff';
+      ctx.fillStyle = INK;
       const up = (window.Pets.current().style || {}).hat ? 12 : 0; // clear a hat
       ctx.beginPath(); ctx.moveTo(JELLY_X - 6, jelly.y - 40 - up); ctx.lineTo(JELLY_X + 6, jelly.y - 40 - up); ctx.lineTo(JELLY_X, jelly.y - 32 - up); ctx.closePath(); ctx.fill();
-      text('YOU', JELLY_X, jelly.y - 50 - up, 11, '#fff');
+      text('YOU', JELLY_X, jelly.y - 50 - up, 11, INK);
     }
   }
 
@@ -794,50 +810,63 @@
     ctx.fillStyle = color || '#1c1c1e';
     ctx.fillText(str, x, y);
   }
-  function text(str, x, y, size, color, weight) {
-    ctx.font = `${weight || 800} ${size}px ${FONT}`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.lineJoin = 'round';
-    ctx.lineWidth = Math.max(3, size * 0.16);
-    ctx.strokeStyle = 'rgba(18,58,92,0.85)';
-    ctx.strokeText(str, x, y);
-    ctx.fillStyle = color || '#fff';
-    ctx.fillText(str, x, y);
+  // Words drawn straight onto the water: flat ink, no outline, like the map header.
+  const INK = '#2d2a45', ACCENT = '#6a5ae2', MUTED = '#6e6a8a', GOOD = '#1b7a60';
+  function text(str, x, y, size, color, weight) { plain(str, x, y, size, color || INK, weight || 700); }
+  // A flat white pill with a word on it (the ready screen's call to action).
+  function pill(str, x, y, size, color) {
+    ctx.font = `700 ${size}px ${FONT}`;
+    const w = ctx.measureText(str).width + size * 2.2, h = size * 2.3;
+    ctx.fillStyle = '#ffffff'; roundRect(x - w / 2, y - h / 2, w, h, h / 2); ctx.fill();
+    plain(str, x, y + 1, size, color, 700);
+  }
+  function pearlIcon(x, y) {
+    ctx.fillStyle = '#ffcf6b'; ctx.beginPath(); ctx.arc(x, y, 6.5, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(x - 2, y - 2, 2.2, 0, TAU); ctx.fill();
+  }
+
+  // The result card's two real buttons, laid over the canvas card (index.html #result-actions).
+  function placeActions(show, x, y, w, h, primary) {
+    const key = show ? [x, y, w, h, primary].join() : '';
+    if (key === lastActions) return;
+    lastActions = key;
+    document.body.classList.toggle('result-on', !!show);
+    if (!show) return;
+    const box = document.getElementById('result-actions');
+    box.style.left = (view.x + x * view.k) + 'px';
+    box.style.top = (view.y + y * view.k) + 'px';
+    box.style.width = (w * view.k) + 'px';
+    document.getElementById('res-again').textContent = primary;
   }
 
   function drawHUD() {
     const cx = W / 2;
+    if (state !== DEAD) placeActions(false);
     if (state === PLAY) {
-      text(String(score), cx, 74, 54, '#fff');
+      text(String(score), cx, 74, 54, INK);
       if (match) {
         let line;
         if (mode === 'team') { const t = teamTotals(); line = 'Your team ' + t.us + '  ·  Rivals ' + t.them; }
         else if (mode === 'duel') { const b = match.bots[0]; line = b.name + ': ' + b.score + (b.alive && !b.gone ? '' : ' · out'); }
         else line = 'Still swimming: ' + (1 + match.bots.filter((b) => b.alive).length) + ' of ' + (match.bots.length + 1);
-        text(line, cx, 114, 14, '#ffe9a8', 700);
+        text(line, cx, 114, 14, INK, 600);
       }
     } else if (state === READY) {
-      text('Jelly Drift', cx, 190, 46, '#ffd0f4');
-      text(match && Online.enabled && MODES[mode].online ? MODES[mode].online : MODES[mode].blurb, cx, 228, match ? 14 : 16, match ? '#ffe9a8' : '#c9f4ff', match ? 700 : 600);
+      // No big title here: the map header already names the game. Just what
+      // kind of swim this is, the pet, and one clear call to action.
+      if (!match) text('Solo swim', cx, 200, 22, INK, 700);
+      else text(Online.enabled && MODES[mode].online ? MODES[mode].online : MODES[mode].blurb, cx, 200, 15, INK, 600);
       if (net && net.phase === 'count') {
-        text(String(Math.max(1, Math.ceil((net.startAt - Online.now()) / 1000))), cx, H * 0.66 - 6, 54, '#fff');
-        text('Against ' + net.real + ' player' + (net.real === 1 ? '' : 's'), cx, H * 0.66 + 40, 16, '#ffe9a8', 700);
+        text(String(Math.max(1, Math.ceil((net.startAt - Online.now()) / 1000))), cx, H * 0.66 - 6, 54, INK);
+        text('Against ' + net.real + ' player' + (net.real === 1 ? '' : 's'), cx, H * 0.66 + 40, 16, INK, 600);
       } else {
-        const a = 0.6 + 0.4 * Math.sin(time * 4);
-        ctx.globalAlpha = a;
-        text(!match ? 'Tap to swim' : Online.enabled ? 'Tap to enter the lobby' : 'Tap to fight', cx, H * 0.66, 24, '#fff');
-        ctx.globalAlpha = 1;
-        text('Slip through the coral · grab pearls for +2', cx, H * 0.66 + 34, 13, '#c9f4ff', 600);
-        if (best > 0) text('Best ' + best, cx, H * 0.66 + 66, 16, '#ffe9a8', 700);
+        pill(!match ? 'Tap to swim' : Online.enabled ? 'Tap to enter the lobby' : 'Tap to fight', cx, H * 0.66, 19, ACCENT);
+        text('Slip through the coral · grab pearls for +2', cx, H * 0.66 + 46, 13, INK, 500);
+        if (best > 0) text('Best ' + best, cx, H * 0.66 + 72, 15, INK, 700);
       }
     } else {
       const t = Math.min(1, (time - deadAt) * 2.5);
       const py = cardTop + (1 - t) * (1 - t) * -200;
-      // A plain white card with a soft shadow, in the clean iOS manner.
-      ctx.save(); ctx.shadowColor = 'rgba(80,70,140,0.25)'; ctx.shadowBlur = 26; ctx.shadowOffsetY = 8;
-      ctx.fillStyle = '#ffffff'; roundRect(cx - 125, py, 250, 262, 28); ctx.fill();
-      ctx.restore();
       let title = 'Washed up!', detail = newBest ? 'New best!' : '', bonus = 0, waiting = false, note = '';
       if (match) {
         const res = match.result, ord = (n) => n + (['th', 'st', 'nd', 'rd'][n % 10 > 3 || (n % 100 > 10 && n % 100 < 14) ? 0 : n % 10]);
@@ -852,25 +881,44 @@
         if (res && res.note) note = res.note;
       }
       const won = match && match.result && match.result.win;
+      // Lay the card out top to bottom first, so it is as tall as what it holds
+      // and its buttons (48 css px tall) always fit inside it.
+      const CW = 270, btnH = Math.max(40, 48 / view.k);
+      let y = 162;
+      const rows = [];
+      if (detail) { rows.push(['detail', y]); y += 24; }
+      if (runResult) {
+        rows.push(['pearls', y]); y += 24;
+        rows.push(['progress', y]); y += 22;
+        if (note) { rows.push(['note', y]); y += 20; }
+      }
+      const btnY = y + 8, cardH = btnY + btnH + 18;
+      // A plain white card with a soft shadow, in the clean iOS manner.
+      ctx.save(); ctx.shadowColor = 'rgba(80,70,140,0.25)'; ctx.shadowBlur = 26; ctx.shadowOffsetY = 8;
+      ctx.fillStyle = '#ffffff'; roundRect(cx - CW / 2, py, CW, cardH, 28); ctx.fill();
+      ctx.restore();
       plain(title, cx, py + 40, title.length > 12 ? 23 : 28, won ? '#35c29b' : '#2d2a45', 700);
       // score and best each sit on their own pastel tile
       ctx.fillStyle = '#ece7ff'; roundRect(cx - 107, py + 66, 100, 76, 18); ctx.fill();
       ctx.fillStyle = '#ffe6ef'; roundRect(cx + 7, py + 66, 100, 76, 18); ctx.fill();
-      plain('Score', cx - 57, py + 84, 12, '#8b7bf7', 700);
+      plain('Score', cx - 57, py + 84, 12, ACCENT, 700);
       plain(String(score), cx - 57, py + 115, 36, '#2d2a45', 700);
       plain('Best', cx + 57, py + 84, 12, '#d9457f', 700);
       plain(String(best), cx + 57, py + 115, 36, '#2d2a45', 700);
-      if (detail) plain(detail, cx, py + 162, 14, '#35c29b', 600);
-      if (runResult) {
-        plain('+' + (runPearls + bonus) + ' pearl' + (runPearls + bonus === 1 ? '' : 's') + (bonus ? ' (win bonus +' + bonus + ')' : ''), cx, py + 184, 14, '#f58a4b', 600);
-        if (note) text(note, cx, py + 280, 12, '#fff', 600);
-        plain(runResult.evolved ? 'Something is happening…' : runResult.text, cx, py + 206, 13, runResult.passed ? '#35c29b' : '#8f8ba8', 500);
+      for (const [kind, ry] of rows) {
+        if (kind === 'detail') plain(detail, cx, py + ry, 14, won || newBest ? GOOD : INK, 600);
+        else if (kind === 'pearls') {
+          const str = '+' + (runPearls + bonus) + ' pearl' + (runPearls + bonus === 1 ? '' : 's') + (bonus ? ' (win bonus +' + bonus + ')' : '');
+          ctx.font = `600 14px ${FONT}`;
+          const w = ctx.measureText(str).width;
+          pearlIcon(cx - w / 2 - 5, py + ry);
+          plain(str, cx + 6, py + ry, 14, INK, 600);
+        } else if (kind === 'progress') plain(runResult.evolved ? 'Something is happening…' : runResult.text, cx, py + ry, 13, runResult.passed ? GOOD : MUTED, 500);
+        else plain(note, cx, py + ry, 12, MUTED, 500);
       }
-      if (time - deadAt > 0.6 && !waiting && !evoPending) {
-        ctx.globalAlpha = 0.65 + 0.35 * Math.sin(time * 4);
-        plain(!match ? 'Tap to try again' : match.online ? 'Tap to go back to the lobby' : 'Tap for a rematch', cx, py + 238, 16, '#8b7bf7', 700);
-        ctx.globalAlpha = 1;
-      }
+      // the buttons appear once the card has landed and the fight is decided
+      placeActions(t >= 1 && !waiting && resultReady(), cx - CW / 2 + 18, py + btnY, CW - 36, btnH,
+        !match ? 'Swim again' : match.online ? 'Back to lobby' : 'Rematch');
     }
   }
 
@@ -916,10 +964,13 @@
   // The reef map (map.js) is where a way to play is chosen.
   const $ = (id) => document.getElementById(id);
   function renderFightMenu() {
-    $('fight-label').textContent = 'Map · ' + MODES[mode].label;
+    $('fight-label').textContent = 'Map';
     if (window.ReefMap) window.ReefMap.render();
   }
   $('fight-btn').addEventListener('click', () => window.ReefMap.open());
+  // The result card's buttons. "Map" leaves an online room too (reset does that).
+  $('res-again').addEventListener('click', () => { if (resultReady()) { audio(); again(true); } });
+  $('res-map').addEventListener('click', () => { if (resultReady()) { reset(); window.ReefMap.open(); } });
   window.Game = { setMode, get mode() { return mode; }, get fights() { return fights; } };
 
   // Once we know real-player fights are on, clear the computer rivals off the start screen.

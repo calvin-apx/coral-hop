@@ -94,22 +94,28 @@
   let viewing = 0, raf = 0;
 
   function renderButton() {
-    $('pets-label').textContent = `Pets · ${s.pearls} pearl${s.pearls === 1 ? '' : 's'}`;
+    $('pets-label').textContent = s.pearls;
+    $('pets-btn').setAttribute('aria-label', `${s.pearls} pearl${s.pearls === 1 ? '' : 's'} · open the Pet Nursery`);
   }
 
   function renderGrid() {
     const grid = $('pets-grid');
     grid.textContent = '';
-    for (const sp of C.SPECIES) {
+    // the pets you own come first, then the ones still to discover
+    const order = C.SPECIES.filter((sp) => s.owned[sp.id]).concat(C.SPECIES.filter((sp) => !s.owned[sp.id]));
+    for (const sp of order) {
       const pet = s.owned[sp.id];
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'tile' + (pet ? '' : ' locked') + (sp.id === s.selected ? ' selected' : '') + (sp.id === viewing ? ' viewing' : '');
       const cv = document.createElement('canvas');
-      const label = document.createElement('span');
-      label.textContent = pet ? nameOf(sp.id, pet.stage) : '???';
-      b.append(cv, label);
-      b.setAttribute('aria-label', pet ? label.textContent : 'Undiscovered pet');
+      b.append(cv);
+      if (pet) { // an undiscovered pet is just its silhouette, no label
+        const label = document.createElement('span');
+        label.textContent = nameOf(sp.id, pet.stage);
+        b.append(label);
+      }
+      b.setAttribute('aria-label', pet ? nameOf(sp.id, pet.stage) : 'Undiscovered pet');
       b.addEventListener('click', () => {
         if (!s.owned[sp.id]) { msg('Hatch an egg to discover this pet.'); return; }
         viewing = sp.id; msg(''); render();
@@ -139,7 +145,8 @@
       slot.className = 'slot' + (st === pet.stage ? ' now' : '');
       const cv = document.createElement('canvas');
       const label = document.createElement('span');
-      label.textContent = unknown ? '???' : nameOf(viewing, st);
+      label.textContent = unknown ? '' : nameOf(viewing, st);
+      if (unknown) slot.setAttribute('aria-label', 'Next form: still a mystery');
       slot.append(cv, label);
       line.append(slot);
       C.renderTo(cv, sp, st, { size: 46, silhouette: unknown, style: st === pet.stage ? pet.style : null }); // the current form wears its Style Shop look
@@ -147,9 +154,11 @@
     }
     line.scrollLeft = line.scrollWidth;
 
-    const use = $('pet-use');
-    use.disabled = viewing === s.selected;
-    use.textContent = viewing === s.selected ? 'Swimming with you' : 'Swim with ' + nameOf(viewing, pet.stage);
+    // the pet you already swim with gets a status label, not a disabled button
+    const use = $('pet-use'), mine = viewing === s.selected;
+    use.classList.toggle('hidden', mine);
+    $('pet-status').classList.toggle('hidden', !mine);
+    use.textContent = 'Swim with ' + nameOf(viewing, pet.stage);
 
     const left = unowned().length, egg = $('pet-hatch');
     egg.disabled = !left || s.pearls < eggCost();

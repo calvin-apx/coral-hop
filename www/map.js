@@ -10,7 +10,10 @@
   const $ = (id) => document.getElementById(id);
 
   const W = 320;     // the path is laid out in a 320 px wide column, centred
-  const STEP = 144; // distance between steps: a step's subtitle must clear the next disc and its "current" ring
+  // Distance between steps. A step is ~128 px tall from 40 px above its centre
+  // (disc, name pill, subtitle), and the next step's "current" ring reaches 49 px
+  // above its centre, so anything under ~145 hides the subtitle.
+  const STEP = 152;
   const TOP = 64;    // first step's centre, from the top of the path
 
   // face / base: each step is a flat pastel button standing on a darker edge.
@@ -64,7 +67,7 @@
 
   function build() {
     const path = $('map-path');
-    path.style.height = (TOP + (SPOTS.length - 1) * STEP + 120) + 'px';
+    path.style.height = (TOP + (SPOTS.length - 1) * STEP + 150) + 'px';
 
     // The trail: little dots laid along the curve, which pop in one by one.
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -99,7 +102,7 @@
     });
 
     const end = document.createElement('p');
-    end.className = 'map-build'; end.style.top = (TOP + (SPOTS.length - 1) * STEP + 86) + 'px';
+    end.className = 'map-build'; end.style.top = (TOP + (SPOTS.length - 1) * STEP + 112) + 'px'; // clear of the last step's subtitle
     end.textContent = 'build ' + (window.JELLY_VERSION || '?');
     path.append(end);
 
@@ -166,6 +169,8 @@
     const sc = $('map-scroll');
     sc.scrollTop = Math.max(0, posOf(cur).y + 110 - sc.clientHeight / 2);
     cancelAnimationFrame(raf); raf = requestAnimationFrame(animate);
+    // back on the map after a first swim: the moment to offer sign-in (never on launch, never over the egg)
+    if (window.JellyAuth) window.JellyAuth.maybeAsk();
   }
   function close() {
     document.body.classList.remove('map-open');

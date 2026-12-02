@@ -1,8 +1,10 @@
 /* Jelly Drift — sign-in.
  *
  * Standard mobile-game pattern: social sign-in (Google / Facebook, plus Apple on
- * iOS) with a "Play as guest" escape hatch, asked once on first launch and
- * reachable later from the account chip.
+ * iOS) with a "Play as guest" escape hatch. A new player is not asked on
+ * launch: the egg and the map come first, and the sheet is offered once the
+ * player is back on the map after their first run (see maybeAsk). It is always
+ * reachable from Shell House on the map.
  *
  * In the installed phone app the buttons call the native Firebase
  * Authentication plugin (@capacitor-firebase/authentication) through the
@@ -84,6 +86,16 @@
   }
   function close() { document.body.classList.remove('auth-open'); }
 
+  // Offer sign-in to a player who has no session yet, but only after they have
+  // swum once, and never on top of the egg or another screen.
+  function maybeAsk() {
+    if (session) return;
+    let ran = false;
+    try { ran = !!localStorage.getItem('jd_ran'); } catch (e) {}
+    if (!ran || /(egg|evo|pets|style|lobby|auth)-open/.test(document.body.className)) return;
+    open();
+  }
+
   function busy(on) {
     for (const b of document.querySelectorAll('#auth .btn')) b.disabled = on;
   }
@@ -153,7 +165,7 @@
         session = null;
       }
       save(); renderChip();
-      if (!session) open();
+      if (!session) maybeAsk();
     } catch (e) { console.warn('[auth] could not read current user:', e); }
   }
 
@@ -173,7 +185,6 @@
 
   load();
   renderChip();
-  if (!session) open();
   reconcile();
   // Web version: pick up the account Firebase remembers from last time.
   if (!isNative && window.JellyFirebase) {
@@ -192,6 +203,6 @@
   window.JellyAuth = {
     get session() { return session; },
     get isOpen() { return document.body.classList.contains('auth-open'); },
-    open, close,
+    open, close, maybeAsk,
   };
 })();

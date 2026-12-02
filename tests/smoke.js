@@ -121,15 +121,18 @@ function check(cond, what) { if (!cond) throw new Error(what); }
   await run('localStorage.clear();');
   await go(base + '/');
 
-  await step('first launch: sign-in sheet and egg', async () => {
+  await step('first launch: the egg alone, no sign-in sheet', async () => {
     const r = await run(`return { body: document.body.className, online: Online.enabled, ver: window.JELLY_VERSION };`);
-    check(/egg-open/.test(r.body) && /auth-open/.test(r.body) && /map-open/.test(r.body), 'expected map, egg and sign-in open, got "' + r.body + '"');
+    check(/egg-open/.test(r.body) && !/auth-open/.test(r.body), 'expected the egg and no sign-in sheet, got "' + r.body + '"');
     check(!r.online, 'Firebase should be blocked in the test');
-    await run(`document.getElementById('btn-guest').click(); document.getElementById('egg-hatch').click();
+    await run(`document.getElementById('egg-hatch').click();
       await __until(() => !document.getElementById('egg-ok').classList.contains('hidden')); document.getElementById('egg-ok').click();`);
     const s = await run(`return { body: document.body.className, save: JSON.parse(localStorage.jd_pets) };`);
     check(s.body === 'map-open', 'after hatching only the map should be open, got "' + s.body + '"');
     check(Object.keys(s.save.owned).length === 1, 'one pet should be saved');
+    const asked = await run(`localStorage.jd_ran = '1'; ReefMap.open(); const on = document.body.classList.contains('auth-open');
+      document.getElementById('btn-guest').click(); return on;`);
+    check(asked, 'after the first run, opening the map should offer sign-in');
     return 'build ' + r.ver;
   });
 
@@ -155,6 +158,23 @@ function check(cond, what) { if (!cond) throw new Error(what); }
     check(r.after === 0, 'a tap after the result card should start a new run');
     check(r.best >= r.score, 'best score should be saved');
     return 'score ' + r.score;
+  });
+
+  await step('result card: Swim again and Map buttons, clear of the top bar', async () => {
+    const r = await run(`const J = __jelly;
+      J.press(); await __until(() => J.state === 2);
+      await __until(() => document.body.classList.contains('result-on'), 5000);
+      const box = document.getElementById('result-actions').getBoundingClientRect();
+      const bar = document.getElementById('topbar').getBoundingClientRect();
+      document.getElementById('res-again').click(); const again = J.state;
+      await __until(() => J.state === 2); await __until(() => document.body.classList.contains('result-on'), 5000);
+      document.getElementById('res-map').click();
+      const map = document.body.classList.contains('map-open'); ReefMap.close();
+      return { again, h: box.height, gap: box.top - bar.bottom, map };`);
+    check(r.again === 1, '"Swim again" should start a run straight away');
+    check(r.h >= 44, 'result buttons should be at least 44px tall, got ' + r.h);
+    check(r.gap > 0, 'the top bar should never cover the result card');
+    check(r.map, '"Map" should open the map');
   });
 
   await step('Style Shop: buy, wear, not enough pearls', async () => {
