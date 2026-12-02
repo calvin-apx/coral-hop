@@ -286,19 +286,22 @@
   #egg-shell.cracking { animation: egg-crack 0.14s linear infinite; }
   @keyframes egg-wobble { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(6deg); } }
   @keyframes egg-crack { 0%, 100% { transform: rotate(-9deg) scale(1.04); } 50% { transform: rotate(9deg) scale(1.04); } }
-  #egg-stage { position: relative; width: 180px; height: 180px; margin: 0 auto; border-radius: 50%; overflow: hidden; background: #e3f3ff; }
-  #egg-stage video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .vid-stage { position: relative; width: 180px; height: 180px; margin: 0 auto; border-radius: 50%; overflow: hidden; background: #e3f3ff; }
+  .vid-stage video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   #egg-canvas { position: relative; width: 180px; height: 180px; margin: 0 auto; }
-  #egg-stage.playing #egg-canvas { background: transparent; } /* the pet sits on the video's empty last frames */
+  .vid-stage.playing canvas { background: transparent !important; } /* the pet sits on the video's empty last frames */
   #egg-canvas.pop { animation: pop 0.6s cubic-bezier(.2,1.6,.4,1); }
   #egg-title { margin: 8px 0 6px; font-size: 24px; color: #ffd0f4; }
   #egg-sub { margin: 0 0 20px; min-height: 36px; font-size: 14px; line-height: 1.35; color: #c9f4ff; }
 
   /* ---------- evolution reveal ---------- */
   .evo-box { width: min(100vw, 420px); padding: 20px; box-sizing: border-box; text-align: center; color: #fff; }
-  #evo-canvas { width: 180px; height: 180px; margin: 0 auto; } /* canvases are blocks, so centre them by margin */
-  #evo-canvas.charging { animation: charge 0.38s ease-in-out infinite alternate; }
-  #evo-canvas.revealed { animation: pop 0.6s cubic-bezier(.2,1.6,.4,1); }
+  #evo-canvas { position: relative; width: 180px; height: 180px; margin: 0 auto; } /* canvases are blocks, so centre them by margin */
+  /* evolution: the pet pulses and pops by size only, no white flash */
+  #evo-canvas.charging { animation: charge-soft 0.38s ease-in-out infinite alternate; }
+  #evo-canvas.revealed { animation: pop-soft 0.6s cubic-bezier(.2,1.6,.4,1); }
+  @keyframes charge-soft { from { transform: scale(0.94); } to { transform: scale(1.06); } }
+  @keyframes pop-soft { from { transform: scale(0.4); } to { transform: scale(1); } }
   @keyframes charge { from { filter: brightness(1); transform: scale(0.94); } to { filter: brightness(4) saturate(0); transform: scale(1.06); } }
   @keyframes pop { from { filter: brightness(5); transform: scale(0.4); } to { filter: brightness(1); transform: scale(1); } }
   #evo-title { margin: 8px 0 4px; font-size: 22px; color: #ffd0f4; }
@@ -516,7 +519,7 @@
     <div id="egg-shell" aria-hidden="true"></div>
     <!-- the egg as a video (made in animations/), with the pet drawn on top once it hatches;
          if the video can't play, the CSS egg above is used instead -->
-    <div id="egg-stage" class="hidden">
+    <div id="egg-stage" class="vid-stage hidden">
       <video id="egg-idle" muted playsinline loop preload="auto" poster="video/egg-idle.jpg" aria-hidden="true"></video>
       <video id="egg-burst" class="hidden" muted playsinline preload="auto" aria-hidden="true"></video>
       <canvas id="egg-canvas" class="hidden"></canvas>
@@ -530,7 +533,11 @@
 
 <div id="evo" role="dialog" aria-modal="true" aria-labelledby="evo-title">
   <div class="evo-box">
-    <canvas id="evo-canvas"></canvas>
+    <!-- rings and bubbles as a video (made in animations/) behind the pet; skipped if video can't play -->
+    <div id="evo-stage" class="vid-stage">
+      <video id="evo-video" class="hidden" muted playsinline preload="auto" aria-hidden="true"></video>
+      <canvas id="evo-canvas"></canvas>
+    </div>
     <h1 id="evo-title"></h1>
     <p id="evo-sub"></p>
     <button class="btn use hidden" id="evo-ok" type="button">Continue</button>

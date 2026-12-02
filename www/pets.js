@@ -179,6 +179,19 @@
 
   // ---------- evolution reveal ----------
   let evoRaf = 0;
+  // Rings and bubbles behind the pet come from a video (www/video/evolve.mp4, made in animations/);
+  // its burst is at 1.9 s, the same moment the new form is shown. Without video the pet animates alone.
+  function playEvoVideo() {
+    const v = $('evo-video'), stage = $('evo-stage');
+    const off = () => { v.pause(); v.classList.add('hidden'); stage.classList.remove('playing'); };
+    off();
+    if ((window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) || !v.canPlayType('video/mp4')) return;
+    v.onerror = off;
+    v.currentTime = 0;
+    v.classList.remove('hidden'); stage.classList.add('playing'); // the reveal waits on the video from now on
+    const p = v.play();
+    if (p && p.catch) p.catch(off);
+  }
   function showEvolution(ev) {
     const sp = species(ev.id), cv = $('evo-canvas');
     const oldName = nameOf(ev.id, ev.from), newName = nameOf(ev.id, ev.to);
@@ -188,10 +201,12 @@
     $('evo-ok').classList.add('hidden');
     cv.classList.remove('revealed'); cv.classList.add('charging');
     document.body.classList.add('evo-open');
+    playEvoVideo();
     let revealed = false;
     const tick = (now) => {
       const el = now - start;
-      if (!revealed && el > 1900) {
+      const vid = $('evo-stage').classList.contains('playing') ? $('evo-video') : null;
+      if (!revealed && (vid ? vid.currentTime >= 1.9 || vid.ended || el > 4000 : el > 1900)) {
         revealed = true;
         cv.classList.remove('charging'); cv.classList.add('revealed');
         $('evo-title').textContent = `${oldName} evolved into ${newName}!`;
@@ -206,6 +221,7 @@
   }
   function closeEvolution() {
     cancelAnimationFrame(evoRaf);
+    $('evo-video').pause();
     document.body.classList.remove('evo-open');
   }
 
@@ -292,6 +308,7 @@
   // ---------- wire up ----------
   load();
   renderButton();
+  $('evo-video').src = 'video/evolve.mp4'; // small; loaded early so the evolution starts on time
   if (needsFirstEgg) { document.body.classList.add('egg-open'); startEggVideo(); }
   $('pets-btn').addEventListener('click', open);
   $('pets-close').addEventListener('click', close);

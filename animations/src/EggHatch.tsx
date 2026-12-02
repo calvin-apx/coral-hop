@@ -14,7 +14,7 @@ export const BURST_FRAME = 43;
 export const HATCH_FRAMES = 84;
 
 const BASE = -1.25; // y of the bottom of the egg
-const Stage: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+export const Stage: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <AbsoluteFill style={{ backgroundColor: COLORS.bg }}>
     <ThreeCanvas flat width={SIZE} height={SIZE} camera={{ fov: 30, position: [0, 0.15, 7.8] }}>
       <color attach="background" args={[COLORS.bg]} />

@@ -8,6 +8,7 @@ plain JS with no bundler.
 | --- | --- | --- |
 | `EggIdle` (1.3 s loop) | `egg-idle.mp4`, `egg-idle.jpg` (poster) | first-egg pop-up, before the tap |
 | `EggHatch` (2.8 s) | `egg-hatch.mp4` | first-egg pop-up; the shell bursts at frame 43 (`EGG_BURST` in `www/pets.js`) |
+| `Evolve` (3 s) | `evolve.mp4` | evolution pop-up, behind the pet; the burst is at frame 57 = 1.9 s (the reveal in `showEvolution`) |
 
 Look: flat pastel, toon shading with soft steps, no outlines, no glow. Clips are opaque
 480×480 H.264 on the pet-circle colour `#e3f3ff`, so they play everywhere, iOS included,
@@ -20,7 +21,7 @@ node render.mjs EggHatch egg-hatch      # render to out/
 node render.mjs EggHatch egg-hatch --copy   # ...and copy into ../www/video/
 ```
 
-If you change when the shell bursts, update `EGG_BURST` in `www/pets.js` to match.
+If you change when the shell bursts or the evolution burst happens, update the matching time in `www/pets.js`.
 
 Windows tip: if `npm install` fails with long-path errors (ENOENT on `esbuild.exe` or Chrome),
 install in a short folder and link it in: `mklink /J node_modules C:\short\node_modules`.
