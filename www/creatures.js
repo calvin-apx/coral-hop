@@ -2770,6 +2770,71 @@
       return [L * 0.58, -Hh * 0.72 - 1];
     },
 
+    // Tiger pistol shrimp, flat style, side view: a cream shrimp with a fan tail
+    // and a snapping claw. Baby: a small cream shrimp with a little claw.
+    // Juvenile: brown tiger bands across its body and tail. Adult: one huge
+    // snapping claw held out in front. Royal: a crown.
+    pistol(ctx, f, P, t, o) {
+      const T = Math.max(0, Math.min(3, f.tier != null ? f.tier : f.grow));
+      const L = [11, 13.5, 15, 16][T], Hh = [7, 8.5, 9.5, 10][T];
+      const BOD = '#fbe6c4', BODD = '#ecc995', BAND = '#b45f2c', CLAW = '#f2a157', WH = '#ffffff', INK = '#2b2440';
+      const kick = Math.sin(t * 8), wav = Math.sin(t * 2.5) * 0.15;
+      const snap = (t % 2.6) < 0.18 ? 1 : 0; // the claw snaps shut now and then
+
+      ctx.lineCap = 'round'; // short feelers
+      ctx.strokeStyle = BAND; ctx.lineWidth = 1;
+      for (const k of [0, 1]) { ctx.beginPath(); ctx.moveTo(L * 0.85, -Hh * 0.4); ctx.quadraticCurveTo(L * 1.25, -Hh * (1 + k * 0.4), L * (1.4 + k * 0.1), -Hh * (1.35 + k * 0.5) + wav * 4); ctx.stroke(); }
+
+      // tail fan: three rounded paddles, banded once grown
+      ctx.save(); ctx.translate(-L * 0.82, Hh * 0.05);
+      for (const a of [-0.55, 0, 0.55]) { ctx.save(); ctx.rotate(Math.PI + a + Math.sin(t * 5) * 0.08); ctx.fillStyle = BODD; E(ctx, 4.8, 0, 5.2, 2.5); if (T >= 1) { ctx.fillStyle = BAND; E(ctx, 4.2, 0, 1.3, 2.2); } ctx.restore(); }
+      ctx.restore();
+
+      ctx.strokeStyle = BODD; ctx.lineWidth = 1.2; // little walking legs
+      for (let i = 0; i < 5; i++) { const x = L * (0.4 - i * 0.2), sw = (i % 2 ? kick : -kick) * 1; ctx.beginPath(); ctx.moveTo(x, Hh * 0.4); ctx.lineTo(x + 0.8 + sw, Hh * 0.75 + 2.2); ctx.stroke(); }
+
+      const body = () => { ctx.beginPath(); ctx.moveTo(L * 0.9, -Hh * 0.1); ctx.bezierCurveTo(L * 0.75, -Hh * 1.15, -L * 0.35, -Hh * 1.25, -L * 0.85, -Hh * 0.25); ctx.lineTo(-L * 0.85, Hh * 0.3); ctx.bezierCurveTo(-L * 0.3, Hh * 0.7, L * 0.55, Hh * 0.9, L * 0.9, -Hh * 0.1); ctx.closePath(); };
+      ctx.fillStyle = BOD; body(); ctx.fill();
+      if (T >= 1) { // brown tiger bands across the body
+        ctx.save(); body(); ctx.clip();
+        ctx.strokeStyle = BAND; ctx.lineWidth = Hh * 0.2;
+        for (const x of [-0.55, -0.25, 0.05]) { ctx.beginPath(); ctx.moveTo(L * x - 1, -Hh * 1.3); ctx.quadraticCurveTo(L * x + 2.5, 0, L * x - 0.5, Hh * 1.2); ctx.stroke(); }
+        ctx.restore();
+      }
+
+      // the snapping claw: small on the young, then huge and held out in front
+      const cr = [3, 3.8, 7, 7.5][T], cx = L * 0.78 + cr * 0.5, cy = Hh * 0.72 + cr * 0.2;
+      ctx.strokeStyle = CLAW; ctx.lineWidth = T >= 2 ? 2.4 : 1.6;
+      ctx.beginPath(); ctx.moveTo(L * 0.5, Hh * 0.35); ctx.lineTo(cx - cr * 0.7, cy); ctx.stroke();
+      ctx.save(); ctx.translate(cx, cy); ctx.rotate(-0.15);
+      ctx.fillStyle = CLAW; E(ctx, cr * 0.95, cr * 0.2, cr * 0.65, cr * 0.24); // the fixed lower finger
+      ctx.fillStyle = BAND; // the upper finger, opening and snapping shut
+      ctx.save(); ctx.translate(cr * 0.45, -cr * 0.22); ctx.rotate(snap ? 0.05 : -0.4); E(ctx, cr * 0.55, 0, cr * 0.62, cr * 0.25); ctx.restore();
+      ctx.fillStyle = CLAW; E(ctx, 0, 0, cr * 0.85, cr * 0.6); // the round palm
+      ctx.restore();
+
+      if (T === 3 && !(o.style && o.style.hat)) { // a small plain crown (a hat replaces it)
+        ctx.save(); ctx.translate(L * 0.5, -Hh * 1.05); ctx.rotate(0.3);
+        ctx.fillStyle = '#ffc83d';
+        ctx.beginPath(); ctx.moveTo(-5, 1); ctx.lineTo(-5.6, -5.5); ctx.lineTo(-2.5, -2.5); ctx.lineTo(0, -6.8); ctx.lineTo(2.5, -2.5); ctx.lineTo(5.6, -5.5); ctx.lineTo(5, 1); ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
+      const ex = L * 0.66, ey = -Hh * 0.45, er = 2, blink = (t % 3.4) < 0.12 ? 0.15 : 1; // one eye
+      ctx.fillStyle = WH; E(ctx, ex, ey, er + 1, er + 1);
+      if (o.dead) {
+        ctx.strokeStyle = INK; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(ex - 1.8, ey - 1.8); ctx.lineTo(ex + 1.8, ey + 1.8); ctx.moveTo(ex + 1.8, ey - 1.8); ctx.lineTo(ex - 1.8, ey + 1.8); ctx.stroke();
+      } else {
+        ctx.fillStyle = INK; E(ctx, ex, ey, er, er * 1.1 * blink);
+        if (blink === 1) { ctx.fillStyle = WH; E(ctx, ex + er * 0.3, ey - er * 0.38, er * 0.32, er * 0.32); }
+        ctx.strokeStyle = INK; ctx.lineWidth = 1.1; // a little smile
+        ctx.beginPath(); ctx.arc(L * 0.86, -Hh * 0.02, 1.2, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(255,110,140,0.5)'; E(ctx, ex - 1.5, ey + er + 2.6, 1.5, 1.05); // cheek
+      lastFace = [ex, ey, 0, 1, true];
+      return [L * 0.5, -Hh * 1.0 - 1];
+    },
+
     octopus(ctx, f, P, t, o) {
       const g = f.grow, n = 6 + (g >= 2 ? 2 : 0);
       ctx.lineCap = 'round'; ctx.lineWidth = 5;
