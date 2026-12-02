@@ -108,7 +108,7 @@
   function today() { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
   function paidToday() { return fights.day === today() ? (fights.paid || 0) : 0; }
   try {
-    const m = localStorage.getItem('jd_mode'); if (MODES[m]) mode = m;
+    const m = localStorage.getItem('jd_mode'); if (MODES[m] && m !== 'team') mode = m;
     Object.assign(fights, JSON.parse(localStorage.getItem('jd_fights') || '{}'));
   } catch (e) {}
   function saveFights() { try { localStorage.setItem('jd_fights', JSON.stringify(fights)); localStorage.setItem('jd_mode', mode); } catch (e) {} }
