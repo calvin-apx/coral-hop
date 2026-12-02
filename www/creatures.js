@@ -2508,6 +2508,67 @@
       return [L * 0.62, -Hh * 0.95 - 1];
     },
 
+    // Scarlet skunk cleaner shrimp, flat style, side view: a curved golden shrimp
+    // with a fan tail and little legs. Baby: a small golden shrimp with short
+    // feelers. Juvenile: the red band along its back. Adult: the white stripe down
+    // the red band and long white feelers. Royal: a crown.
+    cleaner(ctx, f, P, t, o) {
+      const T = Math.max(0, Math.min(3, f.tier != null ? f.tier : f.grow));
+      const L = [11, 13.5, 16, 17.5][T], Hh = [7.5, 9, 10, 10.5][T];
+      const BOD = '#ffc46b', BODD = '#f2a33a', RED = '#e8413a', WH = '#ffffff', INK = '#2b2440';
+      const kick = Math.sin(t * 8), wav = Math.sin(t * 2.5) * 0.15;
+
+      // feelers: short on a baby, then long white whips arching back over the body
+      ctx.lineCap = 'round';
+      if (T < 2) { ctx.strokeStyle = BODD; ctx.lineWidth = 1;
+        for (const k of [0, 1]) { ctx.beginPath(); ctx.moveTo(L * 0.85, -Hh * 0.35); ctx.quadraticCurveTo(L * 1.25, -Hh * (1 + k * 0.4), L * (1.35 + k * 0.1), -Hh * (1.4 + k * 0.5) + wav * 4); ctx.stroke(); } }
+      else { ctx.strokeStyle = WH; ctx.lineWidth = 1.3;
+        for (const k of [0, 1]) { ctx.beginPath(); ctx.moveTo(L * 0.85, -Hh * 0.35); ctx.bezierCurveTo(L * 1.5, -Hh * (1.6 + k * 0.5), L * 0.6, -Hh * (3 + k * 0.4) + wav * 6, -L * (0.3 + k * 0.35), -Hh * (2.4 + k * 0.3) + wav * 8); ctx.stroke(); } }
+
+      // tail fan: three rounded paddles
+      ctx.fillStyle = BODD;
+      ctx.save(); ctx.translate(-L * 0.82, Hh * 0.05);
+      for (const a of [-0.55, 0, 0.55]) { ctx.save(); ctx.rotate(Math.PI + a + Math.sin(t * 5) * 0.08); E(ctx, 4.8, 0, 5.2, 2.5); ctx.restore(); }
+      if (T >= 2) { ctx.fillStyle = WH; for (const a of [-0.55, 0.55]) { ctx.save(); ctx.rotate(Math.PI + a); E(ctx, 6.2, 0, 1, 1); ctx.restore(); } } // white spots on the tail
+      ctx.restore();
+
+      ctx.strokeStyle = BODD; ctx.lineWidth = 1.2; // little walking legs
+      for (let i = 0; i < 5; i++) { const x = L * (0.5 - i * 0.2), sw = (i % 2 ? kick : -kick) * 1; ctx.beginPath(); ctx.moveTo(x, Hh * 0.4); ctx.lineTo(x + 0.8 + sw, Hh * 0.75 + 2.2); ctx.stroke(); }
+
+      const topEdge = () => { ctx.moveTo(L * 0.9, -Hh * 0.1); ctx.bezierCurveTo(L * 0.75, -Hh * 1.15, -L * 0.35, -Hh * 1.25, -L * 0.85, -Hh * 0.25); };
+      const body = () => { ctx.beginPath(); topEdge(); ctx.lineTo(-L * 0.85, Hh * 0.3); ctx.bezierCurveTo(-L * 0.3, Hh * 0.7, L * 0.55, Hh * 0.9, L * 0.9, -Hh * 0.1); ctx.closePath(); };
+      ctx.fillStyle = BOD; body(); ctx.fill();
+      if (T >= 1) { // the red band along the back, with a white stripe down it on the adult
+        ctx.save(); body(); ctx.clip();
+        ctx.strokeStyle = RED; ctx.lineWidth = Hh * 1.3; ctx.beginPath(); topEdge(); ctx.stroke();
+        if (T >= 2) { ctx.strokeStyle = WH; ctx.lineWidth = Hh * 0.14; ctx.save(); ctx.translate(0, Hh * 0.3); ctx.beginPath(); topEdge(); ctx.stroke(); ctx.restore(); }
+        ctx.restore();
+      }
+      ctx.fillStyle = BODD; // a tiny cleaning claw at the front
+      ctx.save(); ctx.translate(L * 0.62, Hh * 0.85); ctx.rotate(0.5 + kick * 0.1); E(ctx, 2.2, 0, 2.6, 1.3); ctx.restore();
+
+      if (T === 3 && !(o.style && o.style.hat)) { // a small plain crown (a hat replaces it)
+        ctx.save(); ctx.translate(L * 0.5, -Hh * 1.05); ctx.rotate(0.3);
+        ctx.fillStyle = '#ffc83d';
+        ctx.beginPath(); ctx.moveTo(-5, 1); ctx.lineTo(-5.6, -5.5); ctx.lineTo(-2.5, -2.5); ctx.lineTo(0, -6.8); ctx.lineTo(2.5, -2.5); ctx.lineTo(5.6, -5.5); ctx.lineTo(5, 1); ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
+      const ex = L * 0.68, ey = -Hh * 0.45, er = 2.1, blink = (t % 3.4) < 0.12 ? 0.15 : 1; // one eye, ringed so it shows on the red band
+      ctx.fillStyle = WH; E(ctx, ex, ey, er + 1, er + 1);
+      if (o.dead) {
+        ctx.strokeStyle = INK; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(ex - 1.8, ey - 1.8); ctx.lineTo(ex + 1.8, ey + 1.8); ctx.moveTo(ex + 1.8, ey - 1.8); ctx.lineTo(ex - 1.8, ey + 1.8); ctx.stroke();
+      } else {
+        ctx.fillStyle = INK; E(ctx, ex, ey, er, er * 1.1 * blink);
+        if (blink === 1) { ctx.fillStyle = WH; E(ctx, ex + er * 0.3, ey - er * 0.38, er * 0.32, er * 0.32); }
+        ctx.strokeStyle = INK; ctx.lineWidth = 1.1; // a little smile
+        ctx.beginPath(); ctx.arc(L * 0.86, Hh * 0.12, 1.3, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(255,110,140,0.5)'; E(ctx, ex - 1.5, ey + er + 2.8, 1.6, 1.1); // cheek
+      lastFace = [ex, ey, 0, 1, true];
+      return [L * 0.5, -Hh * 1.0 - 1];
+    },
+
     octopus(ctx, f, P, t, o) {
       const g = f.grow, n = 6 + (g >= 2 ? 2 : 0);
       ctx.lineCap = 'round'; ctx.lineWidth = 5;
