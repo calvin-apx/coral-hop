@@ -1490,6 +1490,74 @@
       return [L * 0.15, -Hh - 1];
     },
 
+    // Firefish, flat style, side view: a slim fish with a yellow head, a cream
+    // body and a fiery orange-red back end. Baby: a little slim fish. Juvenile:
+    // the tall spike fin it flicks. Adult: long red fins at the back. Royal: a crown.
+    firefish(ctx, f, P, t, o) {
+      const T = Math.max(0, Math.min(3, f.tier != null ? f.tier : f.grow));
+      const L = [13, 16, 19, 21][T], Hh = [7.5, 8.5, 9.5, 10][T];
+      const HEAD = '#ffe08a', CREAM = '#fff0dc', PEACH = '#ffad73', RED = '#ff5a3c', REDD = '#e8432e', SPK = '#ffd166', INK = '#2b2440', WH = '#ffffff';
+      const wag = Math.sin(t * 6) * 0.2;
+
+      const tw = [6, 8, 10, 11][T], th = [5.5, 7, 8.5, 9][T]; // tail: a soft rounded fan
+      ctx.save(); ctx.translate(-L + 3, 0); ctx.rotate(wag);
+      ctx.fillStyle = RED;
+      ctx.beginPath(); ctx.moveTo(3, 0);
+      ctx.quadraticCurveTo(-tw * 0.4, -th * 1.2, -tw, -th * 0.8); ctx.quadraticCurveTo(-tw * 1.2, 0, -tw, th * 0.8);
+      ctx.quadraticCurveTo(-tw * 0.4, th * 1.2, 3, 0); ctx.fill();
+      ctx.restore();
+
+      const rh = [2, 3, 7, 8][T], rl = [0, 0, 5, 6][T]; // fins at the back: low, then long and red from Adult
+      ctx.fillStyle = T >= 2 ? REDD : PEACH;
+      for (const sd of [-1, 1]) {
+        ctx.beginPath(); ctx.moveTo(-L * 0.05, sd * Hh * 0.8);
+        ctx.quadraticCurveTo(-L * 0.35, sd * (Hh + rh * 1.1), -L * 0.8 - rl, sd * (Hh * 0.55 + rh * 0.6));
+        ctx.lineTo(-L * 0.75, sd * Hh * 0.35); ctx.closePath(); ctx.fill();
+      }
+
+      if (T >= 1) { // the tall spike fin, with a red tip, flicking now and then
+        const sh = [0, 15, 18, 19][T], flick = Math.sin(t * 2.2) > 0.85 ? -0.35 : Math.sin(t * 2) * 0.06;
+        ctx.save(); ctx.translate(L * 0.14, -Hh * 0.82); ctx.rotate(-0.22 + flick);
+        const spike = () => { ctx.beginPath(); ctx.moveTo(-2.6, 1.5); ctx.quadraticCurveTo(-1.6, -sh * 0.55, -2.4, -sh); ctx.quadraticCurveTo(-1.2, -sh * 1.04, -0.4, -sh * 0.92); ctx.quadraticCurveTo(0.6, -sh * 0.45, 2.6, 1.5); ctx.closePath(); };
+        ctx.fillStyle = SPK; spike(); ctx.fill();
+        ctx.save(); spike(); ctx.clip(); ctx.fillStyle = RED; ctx.fillRect(-5, -sh - 2, 10, sh * 0.32 + 2); ctx.restore();
+        ctx.restore();
+      } else { // just a small bump for now
+        ctx.fillStyle = SPK; ctx.beginPath(); ctx.moveTo(L * 0.1, -Hh * 0.8); ctx.quadraticCurveTo(L * 0.25, -Hh - 4, L * 0.4, -Hh * 0.75); ctx.closePath(); ctx.fill();
+      }
+
+      const body = () => { ctx.beginPath(); ctx.ellipse(0, 0, L, Hh, 0, 0, TAU); };
+      ctx.fillStyle = CREAM; body(); ctx.fill();
+      ctx.save(); body(); ctx.clip(); // colour steps from head to tail
+      ctx.fillStyle = HEAD; ctx.beginPath(); ctx.moveTo(L * 0.38, -Hh - 1); ctx.quadraticCurveTo(L * 0.26, 0, L * 0.38, Hh + 1); ctx.lineTo(L + 1, Hh + 1); ctx.lineTo(L + 1, -Hh - 1); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = RED; ctx.beginPath(); ctx.moveTo(-L * 0.3, -Hh - 1); ctx.quadraticCurveTo(-L * 0.45, 0, -L * 0.3, Hh + 1); ctx.lineTo(-L - 1, Hh + 1); ctx.lineTo(-L - 1, -Hh - 1); ctx.closePath(); ctx.fill();
+      ctx.restore();
+
+      ctx.fillStyle = PEACH; // side fin
+      ctx.save(); ctx.translate(L * 0.22, Hh * 0.3); ctx.rotate(0.5 + Math.sin(t * 7) * 0.25);
+      E(ctx, -3, 0, [3, 3.5, 4.1, 4.4][T], [1.8, 2.1, 2.4, 2.6][T]); ctx.restore();
+
+      if (T === 3 && !(o.style && o.style.hat)) { // a small plain crown, just in front of the spike (a hat replaces it)
+        ctx.save(); ctx.translate(L * 0.62, -Hh * 0.88); ctx.rotate(0.45);
+        ctx.fillStyle = '#ffc83d';
+        ctx.beginPath(); ctx.moveTo(-5, 1); ctx.lineTo(-5.6, -5.5); ctx.lineTo(-2.5, -2.5); ctx.lineTo(0, -6.8); ctx.lineTo(2.5, -2.5); ctx.lineTo(5.6, -5.5); ctx.lineTo(5, 1); ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
+      const ex = L * [0.6, 0.64, 0.66, 0.67][T], ey = -Hh * 0.18, er = 2.3, blink = (t % 3.4) < 0.12 ? 0.15 : 1; // one eye
+      if (o.dead) {
+        ctx.strokeStyle = INK; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(ex - 2, ey - 2); ctx.lineTo(ex + 2, ey + 2); ctx.moveTo(ex + 2, ey - 2); ctx.lineTo(ex - 2, ey + 2); ctx.stroke();
+      } else {
+        ctx.fillStyle = INK; E(ctx, ex, ey, er, er * 1.15 * blink);
+        if (blink === 1) { ctx.fillStyle = WH; E(ctx, ex + er * 0.3, ey - er * 0.38, er * 0.32, er * 0.32); }
+        ctx.strokeStyle = INK; ctx.lineWidth = 1.2; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.arc(ex + er + 1.7, ey + er + 0.6, 1.5, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(255,110,140,0.5)'; E(ctx, ex - 1.2, ey + er + 2.4, 1.6, 1.2); // cheek
+      lastFace = [ex, ey, 0, 1, true];
+      return [L * 0.55, -Hh - 1];
+    },
+
     octopus(ctx, f, P, t, o) {
       const g = f.grow, n = 6 + (g >= 2 ? 2 : 0);
       ctx.lineCap = 'round'; ctx.lineWidth = 5;
