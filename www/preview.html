@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Evolution preview</title>
+<!-- A design review page: shows a creature's designed evolution stages side by
+     side. It is not part of the game and is not linked from it. -->
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 20px 16px 40px; background: linear-gradient(#0d4c6b, #06283d) fixed; color: #fff;
+    font-family: "Trebuchet MS", "Avenir Next", "Segoe UI", system-ui, sans-serif; text-align: center; }
+  h1 { margin: 0 0 4px; font-size: 26px; color: #ffd0f4; }
+  p.lead { margin: 0 0 20px; font-size: 14px; color: #c9f4ff; }
+  .row { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; gap: 6px; }
+  .stage { width: 200px; }
+  .stage canvas { display: block; margin: 0 auto; width: 200px; height: 200px; border-radius: 18px; background: rgba(0,0,0,0.22); }
+  .stage b { display: inline-block; margin-top: 10px; padding: 5px 14px; border-radius: 999px; background: rgba(3,30,48,0.7); font-size: 14px; }
+  .stage span { display: block; margin-top: 4px; font-size: 12px; color: #ffe9a8; }
+  .stage small { display: block; margin: 6px 8px 0; font-size: 12px; line-height: 1.35; color: #c9f4ff; }
+  .arrow { align-self: center; font-size: 26px; color: #8fc3d6; padding-bottom: 60px; }
+  @media (max-width: 880px) { .arrow { display: none; } }
+</style>
+</head>
+<body>
+<h1>Clownfish</h1>
+<p class="lead">Four designed stages. Each one is drawn differently, not just recoloured.</p>
+<div class="row" id="row"></div>
+<script src="creatures.js"></script>
+<script>
+  const STAGES = [
+    ['Baby clownfish', 'Stage 1', 'Small and round. One white band, a bump for a back fin, a little fan tail.'],
+    ['Juvenile clownfish', 'Stage 2', 'Longer body. A second band, a proper back fin and its first belly fin.'],
+    ['Adult clownfish', 'Stage 3', 'Three bands, a two-lobed back fin, two belly fins and a full tail.'],
+    ['Royal clownfish', 'Stage 4', 'Tall sail fin, flowing forked tail, gold trim on every fin, glow and stars.'],
+  ];
+  const row = document.getElementById('row'), canvases = [];
+  STAGES.forEach((st, i) => {
+    if (i) { const a = document.createElement('div'); a.className = 'arrow'; a.textContent = '›'; row.append(a); }
+    const d = document.createElement('div'); d.className = 'stage';
+    const cv = document.createElement('canvas'), b = document.createElement('b'), sp = document.createElement('span'), sm = document.createElement('small');
+    b.textContent = st[0]; sp.textContent = st[1]; sm.textContent = st[2];
+    d.append(cv, b, sp, sm); row.append(d); canvases.push(cv);
+  });
+  function frame(now) {
+    canvases.forEach((cv, i) => Creatures.previewTo(cv, 'clownfish', i, { size: 200, t: now / 1000, zoom: [1.05, 1.12, 1.16, 1.16][i], look: { h1: 22, h2: 40, finish: 'neon' } }));
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+</script>
+</body>
+</html>

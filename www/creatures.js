@@ -1120,6 +1120,65 @@
       return [0, -16];
     },
 
+    // A designed evolution line: f.tier picks the stage (0 baby, 1 juvenile,
+    // 2 adult, 3 royal) and each stage is drawn differently, not just recoloured.
+    clownfish(ctx, f, P, t, o) {
+      const T = Math.max(0, Math.min(3, f.tier != null ? f.tier : f.grow)), royal = T === 3;
+      const L = [13, 16, 19, 21][T], Hh = [10.5, 12, 13.5, 14.5][T], rim = '#1d1420', wag = Math.sin(t * 8) * 0.3;
+      const fin = (shape) => { // orange fin with the clownfish's black edge (gold-trimmed when royal)
+        ctx.lineJoin = 'round';
+        ctx.fillStyle = P.a; shape(); ctx.fill();
+        ctx.strokeStyle = rim; ctx.lineWidth = 2.2; shape(); ctx.stroke();
+        if (royal) { ctx.strokeStyle = '#ffd95e'; ctx.lineWidth = 0.9; shape(); ctx.stroke(); }
+      };
+      const tw = [7, 9, 11, 16][T], th = [6, 8, 10, 13][T]; // tail: a small fan that grows, flowing and forked when royal
+      ctx.save(); ctx.translate(-L + 2, 0); ctx.rotate(wag);
+      fin(() => {
+        ctx.beginPath(); ctx.moveTo(2, -3);
+        ctx.quadraticCurveTo(-tw * 0.6, -th * 1.2, -tw, -th * (royal ? 1.15 : 0.7));
+        ctx.quadraticCurveTo(-tw * (royal ? 0.45 : 1.25), 0, -tw, th * (royal ? 1.15 : 0.7));
+        ctx.quadraticCurveTo(-tw * 0.6, th * 1.2, 2, 3); ctx.closePath();
+      });
+      ctx.restore();
+      const dh = [0, 7, 9, 15][T]; // back fin: a bump, then one lobe, then two, then a tall sail
+      if (T === 0) fin(() => { ctx.beginPath(); ctx.moveTo(-5, -Hh + 2); ctx.quadraticCurveTo(-1, -Hh - 5, 5, -Hh + 2); ctx.closePath(); });
+      else fin(() => {
+        ctx.beginPath(); ctx.moveTo(-L * 0.55, -Hh * 0.75);
+        ctx.quadraticCurveTo(-L * 0.45, -Hh - dh, -L * 0.05, -Hh - dh * 0.55);
+        if (T >= 2) { ctx.quadraticCurveTo(L * 0.05, -Hh - dh * 0.2, L * 0.12, -Hh - dh * 0.75); ctx.quadraticCurveTo(L * 0.4, -Hh - dh * 0.6, L * 0.45, -Hh * 0.8); }
+        else ctx.quadraticCurveTo(L * 0.3, -Hh - dh * 0.5, L * 0.4, -Hh * 0.8);
+        ctx.closePath();
+      });
+      if (T >= 1) { // belly fins arrive as it grows
+        const d = [0, 5, 7, 11][T];
+        fin(() => { ctx.beginPath(); ctx.moveTo(-L * 0.35, Hh * 0.8); ctx.quadraticCurveTo(-L * 0.35, Hh + d, -L * 0.05, Hh + d * 0.7); ctx.lineTo(L * 0.05, Hh * 0.9); ctx.closePath(); });
+        if (T >= 2) {
+          const d2 = [0, 0, 5, 8][T];
+          fin(() => { ctx.beginPath(); ctx.moveTo(L * 0.15, Hh * 0.85); ctx.quadraticCurveTo(L * 0.2, Hh + d2, L * 0.4, Hh + d2 * 0.6); ctx.lineTo(L * 0.42, Hh * 0.75); ctx.closePath(); });
+        }
+      }
+      const path = () => { ctx.beginPath(); ctx.ellipse(0, 0, L, Hh, 0, 0, TAU); };
+      fillBody(ctx, path, f, P, -Hh, Hh);
+      ctx.save(); path(); ctx.clip(); // white bands: one on the baby, two, then three
+      for (const bx of [[0.38], [0.4, -0.25], [0.42, -0.12, -0.68], [0.42, -0.12, -0.68]][T]) {
+        const x = bx * L, w = [4.2, 4.4, 4.6, 4.8][T] * (bx < -0.5 ? 0.7 : 1), bend = royal ? 3 : 1.5;
+        const band = (ww) => {
+          ctx.beginPath(); ctx.moveTo(x - ww / 2, -Hh - 2); ctx.quadraticCurveTo(x - ww / 2 + bend, 0, x - ww / 2, Hh + 2);
+          ctx.lineTo(x + ww / 2, Hh + 2); ctx.quadraticCurveTo(x + ww / 2 + bend, 0, x + ww / 2, -Hh - 2); ctx.closePath(); ctx.fill();
+        };
+        ctx.fillStyle = rim; band(w + 2.2); ctx.fillStyle = '#fff'; band(w);
+      }
+      ctx.restore();
+      ctx.save(); ctx.translate(L * 0.14, Hh * 0.36); ctx.rotate(0.55 + Math.sin(t * 9) * 0.3); // side fin: a small leaf, lightly edged
+      const sf = [4.5, 5.5, 6.5, 8][T];
+      ctx.beginPath(); ctx.moveTo(0, -1.6); ctx.quadraticCurveTo(-sf * 0.7, -sf * 0.62, -sf, 0.4); ctx.quadraticCurveTo(-sf * 0.6, sf * 0.5, 0, 1.6); ctx.closePath();
+      ctx.fillStyle = P.b; ctx.fill(); ctx.strokeStyle = rim; ctx.lineWidth = 1.2; ctx.stroke();
+      ctx.restore();
+      shine(ctx, -L * 0.3, -Hh * 0.55);
+      face(ctx, L * 0.64, -1.5, 4.5, o, t, P, [1.05, 1, 1, 1][T], true); // the baby is mostly eye
+      return [L * 0.2, -Hh - 1];
+    },
+
     octopus(ctx, f, P, t, o) {
       const g = f.grow, n = 6 + (g >= 2 ? 2 : 0);
       ctx.lineCap = 'round'; ctx.lineWidth = 5;
@@ -1301,5 +1360,32 @@
     }
   }
 
-  window.Creatures = { SPECIES, form, draw, renderTo };
+  /**
+   * Draw one designed stage of a creature that is not (yet) a pet in the game.
+   * Used by the design preview page. look: { h1, h2, eyes, mouth, pattern }.
+   */
+  function previewTo(canvas, type, tier, opts) {
+    opts = opts || {};
+    const css = opts.size || canvas.clientWidth || 64, dpr = Math.min(window.devicePixelRatio || 1, 3);
+    if (canvas.width !== Math.round(css * dpr)) canvas.width = canvas.height = Math.round(css * dpr);
+    const c = canvas.getContext('2d'), look = opts.look || {};
+    c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, canvas.width, canvas.height);
+    const k = (css * dpr) / 92;
+    c.setTransform(k, 0, 0, k, canvas.width / 2, canvas.height / 2 - 2 * k);
+    const f = {
+      name: '', h1: look.h1 == null ? 24 : look.h1, h2: look.h2 == null ? 44 : look.h2, pattern: look.pattern || 'none',
+      crest: null, crest2: null, finish: look.finish || 'gloss', spark: tier >= 3 ? 'star' : 'diamond',
+      sparks: tier >= 3 ? 6 : tier === 2 ? 2 : 0, rings: tier >= 3 ? 2 : 0, grow: tier, tier,
+      extra: null, extra2: null, mark: 'none', sx: 1, sy: 1, eyes: look.eyes || 'big', mouth: look.mouth || 'smile',
+    };
+    const P = palette(f), t = opts.t || 0;
+    c.save();
+    if (opts.zoom) c.scale(opts.zoom, opts.zoom);
+    aura(c, f, P, t);
+    curF = f;
+    BODY[type](c, f, P, t, {});
+    c.restore();
+  }
+
+  window.Creatures = { SPECIES, form, draw, renderTo, previewTo };
 })();
