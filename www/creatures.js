@@ -1,7 +1,7 @@
 /* Jelly Drift — the pets.
  *
- * 32 species, each its own animal: cephalopods, other mollusks and
- * crustaceans, two reef fish, plus Mochi the jellyfish (the mascot, once called Pip). Every species
+ * 33 species, each its own animal: cephalopods, other mollusks and
+ * crustaceans, three reef fish, plus Mochi the jellyfish (the mascot, once called Pip). Every species
  * evolves without limit:
  * forms 1-3 are hand-named, and every form after that is generated from a
  * seed (species + form number), so its colours, pattern, crest and aura are
@@ -47,12 +47,13 @@
     ['shrimp', ['Ember', 'Emberlin', 'Emberdome'], 15, 45, 'stripes'],
     ['clownfish', ['Tango', 'Tangelo', 'Tangerine', 'Royal Tangerine'], 24, 40, 'none'],
     ['bluetang', ['Azzu', 'Azurel', 'Azurine', 'Royal Azurine'], 220, 50, 'none'],
+    ['gramma', ['Plumi', 'Plumette', 'Plumora', 'Regal Plumora'], 275, 48, 'none'],
   ];
   // Pets redrawn in the flat style with a fixed number of designed stages
   // (Baby, Juvenile, Adult, then a top stage). They stop evolving at the last one.
-  const STAGED = { clownfish: 4, jelly: 4, bluetang: 4 };
+  const STAGED = { clownfish: 4, jelly: 4, bluetang: 4, gramma: 4 };
   // What the top stage is called, when 'Royal' doesn't fit the animal.
-  const TOPS = { jelly: 'Crown' };
+  const TOPS = { jelly: 'Crown', gramma: 'Regal' };
   const CRESTS = ['crown', 'horns', 'halo', 'lure', 'wings'];
   const PATTERNS = ['spots', 'stripes', 'star', 'none', 'bands'];
   const SPARKS = ['diamond', 'star', 'bubble', 'flame'];
@@ -76,7 +77,7 @@
     seahare: 'Sea hare', conch: 'Conch', clam: 'Clam', yeti: 'Yeti crab', spidercrab: 'Spider crab',
     squid: 'Squid', octopus: 'Octopus', slug: 'Sea slug', vampire: 'Vampire squid', isopod: 'Isopod',
     crab: 'Crab', lobster: 'Lobster', snail: 'Sea snail', hermit: 'Hermit crab', fiddler: 'Fiddler crab',
-    nautilus: 'Nautilus', barnacle: 'Barnacle', limpet: 'Limpet', cowrie: 'Cowrie', shrimp: 'Shrimp', clownfish: 'Clownfish', bluetang: 'Blue tang',
+    nautilus: 'Nautilus', barnacle: 'Barnacle', limpet: 'Limpet', cowrie: 'Cowrie', shrimp: 'Shrimp', clownfish: 'Clownfish', bluetang: 'Blue tang', gramma: 'Royal gramma',
   };
 
   // A few animals are known for their eyes, so those are not left to the usual rotation.
