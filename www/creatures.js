@@ -2845,14 +2845,7 @@
       const L = [11, 13.5, 15.5, 16.5][T], Hh = [7.5, 9, 10, 10.5][T];
       const BOD = '#fbeedb', BODD = '#e2c9ad', PINK = '#ff74b4', VIO = '#4a2f9a', WH = '#ffffff', INK = '#2b2440';
       const kick = Math.sin(t * 8), sway = Math.sin(t * 2.2) * 0.12;
-      // a blotch: a few overlapping ovals in pink with a thin dark violet edge, so it looks irregular
-      const LOBES = [[0, 0, 1, 0.72], [0.62, 0.28, 0.6, 0.48], [-0.58, 0.22, 0.58, 0.44], [0.1, -0.5, 0.5, 0.36]];
-      const spot = (x, y, rx, ry, rot) => {
-        ctx.save(); ctx.translate(x, y); ctx.rotate(rot || 0);
-        ctx.fillStyle = VIO; LOBES.forEach(([a, b, c, d]) => E(ctx, a * rx, b * ry, c * rx + 0.55, d * ry * 1.4 + 0.55));
-        ctx.fillStyle = PINK; LOBES.forEach(([a, b, c, d]) => E(ctx, a * rx, b * ry, c * rx, d * ry * 1.4));
-        ctx.restore();
-      };
+      const spot = (x, y, r) => { ctx.fillStyle = VIO; E(ctx, x, y, r + 0.4, r + 0.4); ctx.fillStyle = PINK; E(ctx, x, y, r, r); }; // a small round pink spot with a thin dark edge
 
       // tail fan: three rounded paddles
       ctx.save(); ctx.translate(-L * 0.82, Hh * 0.05);
@@ -2868,7 +2861,7 @@
         ctx.strokeStyle = BODD; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(L * 0.55, Hh * 0.3); ctx.lineTo(bx, by); ctx.stroke();
         ctx.save(); ctx.translate(bx, by); ctx.rotate(rot);
         ctx.fillStyle = far ? BODD : BOD; E(ctx, cr * 0.85, 0, cr, cr * 0.52);
-        if (T >= 2) spot(cr * 1.0, 0, cr * 0.36, cr * 0.22);
+        if (T >= 2) { spot(cr * 0.6, -cr * 0.15, cr * 0.1); spot(cr * 1.0, cr * 0.18, cr * 0.1); spot(cr * 1.35, -cr * 0.16, cr * 0.09); }
         ctx.restore();
       };
       if (T >= 2) claw(L * 0.82, -Hh * 0.2, -1.5 + sway, true);
@@ -2878,7 +2871,7 @@
       ctx.save(); body(); ctx.clip();
       ctx.strokeStyle = BODD; ctx.lineWidth = 1.2; // shell segments across the back half
       for (const x of [-0.6, -0.38, -0.16]) { ctx.beginPath(); ctx.moveTo(L * x - 1, -Hh * 1.3); ctx.quadraticCurveTo(L * x + 2.5, 0, L * x - 0.5, Hh * 1.2); ctx.stroke(); }
-      if (T >= 1) { spot(-L * 0.42, -Hh * 0.62, Hh * 0.42, Hh * 0.36, 0.25); spot(L * 0.12, -Hh * 0.72, Hh * 0.36, Hh * 0.3, -0.2); spot(-L * 0.15, Hh * 0.4, Hh * 0.3, Hh * 0.26, 0.1); } // big blotches running off the back and belly
+      if (T >= 1) [[-0.7, -0.05], [-0.52, -0.48], [-0.46, 0.26], [-0.28, -0.12], [-0.14, -0.56], [-0.06, 0.34], [0.1, -0.3], [0.3, -0.62], [0.32, 0.22]].forEach(([x, y], i) => spot(L * x, Hh * y, Hh * (i % 3 ? 0.1 : 0.12))); // many small spots
       ctx.restore();
 
       ctx.fillStyle = BODD; // little leaf-shaped feelers on the head
