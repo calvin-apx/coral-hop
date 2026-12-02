@@ -10,6 +10,7 @@ plain JS with no bundler.
 | `EggHatch` (2.8 s) | `egg-hatch.mp4` | first-egg pop-up; the shell bursts at frame 43 (`EGG_BURST` in `www/pets.js`) |
 | `Evolve` (3 s) | `evolve.mp4` | evolution pop-up, behind the pet; the burst is at frame 57 = 1.9 s (the reveal in `showEvolution`) |
 | `Confetti` (3.2 s, stacked alpha) | `confetti.mp4` | over the game on a fight win or a solo new best, drawn by `www/celebrate.js` |
+| `Intro` (3.6 s) | `intro.mp4`, `intro.jpg` (poster) | on app launch (once per session, tap to skip); ends on the map's background so it fades into the map |
 
 Look: flat pastel, toon shading with soft steps, no outlines, no glow. Clips are opaque
 480×480 H.264 on the pet-circle colour `#e3f3ff`, so they play everywhere, iOS included,
