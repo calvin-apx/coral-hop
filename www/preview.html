@@ -5,45 +5,56 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Evolution preview</title>
 <!-- A design review page: shows a creature's designed evolution stages side by
-     side. It is not part of the game and is not linked from it. -->
+     side, in two art styles. It is not part of the game and is not linked from it. -->
 <style>
   :root { color-scheme: dark; }
   body { margin: 0; padding: 20px 16px 40px; background: linear-gradient(#0d4c6b, #06283d) fixed; color: #fff;
     font-family: "Trebuchet MS", "Avenir Next", "Segoe UI", system-ui, sans-serif; text-align: center; }
   h1 { margin: 0 0 4px; font-size: 26px; color: #ffd0f4; }
-  p.lead { margin: 0 0 20px; font-size: 14px; color: #c9f4ff; }
+  h2 { margin: 26px 0 2px; font-size: 18px; color: #ffe9a8; }
+  p.lead { margin: 0 0 14px; font-size: 13px; color: #c9f4ff; }
   .row { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; gap: 6px; }
-  .stage { width: 200px; }
-  .stage canvas { display: block; margin: 0 auto; width: 200px; height: 200px; border-radius: 18px; background: rgba(0,0,0,0.22); }
+  .stage { width: 190px; }
+  .stage canvas { display: block; margin: 0 auto; width: 190px; height: 190px; border-radius: 22px; background: rgba(0,0,0,0.22); }
   .stage b { display: inline-block; margin-top: 10px; padding: 5px 14px; border-radius: 999px; background: rgba(3,30,48,0.7); font-size: 14px; }
   .stage span { display: block; margin-top: 4px; font-size: 12px; color: #ffe9a8; }
-  .stage small { display: block; margin: 6px 8px 0; font-size: 12px; line-height: 1.35; color: #c9f4ff; }
-  .arrow { align-self: center; font-size: 26px; color: #8fc3d6; padding-bottom: 60px; }
-  @media (max-width: 880px) { .arrow { display: none; } }
+  .arrow { align-self: center; font-size: 26px; color: #8fc3d6; padding-bottom: 46px; }
+  /* The cleaner style sits on plain, light cards, the way flat app art is usually shown. */
+  .clean .stage canvas { background: #e4f1fb; }
+  .clean .stage:last-of-type canvas { background: #fff1cf; }
+  @media (max-width: 860px) { .arrow { display: none; } }
 </style>
 </head>
 <body>
 <h1>Clownfish</h1>
-<p class="lead">Four designed stages. Each one is drawn differently, not just recoloured.</p>
-<div class="row" id="row"></div>
+
+<h2>Cleaner style (new)</h2>
+<p class="lead">Flat colours, simple rounded shapes, no outlines, glow or shine.</p>
+<div class="row clean" id="clean"></div>
+
+<h2>Current style</h2>
+<p class="lead">Glossy shading, black-edged fins, light effects on the Royal.</p>
+<div class="row" id="current"></div>
+
 <script src="creatures.js"></script>
 <script>
-  const STAGES = [
-    ['Baby clownfish', 'Stage 1', 'Small and round. One white band, a bump for a back fin, a little fan tail.'],
-    ['Juvenile clownfish', 'Stage 2', 'Longer body. A second band, a proper back fin and its first belly fin.'],
-    ['Adult clownfish', 'Stage 3', 'Three bands, a two-lobed back fin, two belly fins and a full tail.'],
-    ['Royal clownfish', 'Stage 4', 'Broad sail fin, tail streamers, and gold trim, with ribbons of light and twinkling glints around it.'],
-  ];
-  const row = document.getElementById('row'), canvases = [];
-  STAGES.forEach((st, i) => {
-    if (i) { const a = document.createElement('div'); a.className = 'arrow'; a.textContent = '›'; row.append(a); }
-    const d = document.createElement('div'); d.className = 'stage';
-    const cv = document.createElement('canvas'), b = document.createElement('b'), sp = document.createElement('span'), sm = document.createElement('small');
-    b.textContent = st[0]; sp.textContent = st[1]; sm.textContent = st[2];
-    d.append(cv, b, sp, sm); row.append(d); canvases.push(cv);
-  });
+  const NAMES = ['Baby clownfish', 'Juvenile clownfish', 'Adult clownfish', 'Royal clownfish'];
+  function build(rowId) {
+    const row = document.getElementById(rowId), list = [];
+    NAMES.forEach((name, i) => {
+      if (i) { const a = document.createElement('div'); a.className = 'arrow'; a.textContent = '›'; row.append(a); }
+      const d = document.createElement('div'); d.className = 'stage';
+      const cv = document.createElement('canvas'), b = document.createElement('b'), sp = document.createElement('span');
+      b.textContent = name; sp.textContent = 'Stage ' + (i + 1);
+      d.append(cv, b, sp); row.append(d); list.push(cv);
+    });
+    return list;
+  }
+  const clean = build('clean'), current = build('current');
   function frame(now) {
-    canvases.forEach((cv, i) => Creatures.previewTo(cv, 'clownfish', i, { size: 200, t: now / 1000, zoom: [1.05, 1.12, 1.16, 1.02][i], look: { h1: 22, h2: 40, finish: 'neon' } }));
+    const t = now / 1000;
+    clean.forEach((cv, i) => Creatures.previewTo(cv, 'clownfishClean', i, { size: 190, t, zoom: [1.05, 1.12, 1.16, 1.02][i], flat: true }));
+    current.forEach((cv, i) => Creatures.previewTo(cv, 'clownfish', i, { size: 190, t, zoom: [1.05, 1.12, 1.16, 1.02][i], look: { h1: 22, h2: 40, finish: 'neon' } }));
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);

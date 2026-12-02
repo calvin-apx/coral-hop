@@ -1251,6 +1251,72 @@
       return [L * 0.2, -Hh - 1];
     },
 
+    // The same four-stage clownfish in a cleaner, flat style: solid colours,
+    // simple rounded shapes, and no outlines, gradients, shine or glow.
+    clownfishClean(ctx, f, P, t, o) {
+      const T = Math.max(0, Math.min(3, f.tier != null ? f.tier : f.grow)), royal = T === 3;
+      const L = [13, 16, 19, 21][T], Hh = [11, 12.5, 14, 15][T];
+      const OR = '#ff8a3d', OD = '#f0681f', WH = '#ffffff', INK = '#2b2440', GOLD = '#ffc83d';
+      const wag = Math.sin(t * 6) * 0.22;
+      if (royal) { ctx.fillStyle = 'rgba(255,200,61,0.28)'; E(ctx, 0, 0, 39, 39); } // a plain disc behind it
+
+      const tw = [8, 10, 12, 17][T], th = [7, 9, 11, 15][T]; // tail: a soft rounded fan
+      ctx.save(); ctx.translate(-L + 3, 0); ctx.rotate(wag);
+      ctx.fillStyle = OD;
+      ctx.beginPath(); ctx.moveTo(3, 0);
+      ctx.quadraticCurveTo(-tw * 0.4, -th * 1.25, -tw, -th * 0.8); ctx.quadraticCurveTo(-tw * 0.55, 0, -tw, th * 0.8);
+      ctx.quadraticCurveTo(-tw * 0.4, th * 1.25, 3, 0); ctx.fill();
+      if (royal) { ctx.fillStyle = GOLD; E(ctx, -tw + 1.5, -th * 0.72, 3.4, 3.4); E(ctx, -tw + 1.5, th * 0.72, 3.4, 3.4); } // gold-tipped
+      ctx.restore();
+
+      const dh = [4, 7, 9, 14][T]; // back fin: a low bump that grows, with a dip once adult
+      ctx.fillStyle = OD;
+      ctx.beginPath(); ctx.moveTo(-L * 0.5, -Hh * 0.6); ctx.quadraticCurveTo(-L * 0.3, -Hh - dh * 1.3, L * 0.05, -Hh - dh * 0.5);
+      if (T >= 2) { ctx.quadraticCurveTo(L * 0.12, -Hh - dh * 0.1, L * 0.2, -Hh - dh * 0.6); ctx.quadraticCurveTo(L * 0.42, -Hh - dh * 0.5, L * 0.45, -Hh * 0.6); }
+      else ctx.quadraticCurveTo(L * 0.35, -Hh - dh * 0.3, L * 0.4, -Hh * 0.6);
+      ctx.closePath(); ctx.fill();
+      if (royal) { ctx.fillStyle = GOLD; E(ctx, -L * 0.2, -Hh - dh * 0.92, 3.2, 3.2); }
+      if (T >= 1) { // belly fin
+        const d = [0, 5, 7, 10][T];
+        ctx.fillStyle = OD; ctx.beginPath(); ctx.moveTo(-L * 0.3, Hh * 0.7); ctx.quadraticCurveTo(-L * 0.25, Hh + d * 1.2, L * 0.08, Hh * 0.75); ctx.closePath(); ctx.fill();
+      }
+
+      const body = () => { ctx.beginPath(); ctx.ellipse(0, 0, L, Hh, 0, 0, TAU); };
+      ctx.fillStyle = OR; body(); ctx.fill();
+      ctx.save(); body(); ctx.clip(); ctx.fillStyle = WH; // plain white bands: one, two, then three
+      [[0.05], [0.18, -0.42], [0.22, -0.22, -0.66], [0.24, -0.2, -0.64]][T].forEach((bx, i) => {
+        const x = bx * L, w = [5, 5, 5, 5.4][T] * (i === 2 ? 0.7 : 1);
+        ctx.beginPath(); ctx.moveTo(x - w / 2, -Hh - 2); ctx.quadraticCurveTo(x - w / 2 + 2.5, 0, x - w / 2, Hh + 2);
+        ctx.lineTo(x + w / 2, Hh + 2); ctx.quadraticCurveTo(x + w / 2 + 2.5, 0, x + w / 2, -Hh - 2); ctx.closePath(); ctx.fill();
+      });
+      ctx.restore();
+
+      ctx.fillStyle = OD; // side fin
+      ctx.save(); ctx.translate(-L * 0.08, Hh * 0.32); ctx.rotate(0.5 + Math.sin(t * 7) * 0.25);
+      E(ctx, -3, 0, [3.5, 4.2, 5, 5.6][T], [2.2, 2.6, 3, 3.3][T]); ctx.restore();
+
+      const ex = L * [0.56, 0.6, 0.63, 0.64][T], ey = -Hh * 0.12, er = 2.6, blink = (t % 3.4) < 0.12 ? 0.15 : 1; // a simple face
+      if (o.dead) {
+        ctx.strokeStyle = INK; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(ex - 2.2, ey - 2.2); ctx.lineTo(ex + 2.2, ey + 2.2); ctx.moveTo(ex + 2.2, ey - 2.2); ctx.lineTo(ex - 2.2, ey + 2.2); ctx.stroke();
+      } else {
+        ctx.fillStyle = INK; E(ctx, ex, ey, er, er * 1.15 * blink);
+        if (blink === 1) { ctx.fillStyle = WH; E(ctx, ex + er * 0.3, ey - er * 0.38, er * 0.32, er * 0.32); }
+        ctx.strokeStyle = INK; ctx.lineWidth = 1.3; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.arc(ex + er + 1.8, ey + er + 0.6, 1.8, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(255,110,140,0.5)'; E(ctx, ex - 1.2, ey + er + 2.8, 1.8, 1.3); // cheek
+      lastFace = [ex, ey, 0, 1, true];
+
+      if (royal) { // a few flat glints that twinkle
+        [[-28, -22, 4.4], [30, -24, 5.2], [35, 8, 3.2], [-34, 12, 3.6], [14, 28, 3.8]].forEach((q, i) => {
+          const tw2 = 0.55 + 0.45 * Math.sin(t * 2.4 + i * 1.9);
+          ctx.fillStyle = i % 2 ? WH : GOLD; glint(ctx, q[0], q[1], q[2] * tw2);
+        });
+      }
+      return [L * 0.1, -Hh - 1];
+    },
+
     octopus(ctx, f, P, t, o) {
       const g = f.grow, n = 6 + (g >= 2 ? 2 : 0);
       ctx.lineCap = 'round'; ctx.lineWidth = 5;
@@ -1453,7 +1519,7 @@
     const P = palette(f), t = opts.t || 0;
     c.save();
     if (opts.zoom) c.scale(opts.zoom, opts.zoom);
-    if (tier < 3) aura(c, f, P, t);
+    if (tier < 3 && !opts.flat) aura(c, f, P, t); // the flat style has no glow at all
     curF = f;
     BODY[type](c, f, P, t, {});
     c.restore();
