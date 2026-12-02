@@ -1,7 +1,7 @@
 /* Jelly Drift — the pets.
  *
  * 30 species, each its own animal: cephalopods, other mollusks and
- * crustaceans, plus Pip the jellyfish the game is named after. Every species
+ * crustaceans, plus Mochi the jellyfish (the mascot, once called Pip). Every species
  * evolves without limit:
  * forms 1-3 are hand-named, and every form after that is generated from a
  * seed (species + form number), so its colours, pattern, crest and aura are
@@ -15,7 +15,7 @@
   const TAU = Math.PI * 2;
 
   const RAW = [
-    ['jelly', ['Pip', 'Pulsa', 'Lumara'], 315, 275, 'spots'],
+    ['jelly', ['Mochi', 'Mochiko', 'Mochira', 'Crown Mochira'], 315, 275, 'spots'],
     ['dumbo', ['Bloop', 'Bloomer', 'Bellarose'], 20, 340, 'none'],
     ['firefly', ['Glim', 'Glowette', 'Halora'], 175, 205, 'star'],
     ['mantis', ['Zap', 'Zapple', 'Voltide'], 52, 190, 'stripes'],
@@ -628,7 +628,7 @@
     ctx.fillStyle = hg; E(ctx, x, y, r, r);
   }
 
-  // Pip in the flat style, seen from the front: 0 baby, 1 juvenile, 2 adult, 3 crown.
+  // Mochi in the flat style, seen from the front: 0 baby, 1 juvenile, 2 adult, 3 crown.
   // Baby: a little round bell with three stubby tentacles. Juvenile: a frilled rim
   // and more tentacles. Adult: two ruffled arms in the middle. Crown: a small crown.
   function flatJelly(ctx, f, t, o) {

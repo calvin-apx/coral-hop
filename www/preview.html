@@ -34,14 +34,14 @@
   document.documentElement.style.setProperty('--s', SIZE + 'px');
   const TOP = { jelly: 'Crown' }; // the last stage, named to fit the animal (default Royal)
   const STAGES = ['Baby', 'Juvenile', 'Adult', TOP[type] || 'Royal'];
-  const sp = Creatures.SPECIES.find((s) => s.type === type);
+  const sp = window.SP = Creatures.SPECIES.find((s) => s.type === type);
   document.getElementById('title').textContent = (sp && sp.names[0] ? sp.names[0] + ' the ' : '') + (sp ? sp.label : type);
   const row = document.getElementById('row'), list = [];
   STAGES.forEach((name, i) => {
     if (i) { const a = document.createElement('div'); a.className = 'arrow'; a.textContent = '›'; row.append(a); }
     const d = document.createElement('div'); d.className = 'stage';
     const cv = document.createElement('canvas'), b = document.createElement('b'), sp = document.createElement('span');
-    b.textContent = name + ' ' + type; sp.textContent = 'Stage ' + (i + 1);
+    b.textContent = (window.SP && SP.names[i]) || (name + ' ' + type); sp.textContent = 'Stage ' + (i + 1) + ' · ' + name;
     d.append(cv, b, sp); row.append(d); list.push(cv);
   });
   function frame(now) {
