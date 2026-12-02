@@ -1694,6 +1694,80 @@
       return [L * 0.3, -Hh - 1];
     },
 
+    // Mandarin fish, flat style, side view: a chunky bright-blue fish with a
+    // big round head and orange squiggles. Baby: a little blue fish with orange
+    // dots. Juvenile: the wavy orange lines and big fan fins. Adult: the tall
+    // spiky sail on its back. Emperor: a small crown.
+    mandarin(ctx, f, P, t, o) {
+      const T = Math.max(0, Math.min(3, f.tier != null ? f.tier : f.grow));
+      const L = [13, 16, 19, 21][T], Hh = [8, 9, 10, 10.5][T], R = Hh * 1.12;
+      const BLU = '#3d86f2', BLUD = '#2a66cf', ORA = '#ff8a3d', ORAD = '#f26b1f', INK = '#2b2440', WH = '#ffffff';
+      const wag = Math.sin(t * 6) * 0.2, hx = L * 0.45, hy = -Hh * 0.08;
+
+      const tw = [6, 8, 9.5, 10.5][T], th = [5.5, 7, 8, 8.5][T]; // tail: a rounded fan, orange with a blue band
+      ctx.save(); ctx.translate(-L + 3, Hh * 0.1); ctx.rotate(wag);
+      const tail = () => { ctx.beginPath(); ctx.moveTo(3, 0); ctx.quadraticCurveTo(-tw * 0.4, -th * 1.2, -tw, -th * 0.8); ctx.quadraticCurveTo(-tw * 1.25, 0, -tw, th * 0.8); ctx.quadraticCurveTo(-tw * 0.4, th * 1.2, 3, 0); };
+      ctx.fillStyle = ORA; tail(); ctx.fill();
+      if (T >= 1) { ctx.save(); tail(); ctx.clip(); ctx.fillStyle = BLUD; ctx.fillRect(-tw * 0.75, -th * 2, tw * 0.3, th * 4); ctx.restore(); }
+      ctx.restore();
+
+      ctx.fillStyle = ORAD; // the low soft fin along the back
+      ctx.beginPath(); ctx.moveTo(-L * 0.8, -Hh * 0.35); ctx.quadraticCurveTo(-L * 0.45, -Hh - [2.5, 4, 4.5, 5][T] * 1.3, -L * 0.05, -Hh * 0.8); ctx.closePath(); ctx.fill();
+      if (T >= 2) { // the tall spiky sail
+        const sh = [0, 0, 12, 13.5][T], sway = Math.sin(t * 2.5) * 0.05;
+        ctx.save(); ctx.translate(L * 0.08, -Hh * 0.85); ctx.rotate(-0.15 + sway);
+        ctx.fillStyle = ORAD;
+        ctx.beginPath(); ctx.moveTo(-5, 2); ctx.quadraticCurveTo(-6, -sh * 0.75, -2, -sh); ctx.quadraticCurveTo(3, -sh * 1.05, 4.5, -sh * 0.55); ctx.quadraticCurveTo(5.5, -sh * 0.2, 5, 2); ctx.closePath(); ctx.fill(); // one tall rounded sail
+        ctx.restore();
+      }
+
+      const body = () => { ctx.beginPath(); ctx.ellipse(-L * 0.12, Hh * 0.1, L * 0.88, Hh, 0, 0, TAU); ctx.moveTo(hx + R, hy); ctx.arc(hx, hy, R, 0, TAU); };
+      ctx.fillStyle = BLU; body(); ctx.fill();
+      ctx.save(); body(); ctx.clip();
+      if (T === 0) { ctx.fillStyle = ORA; [[-0.55, -0.2], [-0.25, 0.35], [-0.05, -0.35], [0.2, 0.4], [-0.75, 0.3]].forEach(([x, y]) => E(ctx, x * L, y * Hh, 1.5, 1.5)); }
+      else { // wavy orange lines
+        ctx.strokeStyle = ORA; ctx.lineWidth = [0, 2, 2.2, 2.3][T]; ctx.lineCap = 'round';
+        const rows = T === 1 ? [-0.5, 0.05, 0.6] : [-0.62, -0.18, 0.26, 0.7];
+        rows.forEach((ry, i) => {
+          ctx.beginPath();
+          for (let x = -L * 1.05; x <= hx - R * 0.55; x += 1.5) ctx.lineTo(x, ry * Hh + Hh * 0.05 + Math.sin(x * 0.55 + i * 1.7) * 1.4);
+          ctx.stroke();
+        });
+      }
+      ctx.restore();
+
+      if (T >= 1) { // big fan fin under the chest, orange with a blue middle
+        const fr = [0, 4.5, 5.5, 6][T];
+        ctx.save(); ctx.translate(L * 0.2, Hh * 0.85); ctx.rotate(0.25 + Math.sin(t * 4) * 0.12);
+        ctx.fillStyle = ORA; E(ctx, -1, fr * 0.7, fr * 0.75, fr);
+        ctx.restore();
+      }
+      ctx.fillStyle = '#8fc0ff'; // side fin
+      ctx.save(); ctx.translate(L * 0.05, Hh * 0.3); ctx.rotate(0.6 + Math.sin(t * 7) * 0.25);
+      E(ctx, -3, 0, [3.2, 3.8, 4.4, 4.7][T], [2, 2.3, 2.6, 2.8][T]); ctx.restore();
+
+      if (T === 3 && !(o.style && o.style.hat)) { // a small plain crown on the big head (a hat replaces it)
+        ctx.save(); ctx.translate(hx + R * 0.15, hy - R * 0.95); ctx.rotate(0.2);
+        ctx.fillStyle = '#ffc83d';
+        ctx.beginPath(); ctx.moveTo(-5, 1); ctx.lineTo(-5.6, -5.5); ctx.lineTo(-2.5, -2.5); ctx.lineTo(0, -6.8); ctx.lineTo(2.5, -2.5); ctx.lineTo(5.6, -5.5); ctx.lineTo(5, 1); ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
+      const ex = hx + R * 0.3, ey = hy - R * 0.35, er = 2.3, blink = (t % 3.4) < 0.12 ? 0.15 : 1; // one eye, up high
+      ctx.fillStyle = ORA; E(ctx, ex, ey, er + 1.1, er + 1.1); // an orange ring, as the real fish has
+      if (o.dead) {
+        ctx.strokeStyle = INK; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(ex - 2, ey - 2); ctx.lineTo(ex + 2, ey + 2); ctx.moveTo(ex + 2, ey - 2); ctx.lineTo(ex - 2, ey + 2); ctx.stroke();
+      } else {
+        ctx.fillStyle = INK; E(ctx, ex, ey, er, er * 1.1 * blink);
+        if (blink === 1) { ctx.fillStyle = WH; E(ctx, ex + er * 0.3, ey - er * 0.38, er * 0.32, er * 0.32); }
+        ctx.strokeStyle = INK; ctx.lineWidth = 1.3; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.arc(hx + R * 0.72, hy + R * 0.28, 1.6, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(255,120,160,0.6)'; E(ctx, ex - 1, ey + er + 3.4, 1.8, 1.3); // cheek
+      lastFace = [ex, ey, 0, 1, true];
+      return [hx, hy - R - 0.5];
+    },
+
     octopus(ctx, f, P, t, o) {
       const g = f.grow, n = 6 + (g >= 2 ? 2 : 0);
       ctx.lineCap = 'round'; ctx.lineWidth = 5;
