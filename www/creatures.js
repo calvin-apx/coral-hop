@@ -1413,6 +1413,83 @@
       return [L * 0.15, -Hh - 1];
     },
 
+    // Banggai cardinalfish, flat style, side view: a silver fish with bold black
+    // bars and tall pointed fins. Baby: one bar. Juvenile: a second bar through
+    // the eye and tall fins. Adult: the third bar and its white dots. Royal: a crown.
+    banggai(ctx, f, P, t, o) {
+      const T = Math.max(0, Math.min(3, f.tier != null ? f.tier : f.grow));
+      const L = [13, 16, 19, 21][T], Hh = [11, 13, 14.5, 15.5][T];
+      const SIL = '#d5ddea', FIN = '#b8c4d6', BLK = '#2f2d45', WH = '#ffffff', INK = '#2b2440';
+      const wag = Math.sin(t * 6) * 0.2, sway = Math.sin(t * 3) * 0.06;
+      const dots = (pts) => { if (T < 2) return; ctx.fillStyle = WH; for (const [x, y, r] of pts) E(ctx, x, y, r || 1.1, r || 1.1); };
+
+      const tw = [7, 9, 11, 12][T], th = [7, 9, 11, 12][T]; // tail: forked
+      ctx.save(); ctx.translate(-L + 3, 0); ctx.rotate(wag);
+      ctx.fillStyle = FIN;
+      ctx.beginPath(); ctx.moveTo(3, -2.5);
+      ctx.quadraticCurveTo(-tw * 0.5, -th * 0.7, -tw - 1, -th); ctx.quadraticCurveTo(-tw * 0.55, 0, -tw - 1, th);
+      ctx.quadraticCurveTo(-tw * 0.5, th * 0.7, 3, 2.5); ctx.closePath(); ctx.fill();
+      ctx.restore();
+
+      const d1 = [4, 10, 13, 14][T], d2 = [3, 9, 13, 14.5][T], sweep = [0, 4, 7, 8][T]; // tall fins on the back and belly
+      ctx.fillStyle = BLK; // the first back fin, dark and pointed
+      ctx.save(); ctx.translate(L * 0.18, -Hh * 0.85); ctx.rotate(sway);
+      ctx.beginPath(); ctx.moveTo(-L * 0.22, 2); ctx.quadraticCurveTo(-L * 0.05, -d1 * 0.6, -2, -d1); ctx.quadraticCurveTo(L * 0.06, -d1 * 0.4, L * 0.16, 2); ctx.closePath(); ctx.fill();
+      ctx.restore();
+      ctx.fillStyle = FIN; // the second back fin and the belly fin, sweeping back
+      for (const sd of [-1, 1]) {
+        const d = sd < 0 ? d2 : d2 * 0.9;
+        ctx.save(); ctx.translate(-L * 0.25, sd * Hh * 0.8); ctx.rotate(-sd * sway);
+        ctx.beginPath(); ctx.moveTo(L * 0.12, 0); ctx.quadraticCurveTo(L * 0.05, sd * d, -L * 0.25 - sweep, sd * (d + 1));
+        ctx.quadraticCurveTo(-L * 0.25, sd * d * 0.4, -L * 0.42, 0); ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
+
+      const body = () => { ctx.beginPath(); ctx.ellipse(0, 0, L, Hh, 0, 0, TAU); };
+      ctx.fillStyle = SIL; body(); ctx.fill();
+      const ex = L * [0.55, 0.58, 0.6, 0.6][T], ey = -Hh * 0.18, er = 2.4;
+      ctx.save(); body(); ctx.clip(); ctx.fillStyle = BLK; // bold black bars: one, then through the eye, then at the tail
+      const ww = [5.5, 5.5, 6, 6.4][T];
+      const bars = [[-L * 0.02], [-L * 0.12, ex], [-L * 0.15, ex, -L * 0.74], [-L * 0.15, ex, -L * 0.74]][T];
+      for (const bx of bars) { const w = bx === ex ? ww + 1.5 : ww; // the bar through the eye is a little wider so the eye sits inside it
+        ctx.beginPath(); ctx.moveTo(bx - w / 2 + 1, -Hh - 2); ctx.quadraticCurveTo(bx - w / 2 - 1, 0, bx - w / 2 + 1, Hh + 2);
+        ctx.lineTo(bx + w / 2 + 1, Hh + 2); ctx.quadraticCurveTo(bx + w / 2 - 1, 0, bx + w / 2 + 1, -Hh - 2); ctx.closePath(); ctx.fill();
+      }
+      dots([[-L * 0.3, -Hh * 0.35], [-L * 0.45, Hh * 0.1], [-L * 0.28, Hh * 0.45], [-L * 0.52, -Hh * 0.45], [-L * 0.2, Hh * 0.05], [-L * 0.48, Hh * 0.55]]);
+      ctx.restore();
+
+      ctx.fillStyle = BLK; // long dark fin under the chest
+      ctx.save(); ctx.translate(L * 0.3, Hh * 0.78); ctx.rotate(0.3 + Math.sin(t * 4) * 0.12);
+      const pl = [3, 7, 9, 10][T];
+      ctx.beginPath(); ctx.moveTo(-2.2, 0); ctx.quadraticCurveTo(-2, pl, -4.5, pl * 1.3); ctx.quadraticCurveTo(1.5, pl * 0.7, 2.5, 0); ctx.closePath(); ctx.fill();
+      dots([[-1.6, pl * 0.6, 0.9], [-3.2, pl * 1.05, 0.9]]);
+      ctx.restore();
+      ctx.fillStyle = FIN; // side fin
+      ctx.save(); ctx.translate(L * 0.0, Hh * 0.25); ctx.rotate(0.5 + Math.sin(t * 7) * 0.25);
+      E(ctx, -3, 0, [3.4, 4, 4.8, 5.2][T], [2.1, 2.5, 2.9, 3.1][T]); ctx.restore();
+
+      if (T === 3 && !(o.style && o.style.hat)) { // a small plain crown (a hat replaces it)
+        ctx.save(); ctx.translate(L * 0.6, -Hh * 0.82); ctx.rotate(0.45);
+        ctx.fillStyle = '#ffc83d';
+        ctx.beginPath(); ctx.moveTo(-5.5, 1); ctx.lineTo(-6.2, -6); ctx.lineTo(-2.8, -2.8); ctx.lineTo(0, -7.4); ctx.lineTo(2.8, -2.8); ctx.lineTo(6.2, -6); ctx.lineTo(5.5, 1); ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
+      const blink = (t % 3.4) < 0.12 ? 0.15 : 1; // one eye, ringed in white so it shows on the black bar
+      ctx.fillStyle = T >= 1 ? WH : SIL; E(ctx, ex, ey, er + 1.2, er + 1.2);
+      if (o.dead) {
+        ctx.strokeStyle = INK; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(ex - 2, ey - 2); ctx.lineTo(ex + 2, ey + 2); ctx.moveTo(ex + 2, ey - 2); ctx.lineTo(ex - 2, ey + 2); ctx.stroke();
+      } else {
+        ctx.fillStyle = INK; E(ctx, ex, ey, er, er * 1.1 * blink);
+        if (blink === 1) { ctx.fillStyle = WH; E(ctx, ex + er * 0.3, ey - er * 0.38, er * 0.32, er * 0.32); }
+      }
+      ctx.strokeStyle = INK; ctx.lineWidth = 1.3; ctx.lineCap = 'round';
+      if (!o.dead) { ctx.beginPath(); ctx.arc(L * 0.86, Hh * 0.18, 1.7, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke(); }
+      ctx.fillStyle = 'rgba(255,110,140,0.5)'; E(ctx, L * 0.8, Hh * 0.42, 1.8, 1.3); // cheek, in front of the bar
+      lastFace = [ex, ey, 0, 1, true];
+      return [L * 0.15, -Hh - 1];
+    },
+
     octopus(ctx, f, P, t, o) {
       const g = f.grow, n = 6 + (g >= 2 ? 2 : 0);
       ctx.lineCap = 'round'; ctx.lineWidth = 5;
