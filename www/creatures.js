@@ -3082,6 +3082,63 @@
       return [0, top];
     },
 
+    // Blue blubber jellyfish, flat style, front view: a tall, firm blue dome with
+    // a chunky bundle of short frilly arms underneath and no long tentacles.
+    // Baby: a small blue bell with a stubby bundle of arms. Juvenile: thick frilly
+    // arms. Adult: a speckled mosaic of pale spots on the bell. Royal: a crown.
+    blubber(ctx, f, P, t, o) {
+      const T = Math.max(0, Math.min(3, f.tier != null ? f.tier : f.grow));
+      const W = [11, 13.5, 15.5, 16.5][T], H = [12, 14.5, 17, 18][T], rim = 2;
+      const BELL = '#6f95ee', BELLD = '#5a7fdc', DOT = '#a9c1f7', ARM = '#9a8ff0', FRILL = '#c9c0ff', WH = '#ffffff', INK = '#2b2440';
+      const pulse = 1 + Math.sin(t * 3) * 0.04, sw = (o.tilt || 0) * 6;
+
+      // thick wavy arms under the bell, with frilly lobes along both sides once grown
+      const xs = T === 0 ? [-0.3, 0.3] : [-0.55, -0.19, 0.19, 0.55];
+      const len = [6, 12, 14, 15][T], th = [3.4, 3.6, 4, 4.2][T];
+      xs.forEach((cx, i) => {
+        const pts = [];
+        for (let j = 0; j <= 6; j++) { const k = j / 6; pts.push([W * cx * (1 - k * 0.25) + Math.sin(t * 2.4 + i * 1.3 + k * 4) * 1.4 * k - sw * k, rim + 1 + k * len]); }
+        if (T >= 1) { // frills: soft lobes along both sides of the arm
+          ctx.fillStyle = FRILL;
+          pts.forEach(([x, y], j) => { if (j > 0) { const r = th * 0.62 * (1 - j / 9); E(ctx, x - th * 0.55, y, r, r); E(ctx, x + th * 0.55, y + 0.8, r, r); } });
+        }
+        ctx.strokeStyle = ARM; ctx.lineWidth = th; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.beginPath(); pts.forEach(([x, y], j) => j ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke();
+      });
+
+      ctx.save(); ctx.translate(0, rim); ctx.scale(1, pulse); // the bell: a tall firm dome
+      ctx.fillStyle = BELLD; E(ctx, 0, 0.3, W * 0.9, 2.6); // the underside of the rim
+      ctx.fillStyle = BELL; ctx.beginPath(); ctx.moveTo(W, 0);
+      ctx.bezierCurveTo(W * 1.08, -H * 1.36, -W * 1.08, -H * 1.36, -W, 0);
+      ctx.quadraticCurveTo(0, 2.4, W, 0); ctx.fill();
+      if (T >= 2) { // a speckled mosaic of pale spots
+        ctx.fillStyle = DOT;
+        [[-0.62, -0.3], [-0.72, -0.62], [-0.38, -0.8], [0, -0.92], [0.38, -0.8], [0.72, -0.62], [0.62, -0.3], [-0.2, -0.62], [0.2, -0.62], [-0.85, -0.12], [0.85, -0.12]]
+          .forEach(([x, y], i) => E(ctx, W * x, H * y, i % 3 ? 1.1 : 1.5, i % 3 ? 1.1 : 1.5));
+      }
+      ctx.restore();
+      const top = rim - H * 1.02 * pulse;
+      if (T === 3 && !(o.style && o.style.hat)) { // a small plain crown on top of the bell (a hat replaces it)
+        ctx.save(); ctx.translate(0, top + 1.5); ctx.fillStyle = '#ffc83d';
+        ctx.beginPath(); ctx.moveTo(-5.5, 1); ctx.lineTo(-6.2, -6); ctx.lineTo(-2.8, -2.8); ctx.lineTo(0, -7.4); ctx.lineTo(2.8, -2.8); ctx.lineTo(6.2, -6); ctx.lineTo(5.5, 1); ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
+      const g = W * 0.3, ey = rim - H * 0.4 * pulse, er = 2.2, blink = (t % 3.4) < 0.12 ? 0.15 : 1; // face
+      ctx.fillStyle = WH; for (const ex of [-g, g]) E(ctx, ex, ey, er + 0.9, er + 0.9); // eye rings, so the eyes show on the blue
+      if (o.dead) {
+        ctx.strokeStyle = INK; ctx.lineWidth = 1.6;
+        for (const ex of [-g, g]) { ctx.beginPath(); ctx.moveTo(ex - 2, ey - 2); ctx.lineTo(ex + 2, ey + 2); ctx.moveTo(ex + 2, ey - 2); ctx.lineTo(ex - 2, ey + 2); ctx.stroke(); }
+      } else {
+        ctx.fillStyle = INK; for (const ex of [-g, g]) E(ctx, ex, ey, er, er * 1.1 * blink);
+        if (blink === 1) { ctx.fillStyle = WH; for (const ex of [-g, g]) E(ctx, ex + er * 0.3, ey - er * 0.38, er * 0.32, er * 0.32); }
+        ctx.strokeStyle = '#eef3ff'; ctx.lineWidth = 1.3; // a pale smile, so it shows on the blue
+        ctx.beginPath(); ctx.arc(0, ey + 2.6, 1.9, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(255,140,190,0.55)'; for (const ex of [-g - 3.8, g + 3.8]) E(ctx, ex, ey + 3.2, 2, 1.4); // cheeks
+      lastFace = [0, ey, g, 1, false];
+      return [0, top - 1];
+    },
+
     octopus(ctx, f, P, t, o) {
       const g = f.grow, n = 6 + (g >= 2 ? 2 : 0);
       ctx.lineCap = 'round'; ctx.lineWidth = 5;
