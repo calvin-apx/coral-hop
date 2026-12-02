@@ -2902,54 +2902,70 @@
       return [L * 0.25, -Hh * 1.08 - 1];
     },
 
-    // Blue leg hermit crab, flat style, side view: a little orange crab peeking
-    // out of a spiral snail shell, one eye on a stalk. Baby: a tiny crab in a
-    // small plain shell. Juvenile: bright blue legs. Adult: it moves into a bigger
-    // shell with orange bands. Royal: a crown on top of the shell.
+    // Blue leg hermit crab, flat style, side view: a dark little crab with an
+    // orange eye stalk and red feelers, walking about in a spiral snail shell.
+    // Baby: a small crab in a small plain shell. Juvenile: bright blue jointed
+    // legs with orange joints. Adult: a bigger shell with orange bands.
+    // Royal: a crown on top of the shell.
     bluehermit(ctx, f, P, t, o) {
       const T = Math.max(0, Math.min(3, f.tier != null ? f.tier : f.grow));
-      const R = [9.5, 11, 13.5, 14][T];
-      const SH = T >= 2 ? '#fff0d8' : '#f3dcb4', SHD = T >= 2 ? '#ee8a45' : '#d9b07e', OPEN = '#6b4430';
-      const BOD = '#ec6b45', BODD = '#c94c2c', LEG = T >= 1 ? '#2f7fe0' : '#e8a07a', LEGD = T >= 1 ? '#1d5fb8' : '#cf8660', WH = '#ffffff', INK = '#2b2440';
-      const kick = Math.sin(t * 7), bob = Math.sin(t * 3) * 0.6;
-      const sx = -R * 0.4, sy = -R * 0.15 + bob, hx = R * 0.62, hy = R * 0.3;
+      const s = [0.74, 0.84, 0.95, 1][T];
+      const SH = '#e3b67a', SHD = '#b9854c', BANDC = '#f07a3a', OPEN = '#4a3226';
+      const BOD = '#46557a', BODD = '#323f5e', TIP = '#ff8a3d', RED = '#e9502f';
+      const LEG = T >= 1 ? '#3a8cf0' : '#a9b6cc', LEGD = T >= 1 ? '#2a68c0' : '#8a97ad';
+      const WH = '#ffffff', INK = '#2b2440';
+      const kick = Math.sin(t * 7), bob = Math.sin(t * 3) * 0.5;
+      ctx.save(); ctx.scale(s, s); ctx.translate(-1, 1);
 
-      const leg = (bx, by, i, col, reach) => { // a jointed walking leg that steps
-        const sw = (i % 2 ? kick : -kick) * 1.2;
-        ctx.strokeStyle = col; ctx.lineWidth = 2.2; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-        ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + reach * 0.5 + sw * 0.5, by - R * 0.1); ctx.lineTo(bx + reach + sw, by + R * 0.55); ctx.stroke();
+      const leg = (bx, by, i, col, joint) => { // a jointed leg: up to the knee, then down to the foot
+        const sw = (i % 2 ? kick : -kick) * 1.1;
+        const kx = bx + 3.2 + sw * 0.4, ky = by + 3, fx = bx + 1.2 + sw, fy = by + 9;
+        ctx.strokeStyle = col; ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(kx, ky); ctx.lineTo(fx, fy); ctx.stroke();
+        if (joint) { ctx.fillStyle = TIP; E(ctx, kx, ky, 1.2, 1.2); E(ctx, fx, fy, 1.1, 1.1); }
       };
-      for (let i = 0; i < 2; i++) leg(hx - R * 0.2 + i * R * 0.3, hy + R * 0.1, i + 1, LEGD, R * 0.35); // far legs
+      for (let i = 0; i < 2; i++) leg(5 + i * 4.5, 3.5, i + 1, LEGD, false); // far legs
 
-      // the shell: round with a pointed tip, a spiral line winding in to the tip, and a dark opening
-      ctx.fillStyle = SH;
-      E(ctx, sx, sy, R, R * 0.92);
-      ctx.beginPath(); ctx.moveTo(sx - R * 0.55, sy - R * 0.62); ctx.lineTo(sx - R * 1.05, sy - R * 1.05); ctx.lineTo(sx - R * 0.15, sy - R * 0.9); ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = SHD; ctx.lineWidth = T >= 2 ? R * 0.2 : R * 0.12; ctx.lineCap = 'round';
-      ctx.save(); ctx.beginPath(); E(ctx, sx, sy, R, R * 0.92); ctx.clip();
-      ctx.beginPath();
-      for (let i = 0; i <= 60; i++) { const u = i / 60, a = -2.4 + u * Math.PI * 3.2, r = R * (0.12 + 0.72 * u), x = sx - R * 0.25 + Math.cos(a) * r, y = sy - R * 0.25 + Math.sin(a) * r * 0.9; if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
-      ctx.stroke(); ctx.restore();
-      ctx.fillStyle = OPEN; E(ctx, sx + R * 0.62, sy + R * 0.42, R * 0.34, R * 0.3, 0.5);
+      // the shell: stacked whorls getting smaller up to a point, with grooves between them
+      ctx.save(); ctx.translate(0, bob);
+      const whorls = [[-6, 0, 11, 9, 0], [-12.5, -7.5, 7.2, 5.6, -0.5], [-16.8, -12, 4.4, 3.4, -0.6], [-19.6, -14.8, 2.2, 1.7, -0.6]];
+      whorls.forEach(([x, y, rx, ry, r], i) => {
+        if (i) { ctx.fillStyle = SHD; E(ctx, x + 0.6, y + 0.9, rx + 0.4, ry + 0.4, r); } // the groove under each whorl
+        ctx.fillStyle = SH; E(ctx, x, y, rx, ry, r);
+      });
+      if (T >= 2) { // bands winding round the big whorl
+        ctx.save(); E(ctx, -6, 0, 11, 9); ctx.clip();
+        ctx.strokeStyle = BANDC; ctx.lineWidth = 2.6;
+        for (const k of [-2, 3.5]) { ctx.beginPath(); ctx.ellipse(-12, -8 + k, 13, 9, -0.5, 0.05 * Math.PI, 0.75 * Math.PI); ctx.stroke(); }
+        ctx.restore();
+        ctx.fillStyle = BANDC; E(ctx, -12.5, -7.5, 7.2, 1.3, -0.5);
+      }
+      ctx.fillStyle = OPEN; E(ctx, 3.5, 3, 5, 6.5, 0.3); // the dark opening
+      ctx.restore();
 
-      ctx.strokeStyle = '#f39a3a'; ctx.lineWidth = 1.1; // feelers
-      for (const k of [0, 1]) { ctx.beginPath(); ctx.moveTo(hx + R * 0.35, hy - R * 0.25); ctx.quadraticCurveTo(hx + R * (0.85 + k * 0.2), hy - R * (0.7 + k * 0.25), hx + R * (1.1 + k * 0.1), hy - R * (0.35 + k * 0.4) + bob); ctx.stroke(); }
-      ctx.strokeStyle = BOD; ctx.lineWidth = 2.2; // the eye stalk
-      ctx.beginPath(); ctx.moveTo(hx + R * 0.05, hy - R * 0.25); ctx.lineTo(hx + R * 0.1, hy - R * 0.75); ctx.stroke();
+      ctx.strokeStyle = RED; ctx.lineWidth = 1.1; // red feelers
+      for (const k of [0, 1]) { ctx.beginPath(); ctx.moveTo(12, -4); ctx.quadraticCurveTo(18 + k * 2, -12 - k * 2, 23 + k, -9 + k * 5 + bob); ctx.stroke(); }
+      ctx.strokeStyle = TIP; ctx.lineWidth = 2.2; // the orange eye stalk
+      ctx.beginPath(); ctx.moveTo(9, -3); ctx.lineTo(10.5, -11); ctx.stroke();
 
-      for (let i = 0; i < 2; i++) leg(hx - R * 0.32 + i * R * 0.3, hy + R * 0.25, i, LEG, R * 0.35); // near legs, under the body
-      ctx.fillStyle = BOD; E(ctx, hx, hy, R * 0.5, R * 0.4); // the crab's front, out of the shell
-      ctx.fillStyle = BODD; // two little claws, held out in front
-      ctx.save(); ctx.translate(hx + R * 0.5, hy + R * 0.12); ctx.rotate(0.1 + kick * 0.08); E(ctx, R * 0.16, 0, R * 0.22, R * 0.14); ctx.restore();
-      ctx.save(); ctx.translate(hx + R * 0.42, hy + R * 0.32); ctx.rotate(0.3); E(ctx, R * 0.14, 0, R * 0.19, R * 0.12); ctx.restore();
+      for (let i = 0; i < 3; i++) leg(3.5 + i * 4.2, 4.5, i, LEG, T >= 1); // near legs, bent at the knee
+      ctx.fillStyle = BOD; E(ctx, 8.5, 0, 7.5, 6); // the crab's front, out of the shell
+      const claw = (x, y, rx, ry, rot) => { // a claw with an orange tip
+        ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+        ctx.fillStyle = BODD; E(ctx, 0, 0, rx, ry);
+        ctx.fillStyle = TIP; E(ctx, rx * 0.95, ry * 0.1, rx * 0.5, ry * 0.45);
+        ctx.restore();
+      };
+      claw(17, 5.5, 3, 2.2, 0.3 + kick * 0.05);
+      claw(18, 1, 4.2, 3.1, 0.05 + kick * 0.08); // the bigger claw
 
       if (T === 3 && !(o.style && o.style.hat)) { // a small plain crown on the shell (a hat replaces it)
-        ctx.save(); ctx.translate(sx + R * 0.25, sy - R * 0.85); ctx.rotate(0.15);
+        ctx.save(); ctx.translate(-3, -8.5 + bob); ctx.rotate(0.15);
         ctx.fillStyle = '#ffc83d';
         ctx.beginPath(); ctx.moveTo(-5, 1); ctx.lineTo(-5.6, -5.5); ctx.lineTo(-2.5, -2.5); ctx.lineTo(0, -6.8); ctx.lineTo(2.5, -2.5); ctx.lineTo(5.6, -5.5); ctx.lineTo(5, 1); ctx.closePath(); ctx.fill();
         ctx.restore();
       }
-      const ex = hx + R * 0.1, ey = hy - R * 0.8, er = 2.1, blink = (t % 3.4) < 0.12 ? 0.15 : 1; // one eye on its stalk
+      const ex = 10.8, ey = -12, er = 2.2, blink = (t % 3.4) < 0.12 ? 0.15 : 1; // one eye on its stalk
       ctx.fillStyle = WH; E(ctx, ex, ey, er + 1, er + 1);
       if (o.dead) {
         ctx.strokeStyle = INK; ctx.lineWidth = 1.5;
@@ -2957,12 +2973,13 @@
       } else {
         ctx.fillStyle = INK; E(ctx, ex, ey, er, er * 1.1 * blink);
         if (blink === 1) { ctx.fillStyle = WH; E(ctx, ex + er * 0.3, ey - er * 0.38, er * 0.32, er * 0.32); }
-        ctx.strokeStyle = INK; ctx.lineWidth = 1.1; // a little smile on its front
-        ctx.beginPath(); ctx.arc(hx + R * 0.24, hy - R * 0.14, 1.3, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
+        ctx.strokeStyle = '#d6e2ff'; ctx.lineWidth = 1.1; // a pale smile, so it shows on the dark body
+        ctx.beginPath(); ctx.arc(11.5, -1.5, 1.3, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
       }
-      ctx.fillStyle = 'rgba(255,190,200,0.65)'; E(ctx, hx - R * 0.1, hy - R * 0.08, 1.5, 1.05); // cheek
-      lastFace = [ex, ey, 0, 1, true];
-      return [sx + R * 0.25, sy - R * 0.85 - 1];
+      ctx.fillStyle = 'rgba(255,150,180,0.55)'; E(ctx, 6.2, -0.8, 1.5, 1.05); // cheek
+      ctx.restore();
+      lastFace = [(ex - 1) * s, (ey + 1) * s, 0, s, true];
+      return [-3 * s, (-9.5 + 1) * s];
     },
 
     octopus(ctx, f, P, t, o) {
