@@ -2163,7 +2163,7 @@
 
       ctx.fillStyle = VIOD; ctx.beginPath(); // back fin: short, then one long low fin
       if (T < 2) { ctx.moveTo(-L * 0.4, -Hh * 0.7); ctx.quadraticCurveTo(-L * 0.1, -Hh - [2.5, 3.5][T] * 1.2, L * 0.25, -Hh * 0.75); }
-      else { const dh = [0, 0, 4, 4.5][T]; ctx.moveTo(-L * 0.82, -Hh * 0.4); ctx.quadraticCurveTo(-L * 0.75, -Hh - dh, -L * 0.5, -Hh - dh * 0.9); ctx.lineTo(L * 0.15, -Hh - dh); ctx.quadraticCurveTo(L * 0.35, -Hh - dh * 0.9, L * 0.45, -Hh * 0.6); }
+      else { const dh = [0, 0, 3.2, 3.6][T]; ctx.moveTo(-L * 0.75, -Hh * 0.55); ctx.bezierCurveTo(-L * 0.6, -Hh - dh * 1.1, L * 0.2, -Hh - dh * 1.1, L * 0.42, -Hh * 0.65); } // a low rounded fin along the back
       ctx.closePath(); ctx.fill();
       ctx.beginPath(); ctx.moveTo(-L * 0.75, Hh * 0.55); ctx.quadraticCurveTo(-L * 0.35, Hh + [2, 3.5, 4, 4.5][T], 0, Hh * 0.7); ctx.closePath(); ctx.fill(); // belly fin
 
