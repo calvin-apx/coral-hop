@@ -2263,6 +2263,61 @@
       return [L * 0.55, -Hh - 1];
     },
 
+    // Flame angelfish, flat style, side view: a round fiery red fish with an
+    // orange middle. Baby: a little red-orange fish. Juvenile: thin dark bars
+    // down its sides. Adult: blue edges on its back and belly fins. Royal: a crown.
+    flame(ctx, f, P, t, o) {
+      const T = Math.max(0, Math.min(3, f.tier != null ? f.tier : f.grow));
+      const L = [11, 13.5, 15.5, 17][T], Hh = [9, 10.5, 12, 13][T];
+      const RED = '#ff4f3a', REDD = '#e03a2c', ORA = '#ff9a3c', BAR = '#5a1f33', BLU = '#4a7cf0', INK = '#2b2440', WH = '#ffffff';
+      const wag = Math.sin(t * 6) * 0.2;
+
+      const tw = [5.5, 7, 8, 8.5][T], th = [5.5, 7, 8, 8.5][T]; // tail: a rounded fan
+      ctx.save(); ctx.translate(-L + 2, 0); ctx.rotate(wag); ctx.fillStyle = REDD;
+      ctx.beginPath(); ctx.moveTo(2, 0); ctx.quadraticCurveTo(-tw * 0.4, -th * 1.1, -tw, -th * 0.8); ctx.quadraticCurveTo(-tw * 1.2, 0, -tw, th * 0.8); ctx.quadraticCurveTo(-tw * 0.4, th * 1.1, 2, 0); ctx.fill();
+      ctx.restore();
+
+      // back and belly fins sweep back towards the tail
+      const fh = [2.5, 5, 6, 6.5][T];
+      const fin = (sd, k) => { const h = fh * k; ctx.beginPath(); ctx.moveTo(L * 0.3, sd * Hh * 0.8); ctx.bezierCurveTo(L * 0.05, sd * (Hh + h * 1.1), -L * 0.55, sd * (Hh + h * 1.4), -L * (0.85 + 0.15 * k), sd * Hh * 0.45); ctx.lineTo(-L * 0.5, 0); ctx.closePath(); };
+      for (const sd of [-1, 1]) {
+        if (T >= 2) { ctx.fillStyle = BLU; fin(sd, 1.3); ctx.fill(); } // blue edges round the back and belly fins
+        ctx.fillStyle = REDD; fin(sd, 1); ctx.fill();
+      }
+
+      const body = () => { ctx.beginPath(); ctx.ellipse(0, 0, L, Hh, 0, 0, TAU); };
+      ctx.fillStyle = RED; body(); ctx.fill();
+      ctx.save(); body(); ctx.clip();
+      ctx.fillStyle = ORA; E(ctx, -L * 0.05, Hh * 0.1, L * 0.55, Hh * 0.55); // the orange middle, like the heart of a flame
+      if (T >= 1) { ctx.strokeStyle = BAR; ctx.lineWidth = [0, 0.9, 1, 1.1][T]; ctx.lineCap = 'round'; // thin dark bars down the sides
+        for (const x of [-0.58, -0.32, -0.06, 0.2]) { ctx.beginPath(); ctx.moveTo(L * x, -Hh * 1.1); ctx.quadraticCurveTo(L * (x - 0.05), 0, L * x, Hh * 1.1); ctx.stroke(); } }
+      ctx.restore();
+
+      ctx.fillStyle = REDD; // side fin
+      ctx.save(); ctx.translate(L * 0.3, Hh * 0.3); ctx.rotate(0.55 + Math.sin(t * 7) * 0.25);
+      E(ctx, -3, 0, [3, 3.6, 4.2, 4.6][T], [1.9, 2.3, 2.6, 2.8][T]); ctx.restore();
+
+      if (T === 3 && !(o.style && o.style.hat)) { // a small plain crown (a hat replaces it)
+        ctx.save(); ctx.translate(L * 0.5, -Hh * 0.9); ctx.rotate(0.45);
+        ctx.fillStyle = '#ffc83d';
+        ctx.beginPath(); ctx.moveTo(-5, 1); ctx.lineTo(-5.6, -5.5); ctx.lineTo(-2.5, -2.5); ctx.lineTo(0, -6.8); ctx.lineTo(2.5, -2.5); ctx.lineTo(5.6, -5.5); ctx.lineTo(5, 1); ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
+      const ex = L * [0.55, 0.57, 0.58, 0.58][T], ey = -Hh * 0.2, er = 2.3, blink = (t % 3.4) < 0.12 ? 0.15 : 1; // one eye
+      if (o.dead) {
+        ctx.strokeStyle = INK; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(ex - 2, ey - 2); ctx.lineTo(ex + 2, ey + 2); ctx.moveTo(ex + 2, ey - 2); ctx.lineTo(ex - 2, ey + 2); ctx.stroke();
+      } else {
+        ctx.fillStyle = INK; E(ctx, ex, ey, er, er * 1.15 * blink);
+        if (blink === 1) { ctx.fillStyle = WH; E(ctx, ex + er * 0.3, ey - er * 0.38, er * 0.32, er * 0.32); }
+        ctx.strokeStyle = INK; ctx.lineWidth = 1.2; ctx.lineCap = 'round'; // a little smile
+        ctx.beginPath(); ctx.arc(L * 0.88, Hh * 0.2, 1.5, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(255,200,200,0.7)'; E(ctx, ex - 0.5, ey + er + 3, 1.7, 1.2); // cheek, paler so it shows on red
+      lastFace = [ex, ey, 0, 1, true];
+      return [L * 0.45, -Hh - 1];
+    },
+
     octopus(ctx, f, P, t, o) {
       const g = f.grow, n = 6 + (g >= 2 ? 2 : 0);
       ctx.lineCap = 'round'; ctx.lineWidth = 5;
