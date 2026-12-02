@@ -2902,6 +2902,69 @@
       return [L * 0.25, -Hh * 1.08 - 1];
     },
 
+    // Blue leg hermit crab, flat style, side view: a little orange crab peeking
+    // out of a spiral snail shell, one eye on a stalk. Baby: a tiny crab in a
+    // small plain shell. Juvenile: bright blue legs. Adult: it moves into a bigger
+    // shell with orange bands. Royal: a crown on top of the shell.
+    bluehermit(ctx, f, P, t, o) {
+      const T = Math.max(0, Math.min(3, f.tier != null ? f.tier : f.grow));
+      const R = [9.5, 11, 13.5, 14][T];
+      const SH = T >= 2 ? '#fff0d8' : '#f3dcb4', SHD = T >= 2 ? '#ee8a45' : '#d9b07e', OPEN = '#6b4430';
+      const BOD = '#ec6b45', BODD = '#c94c2c', LEG = T >= 1 ? '#2f7fe0' : '#e8a07a', LEGD = T >= 1 ? '#1d5fb8' : '#cf8660', WH = '#ffffff', INK = '#2b2440';
+      const kick = Math.sin(t * 7), bob = Math.sin(t * 3) * 0.6;
+      const sx = -R * 0.4, sy = -R * 0.15 + bob, hx = R * 0.62, hy = R * 0.3;
+
+      const leg = (bx, by, i, col, reach) => { // a jointed walking leg that steps
+        const sw = (i % 2 ? kick : -kick) * 1.2;
+        ctx.strokeStyle = col; ctx.lineWidth = 2.2; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + reach * 0.5 + sw * 0.5, by - R * 0.1); ctx.lineTo(bx + reach + sw, by + R * 0.55); ctx.stroke();
+      };
+      for (let i = 0; i < 2; i++) leg(hx - R * 0.2 + i * R * 0.3, hy + R * 0.1, i + 1, LEGD, R * 0.35); // far legs
+
+      // the shell: round with a pointed tip, a spiral line winding in to the tip, and a dark opening
+      ctx.fillStyle = SH;
+      E(ctx, sx, sy, R, R * 0.92);
+      ctx.beginPath(); ctx.moveTo(sx - R * 0.55, sy - R * 0.62); ctx.lineTo(sx - R * 1.05, sy - R * 1.05); ctx.lineTo(sx - R * 0.15, sy - R * 0.9); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = SHD; ctx.lineWidth = T >= 2 ? R * 0.2 : R * 0.12; ctx.lineCap = 'round';
+      ctx.save(); ctx.beginPath(); E(ctx, sx, sy, R, R * 0.92); ctx.clip();
+      ctx.beginPath();
+      for (let i = 0; i <= 60; i++) { const u = i / 60, a = -2.4 + u * Math.PI * 3.2, r = R * (0.12 + 0.72 * u), x = sx - R * 0.25 + Math.cos(a) * r, y = sy - R * 0.25 + Math.sin(a) * r * 0.9; if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
+      ctx.stroke(); ctx.restore();
+      ctx.fillStyle = OPEN; E(ctx, sx + R * 0.62, sy + R * 0.42, R * 0.34, R * 0.3, 0.5);
+
+      ctx.strokeStyle = '#f39a3a'; ctx.lineWidth = 1.1; // feelers
+      for (const k of [0, 1]) { ctx.beginPath(); ctx.moveTo(hx + R * 0.35, hy - R * 0.25); ctx.quadraticCurveTo(hx + R * (0.85 + k * 0.2), hy - R * (0.7 + k * 0.25), hx + R * (1.1 + k * 0.1), hy - R * (0.35 + k * 0.4) + bob); ctx.stroke(); }
+      ctx.strokeStyle = BOD; ctx.lineWidth = 2.2; // the eye stalk
+      ctx.beginPath(); ctx.moveTo(hx + R * 0.05, hy - R * 0.25); ctx.lineTo(hx + R * 0.1, hy - R * 0.75); ctx.stroke();
+
+      for (let i = 0; i < 2; i++) leg(hx - R * 0.32 + i * R * 0.3, hy + R * 0.25, i, LEG, R * 0.35); // near legs, under the body
+      ctx.fillStyle = BOD; E(ctx, hx, hy, R * 0.5, R * 0.4); // the crab's front, out of the shell
+      ctx.fillStyle = BODD; // two little claws, held out in front
+      ctx.save(); ctx.translate(hx + R * 0.5, hy + R * 0.12); ctx.rotate(0.1 + kick * 0.08); E(ctx, R * 0.16, 0, R * 0.22, R * 0.14); ctx.restore();
+      ctx.save(); ctx.translate(hx + R * 0.42, hy + R * 0.32); ctx.rotate(0.3); E(ctx, R * 0.14, 0, R * 0.19, R * 0.12); ctx.restore();
+
+      if (T === 3 && !(o.style && o.style.hat)) { // a small plain crown on the shell (a hat replaces it)
+        ctx.save(); ctx.translate(sx + R * 0.25, sy - R * 0.85); ctx.rotate(0.15);
+        ctx.fillStyle = '#ffc83d';
+        ctx.beginPath(); ctx.moveTo(-5, 1); ctx.lineTo(-5.6, -5.5); ctx.lineTo(-2.5, -2.5); ctx.lineTo(0, -6.8); ctx.lineTo(2.5, -2.5); ctx.lineTo(5.6, -5.5); ctx.lineTo(5, 1); ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
+      const ex = hx + R * 0.1, ey = hy - R * 0.8, er = 2.1, blink = (t % 3.4) < 0.12 ? 0.15 : 1; // one eye on its stalk
+      ctx.fillStyle = WH; E(ctx, ex, ey, er + 1, er + 1);
+      if (o.dead) {
+        ctx.strokeStyle = INK; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(ex - 1.8, ey - 1.8); ctx.lineTo(ex + 1.8, ey + 1.8); ctx.moveTo(ex + 1.8, ey - 1.8); ctx.lineTo(ex - 1.8, ey + 1.8); ctx.stroke();
+      } else {
+        ctx.fillStyle = INK; E(ctx, ex, ey, er, er * 1.1 * blink);
+        if (blink === 1) { ctx.fillStyle = WH; E(ctx, ex + er * 0.3, ey - er * 0.38, er * 0.32, er * 0.32); }
+        ctx.strokeStyle = INK; ctx.lineWidth = 1.1; // a little smile on its front
+        ctx.beginPath(); ctx.arc(hx + R * 0.24, hy - R * 0.14, 1.3, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(255,190,200,0.65)'; E(ctx, hx - R * 0.1, hy - R * 0.08, 1.5, 1.05); // cheek
+      lastFace = [ex, ey, 0, 1, true];
+      return [sx + R * 0.25, sy - R * 0.85 - 1];
+    },
+
     octopus(ctx, f, P, t, o) {
       const g = f.grow, n = 6 + (g >= 2 ? 2 : 0);
       ctx.lineCap = 'round'; ctx.lineWidth = 5;
