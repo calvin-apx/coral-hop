@@ -3019,6 +3019,68 @@
       return [0, -H * 0.9 - 1 + bob];
     },
 
+    // Upside-down jellyfish, flat style, front view: it lies on its back, so its
+    // bell is a round dish at the bottom with the face on it, and its frilly arms
+    // grow up like a little sea plant. Baby: a small dish with a few stubby arms.
+    // Juvenile: bushy frilly arm clusters. Adult: pale blue-white beads among the
+    // arms. Royal: a crown on top.
+    upsidedown(ctx, f, P, t, o) {
+      const T = Math.max(0, Math.min(3, f.tier != null ? f.tier : f.grow));
+      const W = [11, 13, 15, 16][T], D = [7, 8, 9, 9.5][T];
+      const BELL = '#a9dde3', BELLD = '#86c7cf', ARM = '#5bb5a6', ARMD = '#3f9488', BEAD = '#ffffff', BEADB = '#a6e4ff', INK = '#2b2440';
+      const pulse = 1 + Math.sin(t * 2.4) * 0.05;
+      const y0 = 4; // the rim of the dish
+
+      // the arms: soft lobed arms fanning up and out from the dish, each with a frilly tip
+      const arms = T === 0 ? [-0.6, 0, 0.6] : [-1, -0.6, -0.2, 0.2, 0.6, 1];
+      const segs = T === 0 ? 2 : 4, r0 = T === 0 ? 2.4 : 2.6, step = T === 0 ? 2.8 : [0, 3, 3.3, 3.4][T];
+      const tops = [];
+      arms.forEach((k, i) => {
+        let a = -Math.PI / 2 + k * 1.05, x = W * k * 0.45, y = y0 - 1;
+        const col = i % 2 ? ARM : ARMD;
+        for (let j = 0; j < segs; j++) {
+          a += Math.sin(t * 2 + i * 1.3 + j * 0.6) * 0.06;
+          x += Math.cos(a) * step; y += Math.sin(a) * step;
+          ctx.fillStyle = col; E(ctx, x, y, r0 * (1 - j * 0.08), r0 * (1 - j * 0.08));
+        }
+        const tr = T === 0 ? 2.6 : 3; // the frilly tip: a little cluster of round lobes
+        x += Math.cos(a) * tr * 0.9; y += Math.sin(a) * tr * 0.9;
+        ctx.fillStyle = col; for (const b of [-1.1, 0, 1.1]) E(ctx, x + Math.cos(a + b) * tr * 0.6, y + Math.sin(a + b) * tr * 0.6, tr * 0.62, tr * 0.62);
+        if (T >= 2) { ctx.fillStyle = BEADB; E(ctx, x, y, 1.4, 1.4); ctx.fillStyle = BEAD; E(ctx, x, y, 0.85, 0.85); } // a pale bead in each tip
+        tops.push([x, y, tr]);
+      });
+
+      // the bell: a round dish lying upside down, with a scalloped rim on top
+      ctx.save(); ctx.translate(0, y0); ctx.scale(1, pulse);
+      ctx.fillStyle = BELL;
+      ctx.beginPath(); ctx.moveTo(-W, 0);
+      ctx.bezierCurveTo(-W * 1.02, D * 1.45, W * 1.02, D * 1.45, W, 0);
+      const m = 6; for (let i = 0; i < m; i++) { const x1 = W - ((i + 1) * 2 * W) / m; ctx.quadraticCurveTo(x1 + W / m, -2.4, x1, 0); }
+      ctx.fill();
+      ctx.fillStyle = BELLD; for (let i = 0; i < 5; i++) E(ctx, -W * 0.7 + i * W * 0.35, D * 0.95, 1.1, 0.8); // little spots along the bottom
+      ctx.restore();
+
+      const top = Math.min(...tops.map(([, y, r]) => y - r));
+      if (T === 3 && !(o.style && o.style.hat)) { // a small plain crown on top of the arms (a hat replaces it)
+        ctx.save(); ctx.translate(0, top + 1); ctx.fillStyle = '#ffc83d';
+        ctx.beginPath(); ctx.moveTo(-5, 1); ctx.lineTo(-5.6, -5.5); ctx.lineTo(-2.5, -2.5); ctx.lineTo(0, -6.8); ctx.lineTo(2.5, -2.5); ctx.lineTo(5.6, -5.5); ctx.lineTo(5, 1); ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
+      const g = W * 0.32, ey = y0 + D * 0.38 * pulse, er = 2.1, blink = (t % 3.4) < 0.12 ? 0.15 : 1; // face on the dish
+      if (o.dead) {
+        ctx.strokeStyle = INK; ctx.lineWidth = 1.5;
+        for (const ex of [-g, g]) { ctx.beginPath(); ctx.moveTo(ex - 1.8, ey - 1.8); ctx.lineTo(ex + 1.8, ey + 1.8); ctx.moveTo(ex + 1.8, ey - 1.8); ctx.lineTo(ex - 1.8, ey + 1.8); ctx.stroke(); }
+      } else {
+        ctx.fillStyle = INK; for (const ex of [-g, g]) E(ctx, ex, ey, er, er * 1.1 * blink);
+        if (blink === 1) { ctx.fillStyle = '#fff'; for (const ex of [-g, g]) E(ctx, ex + er * 0.3, ey - er * 0.38, er * 0.32, er * 0.32); }
+        ctx.strokeStyle = INK; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.arc(0, ey + 1.6, 1.6, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(255,90,140,0.4)'; for (const ex of [-g - 3.2, g + 3.2]) E(ctx, ex, ey + 2.4, 1.8, 1.2); // cheeks
+      lastFace = [0, ey, g, 1, false];
+      return [0, top];
+    },
+
     octopus(ctx, f, P, t, o) {
       const g = f.grow, n = 6 + (g >= 2 ? 2 : 0);
       ctx.lineCap = 'round'; ctx.lineWidth = 5;
