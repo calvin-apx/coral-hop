@@ -43,7 +43,7 @@
     d.append(cv, b, sp, sm); row.append(d); canvases.push(cv);
   });
   function frame(now) {
-    canvases.forEach((cv, i) => Creatures.previewTo(cv, 'clownfish', i, { size: 200, t: now / 1000, zoom: [1.45, 1.45, 1.42, 1.02][i], look: { h1: 22, h2: 40, finish: 'neon' } }));
+    canvases.forEach((cv, i) => Creatures.previewTo(cv, 'clownfish', i, { size: 200, t: now / 1000, zoom: [1.05, 1.12, 1.16, 1.02][i], look: { h1: 22, h2: 40, finish: 'neon' } }));
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);

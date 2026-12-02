@@ -1169,96 +1169,83 @@
     // 2 adult, 3 royal) and each stage is drawn differently, not just recoloured.
     clownfish(ctx, f, P, t, o) {
       const T = Math.max(0, Math.min(3, f.tier != null ? f.tier : f.grow)), royal = T === 3;
-      const L = [12, 16, 20, 22][T], Hh = [10.5, 11.5, 13, 14][T], rim = '#1d1420', wag = Math.sin(t * 8) * 0.3;
-      // A clownfish fin is orange with a black margin: paint it black, then paint
-      // it again in orange, shrunk toward where it joins the body (bx, by).
-      const fin = (shape, bx, by) => {
-        ctx.fillStyle = rim; shape(); ctx.fill();
-        ctx.save(); ctx.translate(bx, by); ctx.scale(0.84, 0.84); ctx.translate(-bx, -by); // leaves a slim black margin
+      const L = [13, 16, 19, 21][T], Hh = [10.5, 12, 13.5, 14.5][T], rim = '#1d1420', wag = Math.sin(t * 8) * 0.3;
+      const fin = (shape) => { // orange fin with the clownfish's black edge (gold-trimmed when royal)
+        ctx.lineJoin = 'round';
         ctx.fillStyle = P.a; shape(); ctx.fill();
-        ctx.restore();
-        if (royal) { ctx.strokeStyle = '#ffd95e'; ctx.lineWidth = 0.9; ctx.lineJoin = 'round'; shape(); ctx.stroke(); }
+        ctx.strokeStyle = rim; ctx.lineWidth = 2.2; shape(); ctx.stroke();
+        if (royal) { ctx.strokeStyle = '#ffd95e'; ctx.lineWidth = 0.9; shape(); ctx.stroke(); }
       };
       if (royal) royalBehind(ctx, t);
-
-      const tw = [7, 9, 11, 15][T], th = [6.5, 8, 9.5, 12][T]; // tail: a rounded paddle that grows with it
-      ctx.save(); ctx.translate(-L * 0.8, 0); ctx.rotate(wag);
+      const tw = [7, 9, 11, 16][T], th = [6, 8, 10, 13][T]; // tail: a small fan that grows, flowing and forked when royal
+      ctx.save(); ctx.translate(-L + 2, 0); ctx.rotate(wag);
       fin(() => {
-        ctx.beginPath(); ctx.moveTo(1, -2.6);
-        ctx.quadraticCurveTo(-tw * 0.7, -th * 1.3, -tw, -th * 0.55);
-        ctx.quadraticCurveTo(-tw * (royal ? 0.55 : 1.22), 0, -tw, th * 0.55);
-        ctx.quadraticCurveTo(-tw * 0.7, th * 1.3, 1, 2.6); ctx.closePath();
-      }, 0, 0);
+        ctx.beginPath(); ctx.moveTo(2, -3);
+        ctx.quadraticCurveTo(-tw * 0.6, -th * 1.2, -tw, -th * (royal ? 1.15 : 0.7));
+        ctx.quadraticCurveTo(-tw * (royal ? 0.45 : 1.25), 0, -tw, th * (royal ? 1.15 : 0.7));
+        ctx.quadraticCurveTo(-tw * 0.6, th * 1.2, 2, 3); ctx.closePath();
+      });
       if (royal) { // long streamers trailing from the tips of the tail
         ctx.lineCap = 'round';
         for (const sd of [-1, 1]) {
           const sway = Math.sin(t * 5 + sd) * 3;
-          ctx.strokeStyle = P.a; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(-tw, sd * th * 0.6); ctx.quadraticCurveTo(-tw - 7, sd * (th * 0.6 + 6) + sway, -tw - 12, sd * (th * 0.5) + sway * 1.5); ctx.stroke();
+          ctx.strokeStyle = P.a; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(-tw, sd * th * 1.1); ctx.quadraticCurveTo(-tw - 7, sd * (th * 1.1 + 5) + sway, -tw - 12, sd * (th * 0.8) + sway * 1.5); ctx.stroke();
           ctx.strokeStyle = '#ffd95e'; ctx.lineWidth = 0.8; ctx.stroke();
         }
+        ctx.strokeStyle = 'rgba(255,243,196,0.7)'; ctx.lineWidth = 0.8; // fin rays
+        for (const k of [-0.6, -0.2, 0.2, 0.6]) { ctx.beginPath(); ctx.moveTo(-2, k * 3); ctx.lineTo(-tw * 0.82, k * th); ctx.stroke(); }
       }
       ctx.restore();
-
-      if (T === 0) fin(() => { // back fin: a soft bump on the baby
-        ctx.beginPath(); ctx.moveTo(-L * 0.3, -Hh * 0.82); ctx.quadraticCurveTo(-L * 0.05, -Hh - 6, L * 0.25, -Hh * 0.84); ctx.closePath();
-      }, -L * 0.02, -Hh * 0.8);
-      else if (T === 1) fin(() => { // one rounded fin on the juvenile
-        ctx.beginPath(); ctx.moveTo(-L * 0.52, -Hh * 0.66);
-        ctx.quadraticCurveTo(-L * 0.36, -Hh - 8, L * 0.04, -Hh - 5.5); ctx.quadraticCurveTo(L * 0.32, -Hh - 4, L * 0.4, -Hh * 0.72); ctx.closePath();
-      }, -L * 0.05, -Hh * 0.66);
-      else if (T === 2) fin(() => { // the adult's two-part fin, dipping in the middle
-        ctx.beginPath(); ctx.moveTo(-L * 0.56, -Hh * 0.6);
-        ctx.quadraticCurveTo(-L * 0.5, -Hh - 8.5, -L * 0.2, -Hh - 7); ctx.quadraticCurveTo(-L * 0.08, -Hh - 2.5, L * 0.03, -Hh - 7);
-        ctx.quadraticCurveTo(L * 0.32, -Hh - 7.5, L * 0.44, -Hh * 0.7); ctx.closePath();
-      }, -L * 0.05, -Hh * 0.62);
-      else { // the royal's broad, scalloped sail
+      const dh = [0, 7, 9, 15][T]; // back fin: a bump, then one lobe, then two, then a tall sail
+      if (T === 0) fin(() => { ctx.beginPath(); ctx.moveTo(-5, -Hh + 2); ctx.quadraticCurveTo(-1, -Hh - 5, 5, -Hh + 2); ctx.closePath(); });
+      else if (royal) { // a broad, scalloped sail
         const sail = () => {
-          ctx.beginPath(); ctx.moveTo(-L * 0.62, -Hh * 0.62);
+          ctx.beginPath(); ctx.moveTo(-L * 0.62, -Hh * 0.68);
           ctx.bezierCurveTo(-L * 0.8, -Hh - 9, -L * 0.42, -Hh - 19, -L * 0.14, -Hh - 14);
           ctx.quadraticCurveTo(-L * 0.02, -Hh - 8.5, L * 0.1, -Hh - 12.5);
           ctx.quadraticCurveTo(L * 0.2, -Hh - 7.5, L * 0.3, -Hh - 9.5);
-          ctx.quadraticCurveTo(L * 0.46, -Hh - 6, L * 0.52, -Hh * 0.7); ctx.closePath();
+          ctx.quadraticCurveTo(L * 0.46, -Hh - 6, L * 0.52, -Hh * 0.72); ctx.closePath();
         };
-        fin(sail, -L * 0.05, -Hh * 0.62);
-        ctx.save(); sail(); ctx.clip(); ctx.strokeStyle = 'rgba(255,243,196,0.6)'; ctx.lineWidth = 0.8;
+        fin(sail);
+        ctx.save(); sail(); ctx.clip(); ctx.strokeStyle = 'rgba(255,243,196,0.7)'; ctx.lineWidth = 0.8;
         for (let i = 0; i < 6; i++) { const x = -L * 0.5 + i * L * 0.19; ctx.beginPath(); ctx.moveTo(x + 2, -Hh * 0.7); ctx.lineTo(x - 2, -Hh - 20); ctx.stroke(); }
         ctx.restore();
-      }
-      if (T >= 1) { // belly fins arrive as it grows: one under the chest, then one near the tail
-        const d = [0, 5, 6.5, 10][T];
-        fin(() => { ctx.beginPath(); ctx.moveTo(L * 0.08, Hh * 0.82); ctx.quadraticCurveTo(L * 0.02, Hh + d, -L * 0.2, Hh + d * 0.75); ctx.lineTo(-L * 0.16, Hh * 0.84); ctx.closePath(); }, -L * 0.04, Hh * 0.8);
+      } else fin(() => {
+        ctx.beginPath(); ctx.moveTo(-L * 0.55, -Hh * 0.75);
+        ctx.quadraticCurveTo(-L * 0.45, -Hh - dh, -L * 0.05, -Hh - dh * 0.55);
+        if (T >= 2) { ctx.quadraticCurveTo(L * 0.05, -Hh - dh * 0.2, L * 0.12, -Hh - dh * 0.75); ctx.quadraticCurveTo(L * 0.4, -Hh - dh * 0.6, L * 0.45, -Hh * 0.8); }
+        else ctx.quadraticCurveTo(L * 0.3, -Hh - dh * 0.5, L * 0.4, -Hh * 0.8);
+        ctx.closePath();
+      });
+      if (T >= 1) { // belly fins arrive as it grows
+        const d = [0, 5, 7, 11][T];
+        fin(() => { ctx.beginPath(); ctx.moveTo(-L * 0.35, Hh * 0.8); ctx.quadraticCurveTo(-L * 0.35, Hh + d, -L * 0.05, Hh + d * 0.7); ctx.lineTo(L * 0.05, Hh * 0.9); ctx.closePath(); });
         if (T >= 2) {
-          const d2 = [0, 0, 5.5, 8.5][T];
-          fin(() => { ctx.beginPath(); ctx.moveTo(-L * 0.3, Hh * 0.74); ctx.quadraticCurveTo(-L * 0.36, Hh + d2, -L * 0.62, Hh * 0.5 + d2 * 0.6); ctx.lineTo(-L * 0.62, Hh * 0.44); ctx.closePath(); }, -L * 0.46, Hh * 0.58);
+          const d2 = [0, 0, 5, 8][T];
+          fin(() => { ctx.beginPath(); ctx.moveTo(L * 0.15, Hh * 0.85); ctx.quadraticCurveTo(L * 0.2, Hh + d2, L * 0.4, Hh + d2 * 0.6); ctx.lineTo(L * 0.42, Hh * 0.75); ctx.closePath(); });
         }
       }
-
-      const path = () => { // a proper fish shape: full and round at the face, narrowing to the tail
-        ctx.beginPath(); ctx.moveTo(L, 0);
-        ctx.bezierCurveTo(L, -Hh * 1.12, -L * 0.35, -Hh * 1.16, -L * 0.86, -Hh * 0.3);
-        ctx.lineTo(-L * 0.86, Hh * 0.3);
-        ctx.bezierCurveTo(-L * 0.35, Hh * 1.16, L, Hh * 1.12, L, 0); ctx.closePath();
-      };
+      const path = () => { ctx.beginPath(); ctx.ellipse(0, 0, L, Hh, 0, 0, TAU); };
       fillBody(ctx, path, f, P, -Hh, Hh);
-      ctx.save(); path(); ctx.clip(); // white bands, kept clear of the eye: one on the baby, two, then three
-      [[-0.05], [0.12, -0.36], [0.14, -0.3, -0.7], [0.14, -0.3, -0.7]][T].forEach((bx, i) => {
-        const x = bx * L, w = [4, 4.4, 4.8, 5][T] * (i === 2 ? 0.62 : 1), bend = royal ? 3 : 1.8, edge = [1.1, 1.3, 1.5, 1.5][T];
+      ctx.save(); path(); ctx.clip(); // white bands: one on the baby, two, then three
+      for (const bx of [[0.38], [0.4, -0.25], [0.42, -0.12, -0.68], [0.42, -0.12, -0.68]][T]) {
+        const x = bx * L, w = [4.2, 4.4, 4.6, 4.8][T] * (bx < -0.5 ? 0.7 : 1), bend = royal ? 3 : 1.5;
         const band = (ww) => {
           ctx.beginPath(); ctx.moveTo(x - ww / 2, -Hh - 2); ctx.quadraticCurveTo(x - ww / 2 + bend, 0, x - ww / 2, Hh + 2);
           ctx.lineTo(x + ww / 2, Hh + 2); ctx.quadraticCurveTo(x + ww / 2 + bend, 0, x + ww / 2, -Hh - 2); ctx.closePath(); ctx.fill();
         };
-        ctx.fillStyle = rim; band(w + edge * 2); ctx.fillStyle = '#fff'; band(w);
-      });
+        ctx.fillStyle = rim; band(w + 2.2); ctx.fillStyle = '#fff'; band(w);
+      }
       ctx.restore();
-      const sf = [3.4, 4, 4.8, 5.6][T]; // side fin: a small paddle in the orange gap behind the first band
-      ctx.save(); ctx.translate([-0.3, -0.1, -0.07, -0.07][T] * L, Hh * 0.22); ctx.rotate(1.05 + Math.sin(t * 9) * 0.25);
-      ctx.beginPath(); ctx.ellipse(-sf * 0.6, 0, sf * 0.7, sf * 0.42, 0, 0, TAU);
-      ctx.fillStyle = P.b; ctx.fill(); ctx.strokeStyle = rim; ctx.lineWidth = 1; ctx.stroke();
+      ctx.save(); ctx.translate(L * 0.14, Hh * 0.36); ctx.rotate(0.55 + Math.sin(t * 9) * 0.3); // side fin: a small leaf, lightly edged
+      const sf = [4.5, 5.5, 6.5, 8][T];
+      ctx.beginPath(); ctx.moveTo(0, -1.6); ctx.quadraticCurveTo(-sf * 0.7, -sf * 0.62, -sf, 0.4); ctx.quadraticCurveTo(-sf * 0.6, sf * 0.5, 0, 1.6); ctx.closePath();
+      ctx.fillStyle = P.b; ctx.fill(); ctx.strokeStyle = rim; ctx.lineWidth = 1.2; ctx.stroke();
       ctx.restore();
-      shine(ctx, -L * 0.2, -Hh * 0.58);
-      face(ctx, [0.5, 0.55, 0.56, 0.56][T] * L, -Hh * 0.16, 2.5, o, t, P, [1.05, 0.92, 0.85, 0.85][T], true); // the baby is mostly eye
+      shine(ctx, -L * 0.3, -Hh * 0.55);
+      face(ctx, L * 0.64, -1.5, 4.5, o, t, P, [1.05, 1, 1, 1][T], true); // the baby is mostly eye
       if (royal) royalFront(ctx, t);
-      return [L * 0.15, -Hh - 1];
+      return [L * 0.2, -Hh - 1];
     },
 
     octopus(ctx, f, P, t, o) {
