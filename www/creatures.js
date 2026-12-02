@@ -1243,10 +1243,6 @@
       ctx.fillStyle = P.b; ctx.fill(); ctx.strokeStyle = rim; ctx.lineWidth = 1.2; ctx.stroke();
       ctx.restore();
       shine(ctx, -L * 0.3, -Hh * 0.55);
-      if (royal) { // a small gold crown mark above the eye
-        ctx.fillStyle = '#ffd95e'; ctx.strokeStyle = '#c99a1e'; ctx.lineWidth = 0.6;
-        ctx.beginPath(); ctx.moveTo(L * 0.5, -Hh * 0.62); ctx.lineTo(L * 0.48, -Hh * 0.62 - 5); ctx.lineTo(L * 0.57, -Hh * 0.62 - 2.4); ctx.lineTo(L * 0.64, -Hh * 0.62 - 6); ctx.lineTo(L * 0.71, -Hh * 0.62 - 2.2); ctx.lineTo(L * 0.8, -Hh * 0.62 - 4.4); ctx.lineTo(L * 0.77, -Hh * 0.62 + 0.6); ctx.closePath(); ctx.fill(); ctx.stroke();
-      }
       face(ctx, L * 0.64, -1.5, 4.5, o, t, P, [1.05, 1, 1, 1][T], true); // the baby is mostly eye
       if (royal) royalFront(ctx, t);
       return [L * 0.2, -Hh - 1];
