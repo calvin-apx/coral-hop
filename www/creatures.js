@@ -1560,6 +1560,138 @@
       return [L * 0.55, -Hh - 1];
     },
 
+    // Blenny, flat style, side view: a sage-green fish with a big round head,
+    // eyes up high and a wide smile. Baby: a little round-headed fish. Juvenile:
+    // the feathery tufts above its eye and a long back fin. Adult: soft spots. Royal: a crown.
+    blenny(ctx, f, P, t, o) {
+      const T = Math.max(0, Math.min(3, f.tier != null ? f.tier : f.grow));
+      const L = [13, 16, 19, 21][T], Hh = [7.5, 8.5, 9.5, 10][T], R = Hh * 1.2;
+      const BOD = '#a8cc8c', FIN = '#86ad6c', SPOT = '#7fa465', BEL = '#d6ebc4', INK = '#2b2440', WH = '#ffffff';
+      const wag = Math.sin(t * 6) * 0.2, hx = L * 0.52; // the head is a big circle at the front
+
+      const tw = [6, 8, 9, 10][T], th = [5, 6.5, 7.5, 8][T]; // tail: a soft rounded fan
+      ctx.save(); ctx.translate(-L + 3, 0); ctx.rotate(wag);
+      ctx.fillStyle = FIN;
+      ctx.beginPath(); ctx.moveTo(3, 0);
+      ctx.quadraticCurveTo(-tw * 0.4, -th * 1.2, -tw, -th * 0.8); ctx.quadraticCurveTo(-tw * 1.2, 0, -tw, th * 0.8);
+      ctx.quadraticCurveTo(-tw * 0.4, th * 1.2, 3, 0); ctx.fill();
+      ctx.restore();
+
+      const dh = [2.5, 4.5, 5.5, 6][T]; // back fin: short on a baby, then running all along the back
+      ctx.fillStyle = FIN; ctx.beginPath();
+      if (T === 0) { ctx.moveTo(-L * 0.4, -Hh * 0.7); ctx.quadraticCurveTo(-L * 0.1, -Hh - dh * 1.2, L * 0.2, -Hh * 0.75); }
+      else {
+        ctx.moveTo(-L * 0.85, -Hh * 0.35);
+        for (let i = 0; i <= 5; i++) { const x = -L * 0.75 + i * L * 0.19; ctx.quadraticCurveTo(x - L * 0.06, -Hh - dh * 1.3, x + L * 0.04, -Hh - dh * 0.55); }
+        ctx.lineTo(L * 0.35, -Hh * 0.7);
+      }
+      ctx.closePath(); ctx.fill();
+
+      const body = () => { ctx.beginPath(); ctx.ellipse(-L * 0.12, Hh * 0.05, L * 0.88, Hh, 0, 0, TAU); ctx.moveTo(hx + R, -Hh * 0.05); ctx.arc(hx, -Hh * 0.05, R, 0, TAU); };
+      ctx.fillStyle = BOD; body(); ctx.fill();
+      ctx.save(); body(); ctx.clip();
+      ctx.fillStyle = BEL; E(ctx, L * 0.05, Hh * 1.05, L * 0.9, Hh * 0.38); // pale belly
+      if (T >= 2) { ctx.fillStyle = SPOT; [[-0.6, -0.35, 1.6], [-0.35, 0.05, 1.9], [-0.1, -0.45, 1.7], [-0.75, 0.15, 1.3], [0.12, 0.0, 1.5], [-0.45, -0.6, 1.2]].forEach(([x, y, r]) => E(ctx, x * L, y * Hh, r, r)); }
+      ctx.restore();
+
+      ctx.fillStyle = FIN; // side fin
+      ctx.save(); ctx.translate(L * 0.15, Hh * 0.35); ctx.rotate(0.6 + Math.sin(t * 7) * 0.25);
+      E(ctx, -3, 0, [3.2, 3.8, 4.4, 4.7][T], [2, 2.3, 2.6, 2.8][T]); ctx.restore();
+
+      const ex = hx + R * 0.25, ey = -Hh * 0.05 - R * 0.42, er = 2.4, blink = (t % 3.4) < 0.12 ? 0.15 : 1; // one eye, high on the head
+      if (T >= 1) { // feathery tufts above the eye
+        ctx.fillStyle = FIN;
+        for (const [dx, h, a] of [[-1.2, [0, 5, 6, 6.5][T], -0.25], [1.4, [0, 4, 5, 5.5][T], 0.2]]) {
+          ctx.save(); ctx.translate(ex + dx, ey - er - 0.5); ctx.rotate(a + Math.sin(t * 3 + dx) * 0.08);
+          ctx.beginPath(); ctx.moveTo(-1, 0.5); ctx.lineTo(-0.6, -h); ctx.lineTo(0.6, -h); ctx.lineTo(1, 0.5); ctx.closePath(); ctx.fill();
+          E(ctx, -1.2, -h * 0.55, 1.1, 0.7, -0.5); E(ctx, 1.2, -h * 0.75, 1.1, 0.7, 0.5); E(ctx, 0, -h, 1.2, 1.2);
+          ctx.restore();
+        }
+      }
+      if (T === 3 && !(o.style && o.style.hat)) { // a small plain crown behind the tufts (a hat replaces it)
+        ctx.save(); ctx.translate(hx - R * 0.55, -Hh * 0.05 - R * 0.82); ctx.rotate(-0.15);
+        ctx.fillStyle = '#ffc83d';
+        ctx.beginPath(); ctx.moveTo(-5, 1); ctx.lineTo(-5.6, -5.5); ctx.lineTo(-2.5, -2.5); ctx.lineTo(0, -6.8); ctx.lineTo(2.5, -2.5); ctx.lineTo(5.6, -5.5); ctx.lineTo(5, 1); ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
+      if (o.dead) {
+        ctx.strokeStyle = INK; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(ex - 2, ey - 2); ctx.lineTo(ex + 2, ey + 2); ctx.moveTo(ex + 2, ey - 2); ctx.lineTo(ex - 2, ey + 2); ctx.stroke();
+      } else {
+        ctx.fillStyle = INK; E(ctx, ex, ey, er, er * 1.15 * blink);
+        if (blink === 1) { ctx.fillStyle = WH; E(ctx, ex + er * 0.3, ey - er * 0.38, er * 0.32, er * 0.32); }
+      }
+      if (!o.dead) { // a wide smile on the blunt face
+        ctx.strokeStyle = INK; ctx.lineWidth = 1.3; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.arc(hx + R * 0.62, -Hh * 0.05 + R * 0.25, 2.3, 0.15 * Math.PI, 0.8 * Math.PI); ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(255,110,140,0.5)'; E(ctx, ex - 1.5, ey + er + 3.2, 1.8, 1.3); // cheek
+      lastFace = [ex, ey, 0, 1, true];
+      return [hx - R * 0.2, -Hh * 0.05 - R - (T >= 1 ? 3 : 0)];
+    },
+
+    // Goby, flat style, side view: a slim navy neon goby with a bright blue
+    // stripe and a pale belly. Baby: a short stripe from the eye. Juvenile: the
+    // stripe runs the whole body and two round back fins. Adult: the stripe
+    // carries on into the tail and the back fins get blue tips. Royal: a crown.
+    goby(ctx, f, P, t, o) {
+      const T = Math.max(0, Math.min(3, f.tier != null ? f.tier : f.grow));
+      const L = [13, 16, 19, 21][T], Hh = [6.5, 7.5, 8.5, 9][T];
+      const NAV = '#34406e', NAVD = '#28325a', NEON = '#56d4ff', BEL = '#eef3ff', INK = '#2b2440', WH = '#ffffff';
+      const wag = Math.sin(t * 6) * 0.2, sy = -Hh * 0.36, sw = Hh * 0.3; // the stripe's height and thickness
+
+      const tw = [6, 8, 9.5, 10.5][T], th = [5, 6.5, 7.5, 8][T]; // tail: a soft rounded fan
+      ctx.save(); ctx.translate(-L + 3, 0); ctx.rotate(wag);
+      const tail = () => { ctx.beginPath(); ctx.moveTo(3, 0); ctx.quadraticCurveTo(-tw * 0.4, -th * 1.2, -tw, -th * 0.8); ctx.quadraticCurveTo(-tw * 1.25, 0, -tw, th * 0.8); ctx.quadraticCurveTo(-tw * 0.4, th * 1.2, 3, 0); };
+      ctx.fillStyle = NAVD; tail(); ctx.fill();
+      if (T >= 2) { ctx.save(); tail(); ctx.clip(); ctx.fillStyle = NEON; ctx.fillRect(-tw - 3, sy * 0.6 - sw / 2, tw + 8, sw); ctx.restore(); }
+      ctx.restore();
+
+      const fin = (x0, x1, h) => { ctx.beginPath(); ctx.moveTo(x0, -Hh * 0.7); ctx.quadraticCurveTo(x0 + (x1 - x0) * 0.1, -Hh - h * 1.3, (x0 + x1) / 2, -Hh - h); ctx.quadraticCurveTo(x1, -Hh - h * 0.9, x1, -Hh * 0.7); ctx.closePath(); };
+      const fins = T === 0 ? [[-L * 0.4, L * 0.1, 2.5]] : [[-L * 0.02, L * 0.34, [0, 5, 6, 6.5][T]], [-L * 0.72, -L * 0.1, [0, 4, 5, 5.5][T]]];
+      for (const [x0, x1, h] of fins) {
+        ctx.fillStyle = NAVD; fin(x0, x1, h); ctx.fill();
+        if (T >= 2) { ctx.save(); fin(x0, x1, h); ctx.clip(); ctx.fillStyle = NEON; ctx.fillRect(x0 - 2, -Hh - h * 1.4, x1 - x0 + 4, h * 0.55); ctx.restore(); }
+      }
+      ctx.fillStyle = NAVD; // belly fin
+      ctx.beginPath(); ctx.moveTo(-L * 0.7, Hh * 0.6); ctx.quadraticCurveTo(-L * 0.4, Hh + [2, 3.5, 4.5, 5][T], -L * 0.05, Hh * 0.7); ctx.closePath(); ctx.fill();
+
+      const body = () => { ctx.beginPath(); ctx.ellipse(0, 0, L, Hh, 0, 0, TAU); };
+      ctx.fillStyle = NAV; body(); ctx.fill();
+      ctx.save(); body(); ctx.clip();
+      ctx.fillStyle = BEL; E(ctx, L * 0.1, Hh * 1.05, L * 0.95, Hh * 0.5); // pale belly
+      ctx.fillStyle = NEON; // the neon stripe: short on a baby, then the whole length
+      const x0 = T === 0 ? -L * 0.1 : -L - 2;
+      ctx.beginPath(); ctx.moveTo(L * 0.95, sy - sw * 0.2); ctx.quadraticCurveTo(L * 0.3, sy - sw * 0.6, x0, sy * 0.6 - sw / 2);
+      ctx.lineTo(x0, sy * 0.6 + sw / 2); ctx.quadraticCurveTo(L * 0.3, sy + sw * 0.4, L * 0.95, sy + sw * 0.5); ctx.closePath(); ctx.fill();
+      ctx.restore();
+
+      ctx.fillStyle = NAVD; // side fin
+      ctx.save(); ctx.translate(L * 0.3, Hh * 0.35); ctx.rotate(0.6 + Math.sin(t * 7) * 0.25);
+      E(ctx, -3, 0, [3, 3.5, 4.1, 4.4][T], [1.8, 2.1, 2.4, 2.6][T]); ctx.restore();
+
+      if (T === 3 && !(o.style && o.style.hat)) { // a small plain crown (a hat replaces it)
+        ctx.save(); ctx.translate(L * 0.62, -Hh * 0.95); ctx.rotate(0.45);
+        ctx.fillStyle = '#ffc83d';
+        ctx.beginPath(); ctx.moveTo(-5, 1); ctx.lineTo(-5.6, -5.5); ctx.lineTo(-2.5, -2.5); ctx.lineTo(0, -6.8); ctx.lineTo(2.5, -2.5); ctx.lineTo(5.6, -5.5); ctx.lineTo(5, 1); ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
+      const ex = L * [0.58, 0.62, 0.64, 0.65][T], ey = -Hh * 0.05, er = 2.2, blink = (t % 3.4) < 0.12 ? 0.15 : 1; // one eye, ringed so it shows on the dark body
+      ctx.fillStyle = WH; E(ctx, ex, ey, er + 1.1, er + 1.1);
+      if (o.dead) {
+        ctx.strokeStyle = INK; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(ex - 2, ey - 2); ctx.lineTo(ex + 2, ey + 2); ctx.moveTo(ex + 2, ey - 2); ctx.lineTo(ex - 2, ey + 2); ctx.stroke();
+      } else {
+        ctx.fillStyle = INK; E(ctx, ex, ey, er, er * 1.1 * blink);
+        if (blink === 1) { ctx.fillStyle = WH; E(ctx, ex + er * 0.3, ey - er * 0.38, er * 0.32, er * 0.32); }
+        ctx.strokeStyle = BEL; ctx.lineWidth = 1.3; ctx.lineCap = 'round'; // a pale smile, so it shows on the dark body
+        ctx.beginPath(); ctx.arc(L * 0.87, Hh * 0.25, 1.5, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(255,110,150,0.55)'; E(ctx, L * 0.74, Hh * 0.5, 1.6, 1.1); // cheek, on the pale belly
+      lastFace = [ex, ey, 0, 1, true];
+      return [L * 0.3, -Hh - 1];
+    },
+
     octopus(ctx, f, P, t, o) {
       const g = f.grow, n = 6 + (g >= 2 ? 2 : 0);
       ctx.lineCap = 'round'; ctx.lineWidth = 5;
