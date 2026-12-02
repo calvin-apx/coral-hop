@@ -1243,7 +1243,7 @@
       ctx.fillStyle = P.b; ctx.fill(); ctx.strokeStyle = rim; ctx.lineWidth = 1.2; ctx.stroke();
       ctx.restore();
       shine(ctx, -L * 0.3, -Hh * 0.55);
-      face(ctx, L * 0.64, -1.5, 4.5, o, t, P, [1.05, 1, 1, 1][T], true); // the baby is mostly eye
+      face(ctx, L * 0.66, -1.5, 4.5, o, t, P, [0.68, 0.64, 0.6, 0.78][T], true); // a modest eye, a little larger for its size on the baby
       if (royal) royalFront(ctx, t);
       return [L * 0.2, -Hh - 1];
     },
