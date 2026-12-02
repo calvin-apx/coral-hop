@@ -2836,6 +2836,71 @@
       return [L * 0.5, -Hh * 1.0 - 1];
     },
 
+    // Harlequin shrimp, flat style, side view: a cream-white shrimp with little
+    // leaf-shaped feelers. Baby: a small white shrimp with stubby claws. Juvenile:
+    // big pink spots with violet rims. Adult: huge flat petal claws held up in
+    // front, spotted too. Royal: a crown.
+    harlequin(ctx, f, P, t, o) {
+      const T = Math.max(0, Math.min(3, f.tier != null ? f.tier : f.grow));
+      const L = [11, 13.5, 15.5, 16.5][T], Hh = [7.5, 9, 10, 10.5][T];
+      const BOD = '#fbeedb', BODD = '#e2c9ad', PINK = '#ff6fae', VIO = '#7c5cf0', WH = '#ffffff', INK = '#2b2440';
+      const kick = Math.sin(t * 8), sway = Math.sin(t * 2.2) * 0.12;
+      const spot = (x, y, rx, ry, rot) => { ctx.fillStyle = VIO; E(ctx, x, y, rx + 0.7, ry + 0.7, rot || 0); ctx.fillStyle = PINK; E(ctx, x, y, rx, ry, rot || 0); };
+
+      // tail fan: three rounded paddles
+      ctx.save(); ctx.translate(-L * 0.82, Hh * 0.05);
+      for (const a of [-0.55, 0, 0.55]) { ctx.save(); ctx.rotate(Math.PI + a + Math.sin(t * 5) * 0.08); ctx.fillStyle = BODD; E(ctx, 4.8, 0, 5.2, 2.5); ctx.restore(); }
+      ctx.restore();
+
+      ctx.strokeStyle = BODD; ctx.lineWidth = 1.2; ctx.lineCap = 'round'; // little walking legs
+      for (let i = 0; i < 5; i++) { const x = L * (0.4 - i * 0.2), sw = (i % 2 ? kick : -kick) * 1; ctx.beginPath(); ctx.moveTo(x, Hh * 0.4); ctx.lineTo(x + 0.8 + sw, Hh * 0.75 + 2.2); ctx.stroke(); }
+
+      // the far claw, behind the body
+      const cr = [2.6, 3.2, 8.5, 9][T];
+      const claw = (bx, by, rot, far) => {
+        ctx.strokeStyle = BODD; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(L * 0.55, Hh * 0.3); ctx.lineTo(bx, by); ctx.stroke();
+        ctx.save(); ctx.translate(bx, by); ctx.rotate(rot);
+        ctx.fillStyle = far ? BODD : BOD; E(ctx, cr * 0.85, 0, cr, cr * 0.52);
+        if (T >= 2) spot(cr * 1.0, 0, cr * 0.4, cr * 0.26);
+        ctx.restore();
+      };
+      if (T >= 2) claw(L * 0.82, -Hh * 0.2, -1.5 + sway, true);
+
+      const body = () => { ctx.beginPath(); ctx.moveTo(L * 0.9, -Hh * 0.1); ctx.bezierCurveTo(L * 0.75, -Hh * 1.15, -L * 0.35, -Hh * 1.25, -L * 0.85, -Hh * 0.25); ctx.lineTo(-L * 0.85, Hh * 0.3); ctx.bezierCurveTo(-L * 0.3, Hh * 0.7, L * 0.55, Hh * 0.9, L * 0.9, -Hh * 0.1); ctx.closePath(); };
+      ctx.fillStyle = BOD; body(); ctx.fill();
+      ctx.save(); body(); ctx.clip();
+      ctx.strokeStyle = BODD; ctx.lineWidth = 1.2; // shell segments across the back half
+      for (const x of [-0.6, -0.38, -0.16]) { ctx.beginPath(); ctx.moveTo(L * x - 1, -Hh * 1.3); ctx.quadraticCurveTo(L * x + 2.5, 0, L * x - 0.5, Hh * 1.2); ctx.stroke(); }
+      if (T >= 1) { spot(-L * 0.48, -Hh * 0.3, Hh * 0.26, Hh * 0.22); spot(-L * 0.05, -Hh * 0.45, Hh * 0.3, Hh * 0.24); spot(-L * 0.25, Hh * 0.32, Hh * 0.2, Hh * 0.16); spot(L * 0.2, Hh * 0.2, Hh * 0.2, Hh * 0.17); }
+      ctx.restore();
+
+      ctx.fillStyle = BODD; // little leaf-shaped feelers on the head
+      for (const k of [0, 1]) { ctx.save(); ctx.translate(L * (0.62 + k * 0.08), -Hh * (0.82 + k * 0.04)); ctx.rotate(-1.35 + k * 0.3 + sway); E(ctx, 2.6, 0, 3, 1.3); ctx.restore(); }
+
+      if (T >= 2) claw(L * 0.95, -Hh * 0.05, -1.15 - sway, false); // the near claw: a big flat petal held up
+      else claw(L * 0.78, Hh * 0.75, 0.3, false); // a stubby little claw on the young
+
+      if (T === 3 && !(o.style && o.style.hat)) { // a small plain crown (a hat replaces it)
+        ctx.save(); ctx.translate(L * 0.25, -Hh * 1.12); ctx.rotate(0.12);
+        ctx.fillStyle = '#ffc83d';
+        ctx.beginPath(); ctx.moveTo(-5, 1); ctx.lineTo(-5.6, -5.5); ctx.lineTo(-2.5, -2.5); ctx.lineTo(0, -6.8); ctx.lineTo(2.5, -2.5); ctx.lineTo(5.6, -5.5); ctx.lineTo(5, 1); ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
+      const ex = L * 0.6, ey = -Hh * 0.42, er = 2.1, blink = (t % 3.4) < 0.12 ? 0.15 : 1; // one eye
+      if (o.dead) {
+        ctx.strokeStyle = INK; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(ex - 1.8, ey - 1.8); ctx.lineTo(ex + 1.8, ey + 1.8); ctx.moveTo(ex + 1.8, ey - 1.8); ctx.lineTo(ex - 1.8, ey + 1.8); ctx.stroke();
+      } else {
+        ctx.fillStyle = INK; E(ctx, ex, ey, er, er * 1.1 * blink);
+        if (blink === 1) { ctx.fillStyle = WH; E(ctx, ex + er * 0.3, ey - er * 0.38, er * 0.32, er * 0.32); }
+        ctx.strokeStyle = INK; ctx.lineWidth = 1.1; // a little smile
+        ctx.beginPath(); ctx.arc(L * 0.8, -Hh * 0.05, 1.2, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(255,110,140,0.5)'; E(ctx, ex - 1.2, ey + er + 2.6, 1.5, 1.05); // cheek
+      lastFace = [ex, ey, 0, 1, true];
+      return [L * 0.25, -Hh * 1.08 - 1];
+    },
+
     octopus(ctx, f, P, t, o) {
       const g = f.grow, n = 6 + (g >= 2 ? 2 : 0);
       ctx.lineCap = 'round'; ctx.lineWidth = 5;
