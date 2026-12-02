@@ -32,7 +32,7 @@
     ['Baby clownfish', 'Stage 1', 'Small and round. One white band, a bump for a back fin, a little fan tail.'],
     ['Juvenile clownfish', 'Stage 2', 'Longer body. A second band, a proper back fin and its first belly fin.'],
     ['Adult clownfish', 'Stage 3', 'Three bands, a two-lobed back fin, two belly fins and a full tail.'],
-    ['Royal clownfish', 'Stage 4', 'Tall sail fin, flowing forked tail, gold trim on every fin, glow and stars.'],
+    ['Royal clownfish', 'Stage 4', 'Broad sail fin, tail streamers, gold trim and a crown mark, with ribbons of light and twinkling glints around it.'],
   ];
   const row = document.getElementById('row'), canvases = [];
   STAGES.forEach((st, i) => {
@@ -43,7 +43,7 @@
     d.append(cv, b, sp, sm); row.append(d); canvases.push(cv);
   });
   function frame(now) {
-    canvases.forEach((cv, i) => Creatures.previewTo(cv, 'clownfish', i, { size: 200, t: now / 1000, zoom: [1.05, 1.12, 1.16, 1.16][i], look: { h1: 22, h2: 40, finish: 'neon' } }));
+    canvases.forEach((cv, i) => Creatures.previewTo(cv, 'clownfish', i, { size: 200, t: now / 1000, zoom: [1.05, 1.12, 1.16, 1.02][i], look: { h1: 22, h2: 40, finish: 'neon' } }));
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
