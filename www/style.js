@@ -85,6 +85,8 @@
     const s = st(), cp = Pets.current(), cur = look();
     $('style-name').textContent = C.form(cp.sp, cp.stage).name;
     $('style-count').textContent = s.pearls + (s.pearls === 1 ? ' pearl' : ' pearls') + ' · every pet has its own selection';
+    // A pet drawn in the flat style keeps its own colours, so it is only offered hats and eyewear.
+    for (const id of ['style-h-colour', 'style-hues', 'style-h-pattern', 'style-patterns']) $(id).classList.toggle('hidden', !!cp.sp.flat);
 
     const hues = $('style-hues');
     hues.textContent = '';

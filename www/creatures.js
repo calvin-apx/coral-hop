@@ -45,7 +45,11 @@
     ['limpet', ['Mossy', 'Mossback', 'Mossarch'], 85, 60, 'spots'],
     ['cowrie', ['Dome', 'Domino', 'Domerald'], 150, 45, 'star'],
     ['shrimp', ['Ember', 'Emberlin', 'Emberdome'], 15, 45, 'stripes'],
+    ['clownfish', ['Tango', 'Tangelo', 'Tangerine', 'Royal Tangerine'], 24, 40, 'none'],
   ];
+  // Pets redrawn in the flat style with a fixed number of designed stages
+  // (Baby, Juvenile, Adult, Royal). They stop evolving at the last one.
+  const STAGED = { clownfish: 4 };
   const CRESTS = ['crown', 'horns', 'halo', 'lure', 'wings'];
   const PATTERNS = ['spots', 'stripes', 'star', 'none', 'bands'];
   const SPARKS = ['diamond', 'star', 'bubble', 'flame'];
@@ -69,14 +73,14 @@
     seahare: 'Sea hare', conch: 'Conch', clam: 'Clam', yeti: 'Yeti crab', spidercrab: 'Spider crab',
     squid: 'Squid', octopus: 'Octopus', slug: 'Sea slug', vampire: 'Vampire squid', isopod: 'Isopod',
     crab: 'Crab', lobster: 'Lobster', snail: 'Sea snail', hermit: 'Hermit crab', fiddler: 'Fiddler crab',
-    nautilus: 'Nautilus', barnacle: 'Barnacle', limpet: 'Limpet', cowrie: 'Cowrie', shrimp: 'Shrimp',
+    nautilus: 'Nautilus', barnacle: 'Barnacle', limpet: 'Limpet', cowrie: 'Cowrie', shrimp: 'Shrimp', clownfish: 'Clownfish',
   };
 
   // A few animals are known for their eyes, so those are not left to the usual rotation.
   const FIXED_EYES = { mantis: 'big' };
 
   const SPECIES = RAW.map((r, i) => ({
-    id: i, type: r[0], label: LABELS[r[0]] || r[0], names: r[1], h1: r[2], h2: r[3], pattern: r[4], crest: CRESTS[i % 4],
+    id: i, type: r[0], label: LABELS[r[0]] || r[0], stages: STAGED[r[0]] || 0, flat: !!STAGED[r[0]], names: r[1], h1: r[2], h2: r[3], pattern: r[4], crest: CRESTS[i % 4],
     shape: SHAPES[(i * 7 + 3) % 4], eyes: FIXED_EYES[r[0]] || EYES[(i * 3 + 1) % 4], mouth: MOUTHS[(i * 5 + 2) % 4],
     extra: EXTRAS[(i * 11 + 4) % 6],
   }));
@@ -104,7 +108,13 @@
     const key = sp.id * 100000 + stage;
     let f = formCache.get(key);
     if (f) return f;
-    if (stage < 3) {
+    if (sp.stages) { // a designed line: one drawing per stage, nothing random
+      const st = Math.min(stage, sp.stages - 1);
+      f = {
+        name: sp.names[st], h1: sp.h1, h2: sp.h2, pattern: 'none', crest: null, crest2: null, finish: 'gloss',
+        spark: 'diamond', sparks: 0, rings: 0, grow: st, tier: st, extra: null, extra2: null, mark: 'none', flat: true,
+      };
+    } else if (stage < 3) {
       f = {
         name: sp.names[stage], h1: sp.h1, h2: sp.h2,
         pattern: stage >= 1 ? sp.pattern : 'none',
@@ -144,6 +154,7 @@
       if (f.crest2 === f.crest || !(apart(f.crest) || apart(f.crest2))) f.crest2 = null;
     }
     f.sx = sp.shape[0]; f.sy = sp.shape[1]; f.eyes = sp.eyes; f.mouth = sp.mouth;
+    if (f.flat) f.sx = f.sy = 1; // its drawings already have the proportions they need
     formCache.set(key, f);
     return f;
   }
@@ -590,51 +601,13 @@
     ctx.stroke();
   }
 
-  // ---------- royal effects ----------
+  // ---------- small effects ----------
   // A four-pointed glint.
   function glint(ctx, x, y, r) {
     ctx.beginPath();
     for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4 - Math.PI / 2, rr = i % 2 ? r * 0.24 : r; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
     ctx.closePath(); ctx.fill();
   }
-  // A ribbon of light sweeping part-way round the creature: thick in the middle,
-  // fading to nothing at both ends, like a current catching the light.
-  function ribbon(ctx, t, phase, rx, ry, tilt, sweep, width, color) {
-    const a0 = t * 1.5 + phase, n = 22;
-    ctx.save(); ctx.rotate(tilt); ctx.lineCap = 'round'; ctx.strokeStyle = color;
-    for (let i = 0; i < n; i++) {
-      const k = i / (n - 1), a = a0 + k * sweep, a2 = a0 + ((i + 1) / (n - 1)) * sweep, body = Math.sin(k * Math.PI);
-      ctx.globalAlpha = 0.85 * body; ctx.lineWidth = 0.4 + width * body;
-      ctx.beginPath(); ctx.moveTo(Math.cos(a) * rx, Math.sin(a) * ry); ctx.lineTo(Math.cos(a2) * rx, Math.sin(a2) * ry); ctx.stroke();
-    }
-    ctx.restore();
-  }
-  // Behind the creature: a warm halo, a ribbon of light and drifting motes.
-  function royalBehind(ctx, t) {
-    const pulse = 0.5 + 0.5 * Math.sin(t * 2);
-    const g = ctx.createRadialGradient(0, 0, 6, 0, 0, 44);
-    g.addColorStop(0, 'rgba(255,233,168,' + (0.5 + pulse * 0.15) + ')'); g.addColorStop(0.55, 'rgba(255,179,71,0.2)'); g.addColorStop(1, 'rgba(255,179,71,0)');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 44, 0, TAU); ctx.fill();
-    ribbon(ctx, t, 0, 36, 15, -0.45, 2.3, 3.2, '#ffd95e');
-    ribbon(ctx, t, 3.3, 31, 12, 0.6, 1.9, 2.2, '#fff3c4');
-    ctx.fillStyle = '#fff3c4'; // motes rising slowly
-    for (let i = 0; i < 7; i++) {
-      const k = (t * 0.22 + i * 0.143) % 1, x = Math.sin(i * 2.4) * 30 + Math.sin(t * 1.3 + i) * 3, y = 30 - k * 62;
-      ctx.globalAlpha = Math.sin(k * Math.PI) * 0.7; ctx.beginPath(); ctx.arc(x, y, 0.9 + (i % 3) * 0.5, 0, TAU); ctx.fill();
-    }
-    ctx.globalAlpha = 1;
-  }
-  // In front of it: a second ribbon crossing over, and glints that twinkle in place.
-  function royalFront(ctx, t) {
-    ribbon(ctx, t, 1.7, 34, 13, 0.3, 1.5, 2.4, '#ffe9a8');
-    ctx.save(); ctx.shadowColor = '#ffe9a8'; ctx.shadowBlur = 6;
-    [[-30, -22, 4.6], [29, -25, 5.6], [36, 6, 3.2], [-37, 9, 3.8], [16, 28, 4.2], [-19, 26, 3], [3, -34, 3.4]].forEach((q, i) => {
-      const tw = Math.max(0, Math.sin(t * 2.6 + i * 1.9));
-      ctx.globalAlpha = tw; ctx.fillStyle = i % 2 ? '#fff' : '#ffe9a8'; glint(ctx, q[0], q[1], q[2] * (0.5 + tw * 0.6));
-    });
-    ctx.restore(); ctx.globalAlpha = 1;
-  }
-
   // ---------- body types ----------
   // Small drawing helpers: a filled ellipse, and a filled polygon.
   const E = (ctx, x, y, rx, ry, rot) => { ctx.beginPath(); ctx.ellipse(x, y, rx, ry, rot || 0, 0, TAU); ctx.fill(); };
@@ -1168,92 +1141,10 @@
       return [0, -16];
     },
 
-    // A designed evolution line: f.tier picks the stage (0 baby, 1 juvenile,
-    // 2 adult, 3 royal) and each stage is drawn differently, not just recoloured.
+    // A staged pet in the flat style: f.tier picks the stage (0 baby, 1 juvenile,
+    // 2 adult, 3 royal) and each stage is its own drawing. Solid colours, simple
+    // rounded shapes, and no outlines, gradients, shine or glow.
     clownfish(ctx, f, P, t, o) {
-      const T = Math.max(0, Math.min(3, f.tier != null ? f.tier : f.grow)), royal = T === 3;
-      const L = [13, 16, 19, 21][T], Hh = [10.5, 12, 13.5, 14.5][T], rim = '#1d1420', wag = Math.sin(t * 8) * 0.3;
-      const fin = (shape) => { // orange fin with the clownfish's black edge (gold-trimmed when royal)
-        ctx.lineJoin = 'round';
-        ctx.fillStyle = P.a; shape(); ctx.fill();
-        ctx.strokeStyle = rim; ctx.lineWidth = 2.2; shape(); ctx.stroke();
-        if (royal) { ctx.strokeStyle = '#ffd95e'; ctx.lineWidth = 0.9; shape(); ctx.stroke(); }
-      };
-      if (royal) royalBehind(ctx, t);
-      const tw = [7, 9, 11, 16][T], th = [6, 8, 10, 13][T]; // tail: a small fan that grows, flowing and forked when royal
-      ctx.save(); ctx.translate(-L + 2, 0); ctx.rotate(wag);
-      fin(() => {
-        ctx.beginPath(); ctx.moveTo(2, -3);
-        ctx.quadraticCurveTo(-tw * 0.6, -th * 1.2, -tw, -th * (royal ? 1.15 : 0.7));
-        ctx.quadraticCurveTo(-tw * (royal ? 0.45 : 1.25), 0, -tw, th * (royal ? 1.15 : 0.7));
-        ctx.quadraticCurveTo(-tw * 0.6, th * 1.2, 2, 3); ctx.closePath();
-      });
-      if (royal) { // long streamers trailing from the tips of the tail
-        ctx.lineCap = 'round';
-        for (const sd of [-1, 1]) {
-          const sway = Math.sin(t * 5 + sd) * 3;
-          ctx.strokeStyle = P.a; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(-tw, sd * th * 1.1); ctx.quadraticCurveTo(-tw - 7, sd * (th * 1.1 + 5) + sway, -tw - 12, sd * (th * 0.8) + sway * 1.5); ctx.stroke();
-          ctx.strokeStyle = '#ffd95e'; ctx.lineWidth = 0.8; ctx.stroke();
-        }
-        ctx.strokeStyle = 'rgba(255,243,196,0.7)'; ctx.lineWidth = 0.8; // fin rays
-        for (const k of [-0.6, -0.2, 0.2, 0.6]) { ctx.beginPath(); ctx.moveTo(-2, k * 3); ctx.lineTo(-tw * 0.82, k * th); ctx.stroke(); }
-      }
-      ctx.restore();
-      const dh = [0, 7, 9, 15][T]; // back fin: a bump, then one lobe, then two, then a tall sail
-      if (T === 0) fin(() => { ctx.beginPath(); ctx.moveTo(-5, -Hh + 2); ctx.quadraticCurveTo(-1, -Hh - 5, 5, -Hh + 2); ctx.closePath(); });
-      else if (royal) { // a broad, scalloped sail
-        const sail = () => {
-          ctx.beginPath(); ctx.moveTo(-L * 0.62, -Hh * 0.68);
-          ctx.bezierCurveTo(-L * 0.8, -Hh - 9, -L * 0.42, -Hh - 19, -L * 0.14, -Hh - 14);
-          ctx.quadraticCurveTo(-L * 0.02, -Hh - 8.5, L * 0.1, -Hh - 12.5);
-          ctx.quadraticCurveTo(L * 0.2, -Hh - 7.5, L * 0.3, -Hh - 9.5);
-          ctx.quadraticCurveTo(L * 0.46, -Hh - 6, L * 0.52, -Hh * 0.72); ctx.closePath();
-        };
-        fin(sail);
-        ctx.save(); sail(); ctx.clip(); ctx.strokeStyle = 'rgba(255,243,196,0.7)'; ctx.lineWidth = 0.8;
-        for (let i = 0; i < 6; i++) { const x = -L * 0.5 + i * L * 0.19; ctx.beginPath(); ctx.moveTo(x + 2, -Hh * 0.7); ctx.lineTo(x - 2, -Hh - 20); ctx.stroke(); }
-        ctx.restore();
-      } else fin(() => {
-        ctx.beginPath(); ctx.moveTo(-L * 0.55, -Hh * 0.75);
-        ctx.quadraticCurveTo(-L * 0.45, -Hh - dh, -L * 0.05, -Hh - dh * 0.55);
-        if (T >= 2) { ctx.quadraticCurveTo(L * 0.05, -Hh - dh * 0.2, L * 0.12, -Hh - dh * 0.75); ctx.quadraticCurveTo(L * 0.4, -Hh - dh * 0.6, L * 0.45, -Hh * 0.8); }
-        else ctx.quadraticCurveTo(L * 0.3, -Hh - dh * 0.5, L * 0.4, -Hh * 0.8);
-        ctx.closePath();
-      });
-      if (T >= 1) { // belly fins arrive as it grows
-        const d = [0, 5, 7, 11][T];
-        fin(() => { ctx.beginPath(); ctx.moveTo(-L * 0.35, Hh * 0.8); ctx.quadraticCurveTo(-L * 0.35, Hh + d, -L * 0.05, Hh + d * 0.7); ctx.lineTo(L * 0.05, Hh * 0.9); ctx.closePath(); });
-        if (T >= 2) {
-          const d2 = [0, 0, 5, 8][T];
-          fin(() => { ctx.beginPath(); ctx.moveTo(L * 0.15, Hh * 0.85); ctx.quadraticCurveTo(L * 0.2, Hh + d2, L * 0.4, Hh + d2 * 0.6); ctx.lineTo(L * 0.42, Hh * 0.75); ctx.closePath(); });
-        }
-      }
-      const path = () => { ctx.beginPath(); ctx.ellipse(0, 0, L, Hh, 0, 0, TAU); };
-      fillBody(ctx, path, f, P, -Hh, Hh);
-      ctx.save(); path(); ctx.clip(); // white bands: one on the baby, two, then three
-      for (const bx of [[0.08], [0.24, -0.3], [0.32, -0.16, -0.68], [0.42, -0.12, -0.68]][T]) {
-        const x = bx * L, w = [4.2, 4.4, 4.6, 4.8][T] * (bx < -0.5 ? 0.7 : 1), bend = royal ? 3 : 1.5;
-        const band = (ww) => {
-          ctx.beginPath(); ctx.moveTo(x - ww / 2, -Hh - 2); ctx.quadraticCurveTo(x - ww / 2 + bend, 0, x - ww / 2, Hh + 2);
-          ctx.lineTo(x + ww / 2, Hh + 2); ctx.quadraticCurveTo(x + ww / 2 + bend, 0, x + ww / 2, -Hh - 2); ctx.closePath(); ctx.fill();
-        };
-        ctx.fillStyle = rim; band(w + 2.2); ctx.fillStyle = '#fff'; band(w);
-      }
-      ctx.restore();
-      ctx.save(); ctx.translate(L * [-0.2, -0.04, 0.04, 0.14][T], Hh * 0.4); ctx.rotate(0.55 + Math.sin(t * 9) * 0.3); // side fin: a small leaf, lightly edged, kept back from the face
-      const sf = [4.5, 5.5, 6.5, 8][T];
-      ctx.beginPath(); ctx.moveTo(0, -1.6); ctx.quadraticCurveTo(-sf * 0.7, -sf * 0.62, -sf, 0.4); ctx.quadraticCurveTo(-sf * 0.6, sf * 0.5, 0, 1.6); ctx.closePath();
-      ctx.fillStyle = P.b; ctx.fill(); ctx.strokeStyle = rim; ctx.lineWidth = 1.2; ctx.stroke();
-      ctx.restore();
-      shine(ctx, -L * 0.3, -Hh * 0.55);
-      face(ctx, L * [0.5, 0.58, 0.62, 0.64][T], -1.5, 4.5, o, t, P, [0.68, 0.64, 0.6, 0.78][T], true); // a modest eye, a little larger for its size on the baby
-      if (royal) royalFront(ctx, t);
-      return [L * 0.2, -Hh - 1];
-    },
-
-    // The same four-stage clownfish in a cleaner, flat style: solid colours,
-    // simple rounded shapes, and no outlines, gradients, shine or glow.
-    clownfishClean(ctx, f, P, t, o) {
       const T = Math.max(0, Math.min(3, f.tier != null ? f.tier : f.grow)), royal = T === 3;
       const L = [13, 16, 19, 21][T], Hh = [11, 12.5, 14, 15][T];
       const OR = '#ff8a3d', OD = '#f0681f', WH = '#ffffff', INK = '#2b2440', GOLD = '#ffc83d';
@@ -1450,11 +1341,11 @@
     o = o || {};
     const st = o.style || null;
     const f = styled(form(sp, stage), st), P = palette(f);
-    const size = (1 + Math.min(stage, 2) * 0.09) * (o.scale || 1);
+    const size = (f.flat ? 1 : 1 + Math.min(stage, 2) * 0.09) * (o.scale || 1); // staged pets grow in their own drawings
     const sq = o.squash || 0;
     ctx.save();
     ctx.scale(size, size);
-    aura(ctx, f, P, t);
+    if (!f.flat) aura(ctx, f, P, t);
     ctx.scale((1 + sq * 0.22) * (f.sx || 1), (1 - sq * 0.2) * (f.sy || 1));
     const B = BOX[sp.type] || BOX_ANY;
     curF = f;

@@ -19,8 +19,12 @@
   // Eggs get dearer with every pet you already own: 30, 50, 70 ... 590 for the last one.
   function eggCost() { return 30 + 20 * (Object.keys(s.owned).length - 1); }
 
-  // What it takes to evolve *from* a given form (0-based) to the next.
-  function rule(stage) {
+  // What it takes to evolve *from* a given form (0-based) to the next. A staged
+  // pet has three steps and then is done (null): its Royal form is the goal.
+  const STAGE_NAMES = ['Baby', 'Juvenile', 'Adult', 'Royal'];
+  const STAGED_RULES = [{ score: 10, runs: 4 }, { score: 20, runs: 8 }, { score: 30, runs: 12 }];
+  function rule(stage, sp) {
+    if (sp && sp.stages) return stage < sp.stages - 1 ? STAGED_RULES[stage] : null;
     return { score: Math.min(10 + stage * 5, 40), runs: Math.min(3 + stage, 10) };
   }
 
@@ -46,20 +50,20 @@
   const nameOf = (id, stage) => C.form(species(id), stage).name;
   function current() { const pet = s.owned[s.selected]; return { sp: species(s.selected), stage: pet.stage, style: pet.style || null }; }
   function progress(id) {
-    const pet = s.owned[id], r = rule(pet.stage);
-    return { score: r.score, runs: r.runs, passes: pet.passes };
+    const pet = s.owned[id], r = rule(pet.stage, species(id));
+    return r ? { score: r.score, runs: r.runs, passes: pet.passes } : null; // null: fully evolved
   }
   function progressText(id) {
     const p = progress(id);
-    return `Next form: score ${p.score}+ · ${p.passes}/${p.runs} runs`;
+    return p ? `Next form: score ${p.score}+ · ${p.passes}/${p.runs} runs` : 'Royal · fully evolved';
   }
 
   /** Called by the game when a run ends. */
   function recordRun(score, pearls) {
     s.pearls += pearls;
-    const id = s.selected, pet = s.owned[id], r = rule(pet.stage);
+    const id = s.selected, pet = s.owned[id], r = rule(pet.stage, species(id));
     let evolved = null;
-    const passed = score >= r.score;
+    const passed = !!r && score >= r.score;
     if (passed) {
       pet.passes++;
       if (pet.passes >= r.runs) {
@@ -118,17 +122,18 @@
   function renderDetail() {
     const pet = s.owned[viewing], sp = species(viewing);
     $('pet-name').textContent = nameOf(viewing, pet.stage);
-    $('pet-stage').textContent = `Form ${pet.stage + 1} · ${sp.label}`;
+    $('pet-stage').textContent = (sp.stages ? STAGE_NAMES[Math.min(pet.stage, sp.stages - 1)] : `Form ${pet.stage + 1}`) + ` · ${sp.label}`;
     const p = progress(viewing);
-    $('pet-progress').textContent = `Next form: score ${p.score}+ in a run`;
-    $('pet-bar-fill').style.width = Math.round((p.passes / p.runs) * 100) + '%';
-    $('pet-bar-text').textContent = `${p.passes} / ${p.runs} runs`;
+    $('pet-progress').textContent = p ? `Next form: score ${p.score}+ in a run` : 'Fully evolved. This is its Royal form.';
+    $('pet-bar-fill').style.width = (p ? Math.round((p.passes / p.runs) * 100) : 100) + '%';
+    $('pet-bar-text').textContent = p ? `${p.passes} / ${p.runs} runs` : 'Royal';
 
     // The line so far, then the unknown that comes next.
     const line = $('pet-line');
     line.textContent = '';
     const first = Math.max(0, pet.stage - 3);
-    for (let st = first; st <= pet.stage + 1; st++) {
+    const last = sp.stages ? Math.min(pet.stage + 1, sp.stages - 1) : pet.stage + 1; // nothing comes after Royal
+    for (let st = first; st <= last; st++) {
       const unknown = st > pet.stage;
       const slot = document.createElement('div');
       slot.className = 'slot' + (st === pet.stage ? ' now' : '');
@@ -138,7 +143,7 @@
       slot.append(cv, label);
       line.append(slot);
       C.renderTo(cv, sp, st, { size: 46, silhouette: unknown, style: st === pet.stage ? pet.style : null }); // the current form wears its Style Shop look
-      if (st <= pet.stage) { const arrow = document.createElement('i'); arrow.textContent = '›'; line.append(arrow); }
+      if (st <= pet.stage && st < last) { const arrow = document.createElement('i'); arrow.textContent = '›'; line.append(arrow); }
     }
     line.scrollLeft = line.scrollWidth;
 
@@ -190,7 +195,8 @@
         revealed = true;
         cv.classList.remove('charging'); cv.classList.add('revealed');
         $('evo-title').textContent = `${oldName} evolved into ${newName}!`;
-        $('evo-sub').textContent = `Form ${ev.to + 1} · what comes next is still a mystery`;
+        $('evo-sub').textContent = !sp.stages ? `Form ${ev.to + 1} · what comes next is still a mystery`
+          : ev.to >= sp.stages - 1 ? 'Royal · its final form' : `${STAGE_NAMES[ev.to]} · it has more growing to do`;
         $('evo-ok').classList.remove('hidden');
       }
       C.renderTo(cv, sp, revealed ? ev.to : ev.from, { size: 180, t: now / 1000, style: s.owned[ev.id].style });
