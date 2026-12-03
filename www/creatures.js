@@ -1,11 +1,9 @@
 /* Jelly Drift — the pets.
  *
- * 59 species, each its own animal: cephalopods, other mollusks and
- * crustaceans, twenty reef fish, plus Mochi the jellyfish (the mascot, once called Pip). Every species
- * evolves without limit:
- * forms 1-3 are hand-named, and every form after that is generated from a
- * seed (species + form number), so its colours, pattern, crest and aura are
- * always the same for every player but never repeat.
+ * 32 species, each its own animal: Mochi the jellyfish (the mascot, once
+ * called Pip), the list of 30 famous aquarium animals, plus the emperor
+ * angelfish and seahorse. Every one is drawn in the flat style with four
+ * designed stages (Baby, Juvenile, Adult, then Royal or another top title).
  *
  * Everything is drawn with canvas paths, centred on (0,0), facing right,
  * inside roughly a 40-unit radius.
@@ -14,47 +12,18 @@
   'use strict';
   const TAU = Math.PI * 2;
 
+  // A pet's id is its place in this list. Mochi first, then the list of famous aquarium
+  // animals in order; the emperor angelfish and seahorse (not on the list) go last.
   const RAW = [
     ['jelly', ['Mochi', 'Mochiko', 'Mochira', 'Crown Mochira'], 315, 275, 'spots'],
-    ['dumbo', ['Bloop', 'Bloomer', 'Bellarose'], 20, 340, 'none'],
-    ['firefly', ['Glim', 'Glowette', 'Halora'], 175, 205, 'star'],
-    ['mantis', ['Zap', 'Zapple', 'Voltide'], 52, 190, 'stripes'],
-    ['cuttlefish', ['Frill', 'Frillow', 'Frillentine'], 150, 215, 'spots'],
-    ['seaangel', ['Finn', 'Finley', 'Finnarch'], 28, 50, 'stripes'],
-    ['krill', ['Dart', 'Dartlin', 'Dartagon'], 200, 232, 'none'],
-    ['scallop', ['Coralie', 'Coralisa', 'Coraqueen'], 345, 20, 'spots'],
-    ['copepod', ['Mote', 'Minnox', 'Leviamote'], 135, 100, 'stripes'],
-    ['bobtail', ['Blink', 'Blinka', 'Blinkstar'], 265, 300, 'star'],
-    ['seahare', ['Puff', 'Puffle', 'Puffernaut'], 48, 30, 'spots'],
-    ['conch', ['Spike', 'Spikard', 'Spikolossus'], 10, 40, 'none'],
-    ['clam', ['Bub', 'Bubbon', 'Bubbarian'], 185, 160, 'star'],
-    ['yeti', ['Pom', 'Pompom', 'Pomperor'], 320, 290, 'stripes'],
-    ['spidercrab', ['Nettle', 'Nettlor', 'Nettlord'], 95, 130, 'spots'],
-    ['squid', ['Ink', 'Inkwell', 'Inkmaster'], 250, 280, 'none'],
-    ['octopus', ['Squib', 'Squibble', 'Squidmiral'], 0, 25, 'spots'],
-    ['slug', ['Noodle', 'Noodlet', 'Noodragon'], 40, 15, 'stripes'],
-    ['vampire', ['Wisp', 'Wispin', 'Wisperion'], 190, 260, 'star'],
-    ['isopod', ['Kelpie', 'Kelpling', 'Kelpthorn'], 130, 160, 'stripes'],
-    ['crab', ['Snip', 'Snipper', 'Snippora', 'Royal Snippora'], 140, 150, 'none'],
-    ['lobster', ['Clack', 'Clacker', 'Clackjaw'], 210, 190, 'spots'],
-    ['snail', ['Pebble', 'Pebbler', 'Boulderclaw'], 35, 20, 'spots'],
-    ['hermit', ['Scuttle', 'Scuttler', 'Scuttlora', 'Royal Scuttlora'], 215, 20, 'none'],
-    ['fiddler', ['Nib', 'Nibbler', 'Nibsidian'], 160, 200, 'star'],
-    ['nautilus', ['Shelly', 'Shellby', 'Shellossus'], 120, 90, 'none'],
-    ['barnacle', ['Tumble', 'Tumbler', 'Tidaltum'], 195, 170, 'stripes'],
-    ['limpet', ['Mossy', 'Mossback', 'Mossarch'], 85, 60, 'spots'],
-    ['cowrie', ['Dome', 'Domino', 'Domerald'], 150, 45, 'star'],
-    ['shrimp', ['Ember', 'Emberlin', 'Emberdome'], 15, 45, 'stripes'],
     ['clownfish', ['Tango', 'Tangelo', 'Tangerine', 'Royal Tangerine'], 24, 40, 'none'],
     ['bluetang', ['Azzu', 'Azurel', 'Azurine', 'Royal Azurine'], 220, 50, 'none'],
     ['gramma', ['Plumi', 'Plumette', 'Plumora', 'Regal Plumora'], 275, 48, 'none'],
-    ['banggai', ['Bangi', 'Banglet', 'Bangora', 'Royal Bangora'], 220, 240, 'none'],
     ['firefish', ['Flick', 'Flicker', 'Flickara', 'Royal Flickara'], 12, 45, 'none'],
-    ['blenny', ['Tuft', 'Tufty', 'Tuftwick', 'Royal Tuftwick'], 100, 80, 'none'],
+    ['banggai', ['Bangi', 'Banglet', 'Bangora', 'Royal Bangora'], 220, 240, 'none'],
     ['goby', ['Gobi', 'Gobbit', 'Gobbelo', 'Royal Gobbelo'], 45, 200, 'none'],
+    ['blenny', ['Tuft', 'Tufty', 'Tuftwick', 'Royal Tuftwick'], 100, 80, 'none'],
     ['mandarin', ['Mandi', 'Mandel', 'Mandora', 'Emperor Mandora'], 215, 25, 'none'],
-    ['angel', ['Halo', 'Haloette', 'Halomir', 'Imperial Halomir'], 225, 50, 'none'],
-    ['seahorse', ['Pony', 'Ponette', 'Ponorah', 'Royal Ponorah'], 8, 20, 'none'],
     ['yellowtang', ['Lemi', 'Lemmet', 'Lemora', 'Royal Lemora'], 48, 40, 'none'],
     ['chromis', ['Mint', 'Minnet', 'Mintora', 'Royal Mintora'], 168, 205, 'none'],
     ['pajama', ['Jammy', 'Jamlet', 'Jamora', 'Royal Jamora'], 75, 18, 'none'],
@@ -71,10 +40,19 @@
     ['anemone', ['Wiggle', 'Wigglet', 'Wiggora', 'Royal Wiggora'], 28, 212, 'none'],
     ['pistol', ['Snap', 'Snaplet', 'Snappora', 'Royal Snappora'], 36, 22, 'none'],
     ['harlequin', ['Harley', 'Harlet', 'Harlora', 'Royal Harlora'], 330, 260, 'none'],
+    ['hermit', ['Scuttle', 'Scuttler', 'Scuttlora', 'Royal Scuttlora'], 215, 20, 'none'],
+    ['crab', ['Snip', 'Snipper', 'Snippora', 'Royal Snippora'], 140, 150, 'none'],
     ['upsidedown', ['Flip', 'Fliplet', 'Flippora', 'Royal Flippora'], 180, 165, 'none'],
     ['blubber', ['Blubby', 'Blublet', 'Blubbora', 'Royal Blubbora'], 225, 250, 'none'],
     ['nettle', ['Nettie', 'Nettlet', 'Nettora', 'Royal Nettora'], 32, 8, 'none'],
+    ['angel', ['Halo', 'Haloette', 'Halomir', 'Imperial Halomir'], 225, 50, 'none'],
+    ['seahorse', ['Pony', 'Ponette', 'Ponorah', 'Royal Ponorah'], 8, 20, 'none'],
   ];
+  // Saves made before 2026-12-03 used the ids of this older list (the old glossy pets
+  // were removed then). pets.js uses it to move those saves over to the new ids.
+  const OLD_TYPES = ['jelly', 'dumbo', 'firefly', 'mantis', 'cuttlefish', 'seaangel', 'krill', 'scallop', 'copepod', 'bobtail', 'seahare', 'conch', 'clam', 'yeti', 'spidercrab', 'squid', 'octopus', 'slug', 'vampire', 'isopod', 'crab', 'lobster', 'snail', 'hermit', 'fiddler', 'nautilus', 'barnacle', 'limpet', 'cowrie', 'shrimp', 'clownfish', 'bluetang', 'gramma', 'banggai', 'firefish', 'blenny', 'goby', 'mandarin', 'angel', 'seahorse', 'yellowtang', 'chromis', 'pajama', 'tailspot', 'sixline', 'flasher', 'flame', 'beauty', 'foxface', 'lionfish', 'cleaner', 'fireshrimp', 'peppermint', 'anemone', 'pistol', 'harlequin', 'upsidedown', 'blubber', 'nettle'];
+  // Which new pet takes the place of each removed one (at the same stage).
+  const RETIRED = { dumbo: 'upsidedown', firefly: 'firefish', mantis: 'pistol', cuttlefish: 'mandarin', seaangel: 'blubber', krill: 'fireshrimp', scallop: 'anemone', copepod: 'cleaner', bobtail: 'banggai', seahare: 'blenny', conch: 'yellowtang', clam: 'gramma', yeti: 'harlequin', spidercrab: 'peppermint', squid: 'nettle', octopus: 'lionfish', slug: 'flasher', vampire: 'beauty', isopod: 'goby', lobster: 'flame', snail: 'tailspot', fiddler: 'sixline', nautilus: 'foxface', barnacle: 'chromis', limpet: 'pajama', cowrie: 'bluetang', shrimp: 'clownfish' };
   // Pets redrawn in the flat style with a fixed number of designed stages
   // (Baby, Juvenile, Adult, then a top stage). They stop evolving at the last one.
   const STAGED = { clownfish: 4, jelly: 4, bluetang: 4, gramma: 4, banggai: 4, firefish: 4, blenny: 4, goby: 4, mandarin: 4, angel: 4, seahorse: 4, yellowtang: 4, chromis: 4, pajama: 4, tailspot: 4, sixline: 4, flasher: 4, flame: 4, beauty: 4, foxface: 4, lionfish: 4, cleaner: 4, fireshrimp: 4, peppermint: 4, anemone: 4, pistol: 4, harlequin: 4, hermit: 4, crab: 4, upsidedown: 4, blubber: 4, nettle: 4 };
@@ -98,12 +76,38 @@
 
   // What each kind is called on the pet screen.
   const LABELS = {
-    jelly: 'Moon jellyfish', dumbo: 'Dumbo octopus', firefly: 'Firefly squid', mantis: 'Mantis shrimp', cuttlefish: 'Cuttlefish',
-    seaangel: 'Sea angel', krill: 'Krill', scallop: 'Scallop', copepod: 'Copepod', bobtail: 'Bobtail squid',
-    seahare: 'Sea hare', conch: 'Conch', clam: 'Clam', yeti: 'Yeti crab', spidercrab: 'Spider crab',
-    squid: 'Squid', octopus: 'Octopus', slug: 'Sea slug', vampire: 'Vampire squid', isopod: 'Isopod',
-    crab: 'Red reef crab', lobster: 'Lobster', snail: 'Sea snail', hermit: 'Blue leg hermit crab', fiddler: 'Fiddler crab',
-    nautilus: 'Nautilus', barnacle: 'Barnacle', limpet: 'Limpet', cowrie: 'Cowrie', shrimp: 'Shrimp', clownfish: 'Clownfish', bluetang: 'Blue tang', gramma: 'Royal gramma', banggai: 'Banggai cardinalfish', firefish: 'Firefish', blenny: 'Blenny', goby: 'Yellow watchman goby', mandarin: 'Mandarin fish', angel: 'Emperor angelfish', seahorse: 'Seahorse', yellowtang: 'Yellow tang', chromis: 'Blue-green chromis', pajama: 'Pajama cardinalfish', tailspot: 'Tailspot blenny', sixline: 'Six line wrasse', flasher: 'Flasher wrasse', flame: 'Flame angelfish', beauty: 'Coral beauty', foxface: 'Foxface', lionfish: 'Lionfish', cleaner: 'Cleaner shrimp', fireshrimp: 'Fire shrimp', peppermint: 'Peppermint shrimp', anemone: 'Sexy anemone shrimp', pistol: 'Tiger pistol shrimp', harlequin: 'Harlequin shrimp', upsidedown: 'Upside-down jellyfish', blubber: 'Blue blubber jellyfish', nettle: 'Pacific sea nettle',
+    jelly: 'Moon jellyfish',
+    crab: 'Red reef crab',
+    hermit: 'Blue leg hermit crab',
+    clownfish: 'Clownfish',
+    bluetang: 'Blue tang',
+    gramma: 'Royal gramma',
+    banggai: 'Banggai cardinalfish',
+    firefish: 'Firefish',
+    blenny: 'Blenny',
+    goby: 'Yellow watchman goby',
+    mandarin: 'Mandarin fish',
+    angel: 'Emperor angelfish',
+    seahorse: 'Seahorse',
+    yellowtang: 'Yellow tang',
+    chromis: 'Blue-green chromis',
+    pajama: 'Pajama cardinalfish',
+    tailspot: 'Tailspot blenny',
+    sixline: 'Six line wrasse',
+    flasher: 'Flasher wrasse',
+    flame: 'Flame angelfish',
+    beauty: 'Coral beauty',
+    foxface: 'Foxface',
+    lionfish: 'Lionfish',
+    cleaner: 'Cleaner shrimp',
+    fireshrimp: 'Fire shrimp',
+    peppermint: 'Peppermint shrimp',
+    anemone: 'Sexy anemone shrimp',
+    pistol: 'Tiger pistol shrimp',
+    harlequin: 'Harlequin shrimp',
+    upsidedown: 'Upside-down jellyfish',
+    blubber: 'Blue blubber jellyfish',
+    nettle: 'Pacific sea nettle',
   };
 
   // A few animals are known for their eyes, so those are not left to the usual rotation.
@@ -749,460 +753,6 @@
       shine(ctx, -8, -12);
       face(ctx, 0.5, -3.5, 6.5, o, t, P);
       return [0, -19];
-    },
-
-    squid(ctx, f, P, t, o) {
-      const g = f.grow, n = 4 + g * 2;
-      ctx.lineCap = 'round'; ctx.lineWidth = 2.8;
-      for (let i = 0; i < n; i++) {
-        ctx.strokeStyle = i % 2 ? P.c : P.d;
-        wavy(ctx, -10 + (i * 20) / (n - 1), 7, 18 + g * 3 + (i % 2) * 4, t, i * 1.7, 3, (o.tilt || 0) * 10);
-      }
-      if (g >= 2) {
-        ctx.strokeStyle = P.c; ctx.lineWidth = 2; ctx.fillStyle = P.d;
-        for (const s of [-1, 1]) {
-          const ex = s * 15 + Math.sin(t * 3 + s) * 3, ey = 38;
-          ctx.beginPath(); ctx.moveTo(s * 8, 7); ctx.quadraticCurveTo(s * 20, 22, ex, ey); ctx.stroke();
-          ctx.beginPath(); ctx.ellipse(ex, ey, 2.6, 4, 0, 0, TAU); ctx.fill();
-        }
-      }
-      const top = -26 - g * 2, flap = Math.sin(t * 6) * 2;
-      ctx.fillStyle = P.c;
-      for (const s of [-1, 1]) {
-        ctx.beginPath(); ctx.moveTo(s * 8, -16); ctx.lineTo(s * (20 + g * 2), -9 + flap); ctx.lineTo(s * 11, -2); ctx.closePath(); ctx.fill();
-      }
-      const path = () => {
-        ctx.beginPath(); ctx.moveTo(-13, 8);
-        ctx.quadraticCurveTo(-15, -10, 0, top); ctx.quadraticCurveTo(15, -10, 13, 8); ctx.quadraticCurveTo(0, 13, -13, 8);
-      };
-      fillBody(ctx, path, f, P, top, 10);
-      shine(ctx, -5, -14);
-      face(ctx, 0, 0, 6, o, t, P);
-      return [0, top + 2];
-    },
-
-    shrimp(ctx, f, P, t, o) {
-      const g = f.grow;
-      ctx.fillStyle = P.c; T(ctx, -14, 17, -24, 15, -21, 24, -14, 22); // tail fan
-      [[2, 0, 9], [-5, 3, 8], [-11, 8, 7], [-14, 14, 6]].forEach((q, i) => { ctx.fillStyle = i % 2 ? P.b : P.a; E(ctx, q[0], q[1], q[2], q[2] * 0.85); });
-      ctx.strokeStyle = P.c; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
-      for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(2 - i * 4, 7 + i * 1.5); ctx.lineTo(4 - i * 4 + Math.sin(t * 9 + i) * 1.5, 13 + i * 1.5); ctx.stroke(); }
-      ctx.strokeStyle = P.d; ctx.lineWidth = 1.3; // feelers
-      for (const k of [0, 1]) { ctx.beginPath(); ctx.moveTo(15, -8); ctx.quadraticCurveTo(26, -18 - k * 6, 34 + g * 2, -8 - k * 10 + Math.sin(t * 3 + k) * 2); ctx.stroke(); }
-      const path = () => { ctx.beginPath(); ctx.arc(9, -4, 9.5, 0, TAU); };
-      fillBody(ctx, path, f, P, -14, 6);
-      shine(ctx, 5, -9);
-      face(ctx, 11, -4, 3.6, o, t, P, 0.85, true);
-      return [8, -13, 0.8];
-    },
-
-    dumbo(ctx, f, P, t, o) {
-      const g = f.grow, flap = Math.sin(t * 5) * 0.3;
-      ctx.fillStyle = P.c; // the ear fins it is named for
-      for (const sd of [-1, 1]) { ctx.save(); ctx.translate(sd * 15, -13); ctx.rotate(sd * (0.5 + flap)); E(ctx, sd * 6, 0, 8 + g, 5.5); ctx.restore(); }
-      ctx.fillStyle = P.b; // short webbed arms
-      for (let i = 0; i < 5; i++) E(ctx, -14 + i * 7, 11 + Math.sin(t * 4 + i) * 1.2, 4.6, 5 + g * 0.6);
-      const path = () => { ctx.beginPath(); ctx.ellipse(0, -3, 18, 15, 0, 0, TAU); };
-      fillBody(ctx, path, f, P, -18, 12);
-      shine(ctx, -8, -11);
-      face(ctx, 0, -2, 7, o, t, P);
-      return [0, -18];
-    },
-
-    firefly(ctx, f, P, t, o) {
-      const g = f.grow;
-      ctx.lineCap = 'round'; ctx.lineWidth = 2.2;
-      for (let i = 0; i < 6; i++) { ctx.strokeStyle = i % 2 ? P.c : P.b; wavy(ctx, -7 + i * 2.8, 8, 12 + (i % 2) * 3, t, i * 1.3, 2, (o.tilt || 0) * 8); }
-      ctx.strokeStyle = P.c; ctx.lineWidth = 1.6; // two long arms with glowing tips
-      const tips = [];
-      for (const sd of [-1, 1]) {
-        const ex = sd * (11 + Math.sin(t * 3 + sd) * 2), ey = 30 + g * 2;
-        ctx.beginPath(); ctx.moveTo(sd * 5, 8); ctx.quadraticCurveTo(sd * 15, 20, ex, ey); ctx.stroke();
-        tips.push([ex, ey]);
-      }
-      ctx.fillStyle = P.c; T(ctx, -9, -21, 0, -35 - g, 9, -21, 0, -17); // tail fin
-      const path = () => { ctx.beginPath(); ctx.moveTo(-9, 8); ctx.quadraticCurveTo(-13, -12, 0, -30); ctx.quadraticCurveTo(13, -12, 9, 8); ctx.quadraticCurveTo(0, 12, -9, 8); };
-      fillBody(ctx, path, f, P, -30, 10);
-      ctx.save(); ctx.fillStyle = P.d; ctx.shadowColor = P.d; ctx.shadowBlur = 7; // its lights
-      const dots = [[-4, -18], [3, -22], [5, -11], [-6, -9], [0, -14]].concat(tips);
-      dots.forEach((q, i) => { ctx.globalAlpha = 0.55 + 0.45 * Math.sin(t * 4 + i * 1.9); E(ctx, q[0], q[1], i > 4 ? 2.4 : 1.5, i > 4 ? 2.4 : 1.5); });
-      ctx.restore();
-      face(ctx, 0, 0, 5, o, t, P, 0.95);
-      return [0, -31];
-    },
-
-    mantis(ctx, f, P, t, o) {
-      const g = f.grow;
-      [[-0.6, P.c], [0, P.d], [0.6, P.c]].forEach((q) => { // a bright fan of a tail
-        ctx.save(); ctx.translate(-21, 7); ctx.rotate(q[0] + Math.sin(t * 4) * 0.08);
-        ctx.fillStyle = q[1]; E(ctx, -7 - g * 0.5, 0, 8.5 + g * 0.6, 4.2); ctx.restore();
-      });
-      ctx.strokeStyle = P.c; ctx.lineWidth = 2.2; ctx.lineCap = 'round'; // a row of little legs
-      for (let i = 0; i < 5; i++) { const x = -17 + i * 5.6; ctx.beginPath(); ctx.moveTo(x, 8 - i * 0.9); ctx.lineTo(x - 1.5 + Math.sin(t * 10 + i) * 1.8, 15.5 - i * 0.6); ctx.stroke(); }
-      [[-18, 6, 6.2], [-13, 3.6, 7.2], [-7, 1.6, 8], [-1, 0.2, 8.6], [5, -0.8, 9]].forEach((q, i) => { // overlapping armour plates, arching up to the head
-        ctx.fillStyle = i % 2 ? P.a : P.b; E(ctx, q[0], q[1], q[2] * 0.74, q[2]);
-        ctx.fillStyle = P.d; ctx.globalAlpha = 0.75; E(ctx, q[0] + 0.5, q[1] - q[2] * 0.5, 1.9, 1.3); ctx.globalAlpha = 1;
-      });
-      ctx.strokeStyle = P.c; ctx.lineWidth = 1.4; // feelers
-      for (const k of [0, 1]) { ctx.beginPath(); ctx.moveTo(21, -8); ctx.quadraticCurveTo(28, -15 - k * 5, 33 + g, -7 - k * 9 + Math.sin(t * 3 + k) * 1.5); ctx.stroke(); }
-      ctx.fillStyle = P.d; E(ctx, 23.5, -3, 5.5, 2.6, -0.35); // the paddle beside its face
-      const path = () => { ctx.beginPath(); ctx.ellipse(13, -3, 12, 10.5, 0, 0, TAU); };
-      fillBody(ctx, path, f, P, -13, 8);
-      // Seen from the side, so one of its famous big round eyes, sitting on top of the head.
-      ctx.fillStyle = P.d; E(ctx, 15, -13.5, 7.6, 7.6);
-      ctx.fillStyle = '#fff'; E(ctx, 15, -13.5, 6.2, 6.2);
-      const punch = Math.max(0, Math.sin(t * 5)) * 3.5; // folded clubs it punches with
-      ctx.fillStyle = P.c; E(ctx, 16, 7, 6, 4, 0.5);
-      ctx.fillStyle = P.d; E(ctx, 21 + punch, 10.5, 6.2 + g * 0.5, 4.8, -0.2);
-      ctx.fillStyle = P.c; E(ctx, 24 + punch, 10.3, 2.3, 2.3);
-      shine(ctx, 5, -6);
-      face(ctx, 15, -13.5, 4.7, o, t, P, 1, true);
-      return [14, -21, 0.9];
-    },
-
-    cuttlefish(ctx, f, P, t, o) {
-      const g = f.grow;
-      ctx.fillStyle = P.c; ctx.beginPath(); ctx.moveTo(-27, 0); // the rippling fin that runs along its side
-      for (let i = 0; i <= 28; i++) { // many small steps, so the edge reads as soft waves
-        const x = -26 + i * 1.25, edge = 2 + Math.min(6, (x + 26) * 0.22);
-        ctx.lineTo(x, edge + 6.5 + g * 0.6 + Math.sin(i * 0.7 + t * 5) * 2);
-      }
-      ctx.lineTo(10, 3); ctx.closePath(); ctx.fill();
-      ctx.lineCap = 'round'; // a bunch of thick arms trailing from its face
-      [[27, -3], [29, 4], [27, 11], [22, 16], [16, 18]].forEach((e, i) => {
-        const w = Math.sin(t * 4 + i * 0.9) * 2;
-        ctx.strokeStyle = i % 2 ? P.c : P.b; ctx.lineWidth = 6.6 - i * 0.45;
-        ctx.beginPath(); ctx.moveTo(14, 3); ctx.quadraticCurveTo(e[0] - 7, e[1] - 5 + i * 1.6, e[0] + g * 0.8 + w * 0.5, e[1] + w); ctx.stroke();
-      });
-      const path = () => { // shield-shaped body, pointed at the back
-        ctx.beginPath(); ctx.moveTo(-25, 1);
-        ctx.quadraticCurveTo(-13, -17, 5, -14); ctx.quadraticCurveTo(13, -5, 9, 7); ctx.quadraticCurveTo(-8, 11, -25, 1);
-      };
-      fillBody(ctx, path, f, P, -15, 9);
-      ctx.save(); path(); ctx.clip(); ctx.strokeStyle = P.d; ctx.globalAlpha = 0.45; ctx.lineWidth = 2.4; // zebra stripes on its back
-      for (let i = 0; i < 5; i++) { const x = -19 + i * 5.5; ctx.beginPath(); ctx.moveTo(x - 2, -17); ctx.quadraticCurveTo(x + 4, -8, x - 1, 1); ctx.stroke(); }
-      ctx.restore();
-      headBall(ctx, P, 12, -1, 10.5);
-      ctx.fillStyle = P.d; ctx.globalAlpha = 0.6; E(ctx, 6, -8.5, 1.5, 1.2); E(ctx, 9.5, -10, 1.1, 0.9); E(ctx, 12.5, -9.6, 0.9, 0.8); ctx.globalAlpha = 1; // freckles
-      shine(ctx, -9, -8);
-      face(ctx, 14, -1.5, 4.3, o, t, P, 0.92, true);
-      return [9, -13, 0.9];
-    },
-
-    seaangel(ctx, f, P, t, o) {
-      const g = f.grow, flap = Math.sin(t * 7) * 0.5;
-      ctx.fillStyle = P.c; ctx.globalAlpha = 0.85; // wings
-      for (const sd of [-1, 1]) { ctx.save(); ctx.translate(sd * 6, -2); ctx.rotate(sd * (-0.3 + flap)); E(ctx, sd * 9, 0, 10 + g, 4.5); ctx.restore(); }
-      ctx.globalAlpha = 1;
-      ctx.fillStyle = P.b; T(ctx, -5, -17, -4, -23 - g, -1, -18); T(ctx, 5, -17, 4, -23 - g, 1, -18); // little horns
-      const path = () => { ctx.beginPath(); ctx.moveTo(0, 23); ctx.bezierCurveTo(-9, 10, -11, -2, -9, -10); ctx.bezierCurveTo(-9, -22, 9, -22, 9, -10); ctx.bezierCurveTo(11, -2, 9, 10, 0, 23); };
-      ctx.globalAlpha = 0.82; fillBody(ctx, path, f, P, -20, 22); ctx.globalAlpha = 1;
-      ctx.save(); ctx.fillStyle = P.d; ctx.shadowColor = P.d; ctx.shadowBlur = 8; ctx.globalAlpha = 0.8 + 0.2 * Math.sin(t * 3); E(ctx, 0, 5, 3.4, 7); ctx.restore(); // glowing heart
-      shine(ctx, -4, -15);
-      face(ctx, 0, -9, 4.4, o, t, P, 0.9);
-      return [0, -20, 0.85];
-    },
-
-    krill(ctx, f, P, t, o) {
-      const g = f.grow;
-      ctx.strokeStyle = P.d; ctx.lineWidth = 1.2; ctx.lineCap = 'round'; // feelers
-      for (const k of [0, 1]) { ctx.beginPath(); ctx.moveTo(15, -6); ctx.quadraticCurveTo(24, -14 - k * 5, 31 + g, -4 - k * 9 + Math.sin(t * 3 + k) * 2); ctx.stroke(); }
-      ctx.strokeStyle = P.c; ctx.lineWidth = 1.3; // a fringe of swimming legs
-      for (let i = 0; i < 8; i++) { ctx.beginPath(); ctx.moveTo(6 - i * 3.6, 4); ctx.lineTo(4.5 - i * 3.6 + Math.sin(t * 12 + i * 0.8) * 1.8, 11); ctx.stroke(); }
-      ctx.fillStyle = P.c; T(ctx, -20, 1, -29 - g, -4, -26, 2, -29 - g, 8);
-      ctx.globalAlpha = 0.88;
-      [[-17, 1, 4.2], [-11, 0.4, 5], [-5, 0, 5.8], [1, -0.6, 6.4]].forEach((q, i) => { ctx.fillStyle = i % 2 ? P.b : P.a; E(ctx, q[0], q[1], q[2] * 0.85, q[2]); });
-      ctx.globalAlpha = 1;
-      ctx.save(); ctx.fillStyle = P.d; ctx.shadowColor = P.d; ctx.shadowBlur = 6; // lights along the belly
-      for (let i = 0; i < 4; i++) { ctx.globalAlpha = 0.5 + 0.5 * Math.sin(t * 5 + i * 1.4); E(ctx, -16 + i * 6, 4.5, 1.3, 1.3); }
-      ctx.restore();
-      const path = () => { ctx.beginPath(); ctx.arc(9, -2, 8.5, 0, TAU); };
-      fillBody(ctx, path, f, P, -11, 7);
-      shine(ctx, 5, -7);
-      face(ctx, 11, -2, 3.4, o, t, P, 0.8, true);
-      return [9, -11, 0.75];
-    },
-
-    scallop(ctx, f, P, t, o) {
-      const g = f.grow, clap = Math.abs(Math.sin(t * 2.2)) * 2;
-      ctx.fillStyle = P.c; T(ctx, -6, 12, -14, 16, -6, 17); T(ctx, 6, 12, 14, 16, 6, 17); // hinge wings
-      ctx.fillStyle = P.b; E(ctx, 0, 8 + clap, 18, 6); // lower shell
-      const path = () => { ctx.beginPath(); ctx.moveTo(-6, 13 - clap); ctx.lineTo(-21, 0 - clap); ctx.bezierCurveTo(-23, -27 - g, 23, -27 - g, 21, 0 - clap); ctx.lineTo(6, 13 - clap); ctx.closePath(); };
-      fillBody(ctx, path, f, P, -22, 13);
-      ctx.save(); path(); ctx.clip(); ctx.strokeStyle = P.b; ctx.globalAlpha = 0.45; ctx.lineWidth = 1.6; // ribs
-      for (let i = -3; i <= 3; i++) { ctx.beginPath(); ctx.moveTo(i * 1.6, 13); ctx.lineTo(i * 8, -24); ctx.stroke(); }
-      ctx.restore();
-      ctx.fillStyle = P.d; // the row of tiny eyes along the rim
-      for (let i = -2; i <= 2; i++) E(ctx, i * 6.5, -19 + Math.abs(i) * 2.6 - g - clap, 1.4, 1.4);
-      shine(ctx, -9, -12);
-      face(ctx, 0, -3 - clap, 6.2, o, t, P);
-      return [0, -21];
-    },
-
-    copepod(ctx, f, P, t, o) {
-      const g = f.grow, wave = Math.sin(t * 3) * 3;
-      ctx.lineCap = 'round';
-      for (const sd of [-1, 1]) { // the long bristly feelers it rows with
-        const a = [sd * 6, -13], c = [sd * 16, -25], b = [sd * (33 + g * 2), -12 + wave * sd];
-        ctx.strokeStyle = P.c; ctx.lineWidth = 2.6;
-        ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.quadraticCurveTo(c[0], c[1], b[0], b[1]); ctx.stroke();
-        ctx.strokeStyle = P.d; ctx.lineWidth = 1;
-        for (const k of [0.3, 0.48, 0.66, 0.84, 1]) {
-          const u = 1 - k, x = u * u * a[0] + 2 * u * k * c[0] + k * k * b[0], y = u * u * a[1] + 2 * u * k * c[1] + k * k * b[1];
-          ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + sd * 1.2, y - 4.5); ctx.moveTo(x, y); ctx.lineTo(x + sd * 1.8, y + 3.5); ctx.stroke();
-        }
-        ctx.strokeStyle = P.d; ctx.lineWidth = 1.7; // and a short second pair
-        ctx.beginPath(); ctx.moveTo(sd * 8, -9); ctx.quadraticCurveTo(sd * 14, -10, sd * 18, -5 + wave * 0.3); ctx.stroke();
-      }
-      if (g >= 2) { // grown ones carry clusters of eggs
-        ctx.fillStyle = P.d;
-        for (const sd of [-1, 1]) for (let i = 0; i < 5; i++) E(ctx, sd * (7.5 + (i % 2) * 2.4), 15 + i * 2.8, 2.8, 2.8);
-      }
-      [[14, 5.4], [18.6, 4.6], [23, 3.8]].forEach((q, i) => { ctx.fillStyle = i % 2 ? P.c : P.b; E(ctx, 0, q[0], q[1], 3.2); }); // jointed tail
-      for (const sd of [-1, 1]) { // ending in a fork with bristles
-        const ex = sd * 6, ey = 29.5 + g * 0.6; // kept short so the tail fits inside small tiles
-        ctx.strokeStyle = P.b; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(sd * 1.5, 25); ctx.lineTo(ex, ey); ctx.stroke();
-        ctx.strokeStyle = P.d; ctx.lineWidth = 1;
-        for (const k of [-0.25, 0.1, 0.45]) { ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(ex + sd * k * 8 + Math.sin(t * 4 + k) * 0.8, ey + 6); ctx.stroke(); }
-      }
-      const path = () => { ctx.beginPath(); ctx.moveTo(0, -16); ctx.bezierCurveTo(16, -16, 14, 3, 5, 13); ctx.lineTo(-5, 13); ctx.bezierCurveTo(-14, 3, -16, -16, 0, -16); };
-      fillBody(ctx, path, f, P, -16, 13);
-      ctx.save(); path(); ctx.clip(); ctx.strokeStyle = 'rgba(0,0,0,0.2)'; ctx.lineWidth = 1.2; // body segments
-      for (const y of [2.5, 6.5, 10]) { ctx.beginPath(); ctx.moveTo(-14, y - 1); ctx.quadraticCurveTo(0, y + 2.5, 14, y - 1); ctx.stroke(); }
-      ctx.restore();
-      shine(ctx, -5, -11);
-      face(ctx, 0, -6, 5, o, t, P);
-      return [0, -16];
-    },
-
-    bobtail(ctx, f, P, t, o) {
-      const g = f.grow, flap = Math.sin(t * 6) * 0.35;
-      ctx.fillStyle = P.c; // round ear fins
-      for (const sd of [-1, 1]) { ctx.save(); ctx.translate(sd * 15, -9); ctx.rotate(sd * flap); E(ctx, sd * 4, 0, 6.5 + g * 0.6, 5); ctx.restore(); }
-      ctx.lineCap = 'round'; ctx.lineWidth = 5; // stubby arms
-      for (let i = 0; i < 6; i++) { ctx.strokeStyle = i % 2 ? P.c : P.b; const x = -10 + i * 4; ctx.beginPath(); ctx.moveTo(x, 8); ctx.quadraticCurveTo(x + Math.sin(t * 4 + i) * 2, 14, x + (i - 2.5) * 0.8, 17 + g); ctx.stroke(); }
-      const path = () => { ctx.beginPath(); ctx.ellipse(0, -4, 16.5, 15, 0, 0, TAU); };
-      fillBody(ctx, path, f, P, -19, 11);
-      ctx.fillStyle = P.d; // shimmering freckles
-      [[-9, -13], [-3, -16], [5, -15], [10, -11], [-12, -7], [12, -5]].forEach((q, i) => { ctx.globalAlpha = 0.35 + 0.3 * Math.sin(t * 3 + i); E(ctx, q[0], q[1], 1.3, 1.3); });
-      ctx.globalAlpha = 1;
-      shine(ctx, -7, -12);
-      face(ctx, 0, -2, 7, o, t, P);
-      return [0, -19];
-    },
-
-    seahare(ctx, f, P, t, o) {
-      const g = f.grow;
-      for (const [x, rot] of [[11, 0.15], [17, 0.5]]) { // bunny-ear feelers
-        const w = Math.sin(t * 3 + x) * 0.1;
-        ctx.fillStyle = P.b; E(ctx, x, -15, 3, 8 + g, rot + w); ctx.fillStyle = P.d; E(ctx, x, -15, 1.4, 5 + g, rot + w);
-      }
-      ctx.fillStyle = P.c; ctx.beginPath(); // ruffled flaps on the back
-      for (let i = 0; i <= 12; i++) ctx.lineTo(-18 + i * 2.2, -9 - Math.abs(Math.sin(i * 1.3 + t * 3)) * (4 + g));
-      ctx.lineTo(8, 0); ctx.lineTo(-18, 0); ctx.closePath(); ctx.fill();
-      const path = () => { ctx.beginPath(); ctx.moveTo(-21, 10); ctx.bezierCurveTo(-25, -6, -6, -13, 6, -8); ctx.bezierCurveTo(14, -12, 23, -6, 21, 4); ctx.quadraticCurveTo(21, 10, 14, 10); ctx.closePath(); };
-      fillBody(ctx, path, f, P, -12, 10);
-      ctx.fillStyle = P.d; ctx.globalAlpha = 0.5; E(ctx, -2, 9.4, 18, 2.2); ctx.globalAlpha = 1;
-      shine(ctx, -6, -5);
-      face(ctx, 13, 0, 3.9, o, t, P, 0.88, true);
-      return [2, -11, 0.85];
-    },
-
-    conch(ctx, f, P, t, o) {
-      const g = f.grow;
-      ctx.fillStyle = P.c; // the soft animal peeking out
-      E(ctx, 15, 8, 8, 5);
-      ctx.strokeStyle = P.c; ctx.lineWidth = 2; ctx.lineCap = 'round';
-      for (const dx of [0, 5]) { const tx = 15 + dx + Math.sin(t * 3 + dx) * 0.8; ctx.beginPath(); ctx.moveTo(14 + dx, 4); ctx.lineTo(tx, -4); ctx.stroke(); ctx.fillStyle = P.d; E(ctx, tx, -4, 1.9, 1.9); }
-      ctx.fillStyle = P.c; // spikes on the crown
-      for (let i = 0; i < 4 + Math.min(g, 2); i++) { const x = -15 + i * 6.5; T(ctx, x - 3.4, -10 + Math.abs(i - 2) * 1.5, x, -22 - g + Math.abs(i - 2) * 2, x + 3.4, -10 + Math.abs(i - 2) * 1.5); }
-      T(ctx, -18, 4, -29, 9, -17, 10); // the pointed tail of the shell
-      const path = () => { ctx.beginPath(); ctx.moveTo(-20, 6); ctx.quadraticCurveTo(-16, -15, 2, -16); ctx.quadraticCurveTo(18, -13, 20, 2); ctx.quadraticCurveTo(14, 13, -2, 12); ctx.quadraticCurveTo(-14, 12, -20, 6); };
-      fillBody(ctx, path, f, P, -16, 12);
-      ctx.fillStyle = P.d; ctx.globalAlpha = 0.75; E(ctx, 8, 5, 9.5, 5, -0.15); ctx.globalAlpha = 1; // pink lip
-      shine(ctx, -8, -9);
-      face(ctx, 8, 4, 3.6, o, t, P, 0.8, true);
-      return [-3, -17];
-    },
-
-    clam(ctx, f, P, t, o) {
-      const g = f.grow, open = 2 + Math.abs(Math.sin(t * 1.8)) * 3;
-      const lower = () => { ctx.beginPath(); ctx.moveTo(-20, 4); ctx.quadraticCurveTo(-20, 19, 0, 19); ctx.quadraticCurveTo(20, 19, 20, 4); ctx.closePath(); };
-      ctx.fillStyle = P.b; lower(); ctx.fill();
-      ctx.fillStyle = P.ink; ctx.globalAlpha = 0.55; E(ctx, 0, 4, 18, 4.5); ctx.globalAlpha = 1; // inside
-      ctx.fillStyle = P.d; E(ctx, 0, 6, 13, 3.4);
-      ctx.save(); ctx.fillStyle = '#fff'; ctx.shadowColor = '#fff'; ctx.shadowBlur = 6 + g * 2; E(ctx, 0, 3, 4 + g * 0.4, 4 + g * 0.4); ctx.restore(); // the pearl
-      const path = () => { ctx.beginPath(); ctx.moveTo(-20, 2 - open); ctx.bezierCurveTo(-21, -26 - open, 21, -26 - open, 20, 2 - open); ctx.closePath(); };
-      fillBody(ctx, path, f, P, -22 - open, 2);
-      ctx.save(); path(); ctx.clip(); ctx.strokeStyle = P.b; ctx.globalAlpha = 0.4; ctx.lineWidth = 1.6;
-      for (let i = -3; i <= 3; i++) { ctx.beginPath(); ctx.moveTo(i * 2, 2 - open); ctx.lineTo(i * 8, -26 - open); ctx.stroke(); }
-      ctx.restore();
-      shine(ctx, -9, -13 - open);
-      face(ctx, 0, -9 - open, 6, o, t, P);
-      return [0, -19 - open];
-    },
-
-    yeti(ctx, f, P, t, o) {
-      const g = f.grow, wave = Math.sin(t * 3) * 0.18;
-      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-      ctx.strokeStyle = P.b; ctx.lineWidth = 1.7; // two long feelers that curl over at the tip
-      for (const sd of [-1, 1]) {
-        const tx = sd * (9 + Math.sin(t * 2.5 + sd) * 1.2), ty = -27 - g;
-        ctx.beginPath(); ctx.moveTo(sd * 4.5, -14); ctx.quadraticCurveTo(sd * 4, -24, tx, ty);
-        ctx.arc(tx + sd * 2.4, ty + 0.4, 2.4, sd > 0 ? Math.PI : 0, sd > 0 ? Math.PI * 2.6 : -Math.PI * 1.6, sd < 0); ctx.stroke();
-      }
-      ctx.fillStyle = P.b; // small pointed walking legs
-      for (const sd of [-1, 1]) for (let i = 0; i < 2; i++) {
-        const k = Math.sin(t * 9 + i * 1.7 + sd) * 1.2, x = sd * (6 + i * 6);
-        T(ctx, x - sd * 2, 8, x + sd * 2.4, 9 - i, x + sd * (3 + i * 2), 17 + k - i * 1.5);
-      }
-      for (const sd of [-1, 1]) { // an arm on each side: a claw at the end, wrapped in a puff of wool
-        ctx.save(); ctx.translate(sd * 14, 2); ctx.rotate(sd * (0.15 + wave));
-        ctx.fillStyle = P.b; // the two-pronged claw
-        T(ctx, sd * 8, -3.5, sd * (17 + g * 0.5), -6.5, sd * 13, -1); T(ctx, sd * 8, 3, sd * (17 + g * 0.5), 3.5, sd * 13, -0.5);
-        ctx.fillStyle = P.d; // the wool
-        const r = 4.6 + g * 0.35;
-        [[2, 0, r * 1.25], [-1.5, -4, r], [5, -3.5, r * 0.95], [7.5, 1.5, r * 0.9], [3.5, 4.5, r], [-2, 3.5, r * 0.9]].forEach((q) => E(ctx, sd * q[0], q[1], q[2], q[2]));
-        ctx.restore();
-      }
-      const path = () => { ctx.beginPath(); ctx.ellipse(0, -3, 14.5, 13, 0, 0, TAU); };
-      fillBody(ctx, path, f, P, -16, 10);
-      shine(ctx, -6, -11);
-      face(ctx, 0, -3, 6, o, t, P);
-      return [0, -16];
-    },
-
-    spidercrab(ctx, f, P, t, o) {
-      const g = f.grow;
-      ctx.strokeStyle = P.b; ctx.lineWidth = 2.2; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-      for (const sd of [-1, 1]) for (let i = 0; i < 4; i++) { // very long, thin legs
-        const step = Math.sin(t * 6 + i * 1.5 + (sd > 0 ? 0 : 1.6)) * 2.5;
-        ctx.beginPath(); ctx.moveTo(sd * 8, -1 + i * 2.5); ctx.lineTo(sd * (17 + i * 3.5), -17 + i * 7 - g); ctx.lineTo(sd * (25 + i * 2.5 + g), 16 + i * 2 + step); ctx.stroke();
-      }
-      ctx.fillStyle = P.c; for (const sd of [-1, 1]) E(ctx, sd * 7, 10, 4, 2.8, sd * 0.6); // small claws
-      for (const x of [-7, 0, 7]) T(ctx, x - 3, -11, x, -17 - g, x + 3, -11); // knobbly top
-      const path = () => { ctx.beginPath(); ctx.ellipse(0, -1, 12, 11.5, 0, 0, TAU); };
-      fillBody(ctx, path, f, P, -13, 11);
-      shine(ctx, -5, -7);
-      face(ctx, 0, -1, 5, o, t, P);
-      return [0, -14];
-    },
-
-    vampire(ctx, f, P, t, o) {
-      const g = f.grow, n = 5, tips = [];
-      ctx.fillStyle = P.c; // the two little ear fins near the top of its head
-      for (const sd of [-1, 1]) { ctx.save(); ctx.translate(sd * 11, -22); ctx.rotate(sd * (0.45 + Math.sin(t * 6) * 0.3)); E(ctx, sd * 6, 0, 7 + g * 0.6, 3.6); ctx.restore(); }
-      // Its arms are joined by skin into a cloak that billows as it swims.
-      for (let i = 0; i < n; i++) {
-        const k = (i / (n - 1)) * 2 - 1;
-        tips.push([k * (25 + g * 1.5) + Math.sin(t * 2.5 + i) * 1.5, 23 + g - Math.abs(k) * 6 + Math.sin(t * 3 + i * 1.3) * 2]);
-      }
-      ctx.fillStyle = P.c;
-      ctx.beginPath(); ctx.moveTo(-10, 0); ctx.lineTo(tips[0][0], tips[0][1]);
-      for (let i = 1; i < n; i++) { // the hem dips in between each pair of arm tips
-        const a = tips[i - 1], b = tips[i];
-        ctx.quadraticCurveTo((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 8, b[0], b[1]);
-      }
-      ctx.lineTo(10, 0); ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = P.b; ctx.lineWidth = 3.4; ctx.lineCap = 'round'; // the arms, showing through the cloak
-      for (const q of tips) { ctx.beginPath(); ctx.moveTo(q[0] * 0.22, 1); ctx.quadraticCurveTo(q[0] * 0.75, 9, q[0], q[1]); ctx.stroke(); }
-      ctx.save(); ctx.fillStyle = P.d; ctx.shadowColor = P.d; ctx.shadowBlur = 7; // glowing arm tips
-      tips.forEach((q, i) => { ctx.globalAlpha = 0.6 + 0.4 * Math.sin(t * 4 + i * 1.7); E(ctx, q[0], q[1], 1.9, 1.9); });
-      ctx.restore();
-      const path = () => { ctx.beginPath(); ctx.ellipse(0, -11, 13.5, 16.5, 0, 0, TAU); };
-      fillBody(ctx, path, f, P, -27, 6);
-      ctx.fillStyle = P.b; ctx.globalAlpha = 0.5; // freckles on its head
-      E(ctx, -5, -23, 2.1, 1.6); E(ctx, 3, -25, 1.5, 1.2); E(ctx, 8, -20, 1.8, 1.4); E(ctx, -9, -18, 1.3, 1.1);
-      ctx.globalAlpha = 1;
-      shine(ctx, -6, -19);
-      face(ctx, 0, -6, 6.5, o, t, P);
-      return [0, -27];
-    },
-
-    isopod(ctx, f, P, t, o) {
-      const g = f.grow;
-      ctx.strokeStyle = P.c; ctx.lineWidth = 2; ctx.lineCap = 'round';
-      for (let i = 0; i < 7; i++) { const x = -15 + i * 5; ctx.beginPath(); ctx.moveTo(x, 8); ctx.lineTo(x - 1 + Math.sin(t * 11 + i * 0.9) * 1.8, 14); ctx.stroke(); }
-      ctx.strokeStyle = P.d; ctx.lineWidth = 1.4; // feelers
-      for (const k of [0, 1]) { ctx.beginPath(); ctx.moveTo(17, -2); ctx.quadraticCurveTo(25, -10 - k * 5, 29 + g, -4 - k * 8 + Math.sin(t * 3 + k) * 1.5); ctx.stroke(); }
-      const path = () => { ctx.beginPath(); ctx.moveTo(-21, 9); ctx.bezierCurveTo(-22, -18 - g, 22, -18 - g, 21, 9); ctx.closePath(); };
-      fillBody(ctx, path, f, P, -13, 9);
-      ctx.save(); path(); ctx.clip(); ctx.strokeStyle = 'rgba(0,0,0,0.2)'; ctx.lineWidth = 1.5; // armour plates
-      for (const x of [-13, -7, -1, 5]) { ctx.beginPath(); ctx.moveTo(x - 1, -16); ctx.quadraticCurveTo(x + 4, -3, x - 1, 10); ctx.stroke(); }
-      ctx.restore();
-      shine(ctx, -9, -7);
-      face(ctx, 12, 0, 3.8, o, t, P, 0.88, true);
-      return [0, -12];
-    },
-
-    fiddler(ctx, f, P, t, o) {
-      const g = f.grow, wave = Math.sin(t * 3) * 0.35;
-      ctx.lineCap = 'round';
-      ctx.strokeStyle = P.b; ctx.lineWidth = 2.8;
-      for (const sd of [-1, 1]) for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(sd * (12 - i * 3), 10); ctx.lineTo(sd * (21 - i * 2), 17 + i * 2 + Math.sin(t * 9 + i + sd) * 2); ctx.stroke(); }
-      ctx.strokeStyle = P.b; ctx.lineWidth = 2; // eyes on stalks
-      for (const sd of [-1, 1]) { ctx.beginPath(); ctx.moveTo(sd * 5, -6); ctx.lineTo(sd * 6.5, -17); ctx.stroke(); ctx.fillStyle = P.d; E(ctx, sd * 6.5, -18.5, 2.8, 2.8); }
-      ctx.fillStyle = P.c; E(ctx, -17, 3, 4.5, 3.5, 0.5); // the little claw
-      ctx.save(); ctx.translate(15, 1); ctx.rotate(-0.5 + wave); // the giant one it waves
-      ctx.strokeStyle = P.b; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(10, -7); ctx.stroke();
-      ctx.fillStyle = P.c; const r = 11 + g * 1.6, snap = 0.25 + Math.abs(Math.sin(t * 4)) * 0.3;
-      ctx.beginPath(); ctx.moveTo(15, -12); ctx.arc(15, -12, r, -Math.PI / 2 + snap, Math.PI * 1.5 - 0.1); ctx.closePath(); ctx.fill();
-      ctx.restore();
-      const path = () => { ctx.beginPath(); ctx.ellipse(0, 3, 16, 11, 0, 0, TAU); };
-      fillBody(ctx, path, f, P, -9, 14);
-      shine(ctx, -7, -3);
-      face(ctx, 0, 2, 6, o, t, P);
-      return [0, -9];
-    },
-
-    barnacle(ctx, f, P, t, o) {
-      const g = f.grow;
-      ctx.strokeStyle = P.c; ctx.lineWidth = 2; ctx.lineCap = 'round'; // feathery legs sweeping the water
-      for (let i = 0; i < 5 + Math.min(g, 2); i++) {
-        const k = i - (4 + Math.min(g, 2)) / 2, sweep = Math.sin(t * 4 + i * 0.5) * 3;
-        ctx.beginPath(); ctx.moveTo(k * 2, -8); ctx.quadraticCurveTo(k * 5 + sweep, -18, k * 6.5 + sweep * 1.6, -26 - g); ctx.stroke();
-      }
-      ctx.fillStyle = P.ink; ctx.globalAlpha = 0.6; E(ctx, 0, -8, 9, 3.4); ctx.globalAlpha = 1;
-      const path = () => { ctx.beginPath(); ctx.moveTo(-19, 17); ctx.lineTo(-9.5, -8); ctx.quadraticCurveTo(0, -4, 9.5, -8); ctx.lineTo(19, 17); ctx.quadraticCurveTo(0, 21, -19, 17); };
-      fillBody(ctx, path, f, P, -8, 18);
-      ctx.save(); path(); ctx.clip(); ctx.strokeStyle = 'rgba(0,0,0,0.18)'; ctx.lineWidth = 1.4; // plates
-      for (const k of [-1, -0.35, 0.35, 1]) { ctx.beginPath(); ctx.moveTo(k * 8, -8); ctx.lineTo(k * 16, 19); ctx.stroke(); }
-      ctx.restore();
-      shine(ctx, -7, 0);
-      face(ctx, 0, 7, 5.5, o, t, P);
-      return [0, -9];
-    },
-
-    limpet(ctx, f, P, t, o) {
-      const g = f.grow, peek = Math.sin(t * 2) * 1.2;
-      ctx.fillStyle = P.c; E(ctx, 0, 11 + peek, 16, 8); // the soft foot peeking out
-      face(ctx, 0, 13 + peek, 5.4, o, t, P, 0.85);
-      const path = () => { ctx.beginPath(); ctx.moveTo(-21, 7); ctx.quadraticCurveTo(-8, -18, 0, -21 - g); ctx.quadraticCurveTo(8, -18, 21, 7); ctx.quadraticCurveTo(0, 12, -21, 7); };
-      fillBody(ctx, path, f, P, -21, 9);
-      ctx.save(); path(); ctx.clip(); ctx.strokeStyle = P.b; ctx.globalAlpha = 0.45; ctx.lineWidth = 1.5; // ridges from the peak
-      for (let i = -4; i <= 4; i++) { ctx.beginPath(); ctx.moveTo(0, -21 - g); ctx.lineTo(i * 6, 12); ctx.stroke(); }
-      ctx.restore();
-      ctx.fillStyle = P.d; // a little moss
-      [[-9, -4], [6, -9], [11, 0], [-3, -13]].slice(0, 1 + g).forEach((q) => { E(ctx, q[0], q[1], 2.4, 1.8); E(ctx, q[0] + 2.2, q[1] + 1, 1.6, 1.3); });
-      shine(ctx, -6, -9);
-      return [0, -21 - g];
-    },
-
-    cowrie(ctx, f, P, t, o) {
-      const g = f.grow;
-      ctx.fillStyle = P.d; ctx.beginPath(); // frilly mantle around the base
-      for (let i = 0; i <= 14; i++) ctx.lineTo(-19 + i * 2.7, 9 + Math.abs(Math.sin(i * 1.5 + t * 3)) * (3.5 + g * 0.5));
-      ctx.lineTo(19, 4); ctx.lineTo(-19, 4); ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = P.c; ctx.lineWidth = 1.8; ctx.lineCap = 'round'; // feelers
-      for (const sd of [-1, 1]) { const tx = sd * (9 + Math.sin(t * 3 + sd) * 1.2); ctx.beginPath(); ctx.moveTo(sd * 6, 8); ctx.lineTo(tx, 17); ctx.stroke(); ctx.fillStyle = P.c; E(ctx, tx, 17, 1.7, 1.7); }
-      const path = () => { ctx.beginPath(); ctx.ellipse(0, -2, 19.5, 14.5, 0, 0, TAU); };
-      fillBody(ctx, path, f, P, -16, 12);
-      ctx.save(); path(); ctx.clip(); ctx.fillStyle = P.c; ctx.globalAlpha = 0.45; // leopard spots
-      [[-12, -9, 2.6], [-4, -13, 2], [6, -12, 2.8], [13, -6, 2.2], [-15, -1, 2], [15, 2, 1.8], [0, -8, 1.6]].forEach((q) => E(ctx, q[0], q[1], q[2], q[2] * 0.8));
-      ctx.restore();
-      ctx.fillStyle = 'rgba(255,255,255,0.5)'; E(ctx, -7, -11, 7, 3.2, -0.5); // high gloss
-      face(ctx, 0, 0, 6.5, o, t, P);
-      return [0, -16];
     },
 
     // A staged pet in the flat style: f.tier picks the stage (0 baby, 1 juvenile,
@@ -3197,114 +2747,6 @@
       lastFace = [0, ey, g, 1, false];
       return [0, top - 1];
     },
-
-    octopus(ctx, f, P, t, o) {
-      const g = f.grow, n = 6 + (g >= 2 ? 2 : 0);
-      ctx.lineCap = 'round'; ctx.lineWidth = 5;
-      for (let i = 0; i < n; i++) {
-        const k = (i / (n - 1)) * 2 - 1;
-        const ex = k * (24 + g * 2), ey = 16 + Math.cos(k * 1.4) * 6 + Math.sin(t * 4 + i) * 2;
-        ctx.strokeStyle = i % 2 ? P.c : P.b;
-        ctx.beginPath(); ctx.moveTo(k * 11, 4); ctx.quadraticCurveTo(k * 20, 6 + (1 - Math.abs(k)) * 10, ex, ey); ctx.stroke();
-        ctx.fillStyle = P.d; E(ctx, ex, ey, 2, 2);
-      }
-      const path = () => { ctx.beginPath(); ctx.moveTo(-17, 4); ctx.bezierCurveTo(-21, -28, 21, -28, 17, 4); ctx.quadraticCurveTo(0, 10, -17, 4); };
-      fillBody(ctx, path, f, P, -22, 8);
-      shine(ctx, -7, -15);
-      face(ctx, 0, -4, 6.5, o, t, P);
-      return [0, -21];
-    },
-
-    slug(ctx, f, P, t, o) {
-      const g = f.grow, n = 4 + Math.min(g, 2);
-      ctx.strokeStyle = P.b; ctx.lineWidth = 2; ctx.lineCap = 'round';
-      for (const dx of [0, 5]) { // feelers
-        const tx = 13 + dx + Math.sin(t * 3 + dx);
-        ctx.beginPath(); ctx.moveTo(10 + dx, -8); ctx.lineTo(tx, -17); ctx.stroke();
-        ctx.fillStyle = P.d; E(ctx, tx, -17, 2, 2);
-      }
-      for (let i = 0; i < n; i++) { // frills along the back
-        ctx.fillStyle = i % 2 ? P.d : P.c;
-        ctx.save(); ctx.translate(-16 + i * (22 / (n - 1)), -5); ctx.rotate(Math.sin(t * 3 + i) * 0.25 - 0.2);
-        ctx.beginPath(); ctx.moveTo(-3.2, 3); ctx.quadraticCurveTo(0, -14 - g, 3.2, 3); ctx.closePath(); ctx.fill();
-        ctx.restore();
-      }
-      const path = () => { ctx.beginPath(); ctx.moveTo(-23, 9); ctx.bezierCurveTo(-24, -8, 10, -14, 20, -2); ctx.quadraticCurveTo(24, 6, 18, 9); ctx.closePath(); };
-      fillBody(ctx, path, f, P, -10, 9);
-      ctx.fillStyle = P.d; ctx.globalAlpha = 0.5; E(ctx, -2, 8.6, 19, 2.2); ctx.globalAlpha = 1;
-      shine(ctx, -4, -5);
-      face(ctx, 12, 0, 3.6, o, t, P, 0.85, true);
-      return [8, -10, 0.8];
-    },
-
-    lobster(ctx, f, P, t, o) {
-      const g = f.grow, snap = 0.2 + Math.abs(Math.sin(t * 4)) * 0.3;
-      ctx.lineCap = 'round';
-      ctx.strokeStyle = P.d; ctx.lineWidth = 1.3; // feelers
-      for (const sd of [-1, 1]) { ctx.beginPath(); ctx.moveTo(sd * 4, -13); ctx.quadraticCurveTo(sd * 14, -31, sd * (23 + g * 2), -25 + Math.sin(t * 3 + sd) * 2); ctx.stroke(); }
-      ctx.strokeStyle = P.b; ctx.lineWidth = 2.6;
-      for (const sd of [-1, 1]) for (let i = 0; i < 3; i++) {
-        ctx.beginPath(); ctx.moveTo(sd * 10, -2 + i * 5); ctx.lineTo(sd * 19, 2 + i * 6 + Math.sin(t * 9 + i + sd) * 1.5); ctx.stroke();
-      }
-      ctx.fillStyle = P.b; E(ctx, 0, 15, 9, 5); E(ctx, 0, 20, 7, 4);
-      ctx.fillStyle = P.c; T(ctx, -9, 22, -5, 30, 0, 25, 5, 30, 9, 22); // tail fan
-      for (const sd of [-1, 1]) { // big claws
-        ctx.strokeStyle = P.b; ctx.lineWidth = 3.2;
-        ctx.beginPath(); ctx.moveTo(sd * 9, -8); ctx.lineTo(sd * 20, -14); ctx.stroke();
-        ctx.save(); ctx.translate(sd * 25, -18); ctx.scale(sd, 1);
-        ctx.fillStyle = P.c; const r = 8 + g * 1.5;
-        ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, r, -Math.PI / 2 + snap, Math.PI * 1.5 - 0.1); ctx.closePath(); ctx.fill();
-        ctx.restore();
-      }
-      const path = () => { ctx.beginPath(); ctx.ellipse(0, 0, 11.5, 15, 0, 0, TAU); };
-      fillBody(ctx, path, f, P, -15, 15);
-      ctx.strokeStyle = 'rgba(0,0,0,0.18)'; ctx.lineWidth = 1.2;
-      for (const y of [6, 10]) { ctx.beginPath(); ctx.moveTo(-9, y); ctx.quadraticCurveTo(0, y + 3, 9, y); ctx.stroke(); }
-      shine(ctx, -5, -9);
-      face(ctx, 0, -4, 5.2, o, t, P);
-      return [0, -15];
-    },
-
-    snail(ctx, f, P, t, o) {
-      const g = f.grow, r0 = 14 + g * 0.6;
-      ctx.fillStyle = P.c; // the foot
-      ctx.beginPath(); ctx.moveTo(-20, 11); ctx.quadraticCurveTo(-22, 5, -12, 5); ctx.lineTo(12, 5); ctx.quadraticCurveTo(22, 6, 21, 11); ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = P.c; ctx.lineWidth = 2; ctx.lineCap = 'round'; // eye stalks
-      for (const dx of [-2, 4]) {
-        const tx = 14 + dx * 1.4 + Math.sin(t * 3 + dx) * 0.8;
-        ctx.beginPath(); ctx.moveTo(14 + dx, -5); ctx.lineTo(tx, -14); ctx.stroke();
-        ctx.fillStyle = P.d; E(ctx, tx, -14, 2, 2);
-      }
-      E(ctx, 15, 1, 8, 7.5); // head, in the foot's colour
-      ctx.fillStyle = P.c; E(ctx, 15, 1, 8, 7.5);
-      const path = () => { ctx.beginPath(); ctx.arc(-4, -5, r0, 0, TAU); };
-      fillBody(ctx, path, f, P, -19, 10);
-      ctx.strokeStyle = P.d; ctx.lineWidth = 2.2; ctx.globalAlpha = 0.8; // the spiral
-      ctx.beginPath();
-      for (let a = 0; a < TAU * 1.8; a += 0.25) { const r = 1 + a; ctx.lineTo(-4 + Math.cos(a) * r, -5 + Math.sin(a) * r); }
-      ctx.stroke(); ctx.globalAlpha = 1;
-      shine(ctx, -9, -12);
-      face(ctx, 15, 1, 3, o, t, P, 0.75, true);
-      return [-4, -19];
-    },
-
-    nautilus(ctx, f, P, t, o) {
-      const g = f.grow, r0 = 16 + g * 0.5;
-      ctx.strokeStyle = P.c; ctx.lineWidth = 2.6; ctx.lineCap = 'round';
-      for (let i = 0; i < 5 + g; i++) { ctx.beginPath(); ctx.moveTo(13, 8); ctx.quadraticCurveTo(22, 6 + i * 2, 26 + Math.sin(t * 4 + i) * 2, 1 + i * 3.4); ctx.stroke(); }
-      ctx.fillStyle = P.c; E(ctx, 12, 5, 9, 8);
-      const path = () => { ctx.beginPath(); ctx.arc(-3, -2, r0, 0, TAU); };
-      fillBody(ctx, path, f, P, -18, 14);
-      ctx.save(); path(); ctx.clip(); // shell stripes
-      ctx.strokeStyle = P.c; ctx.globalAlpha = 0.5; ctx.lineWidth = 3;
-      for (let i = 0; i < 6; i++) { const a = -2.6 + i * 0.5; ctx.beginPath(); ctx.moveTo(-1, 0); ctx.lineTo(-1 + Math.cos(a) * 22, Math.sin(a) * 22); ctx.stroke(); }
-      ctx.restore();
-      ctx.strokeStyle = P.d; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(-1, 0, 5.5, 0, TAU * 0.8); ctx.stroke();
-      shine(ctx, -10, -11);
-      face(ctx, 13, 4, 3.2, o, t, P, 0.8, true);
-      return [-3, -18];
-    },
-
   };
 
   /** Draw a pet centred on the current origin. o: { squash, tilt, dead, scale, style } */
@@ -3388,5 +2830,5 @@
     c.restore();
   }
 
-  window.Creatures = { SPECIES, form, draw, renderTo, previewTo };
+  window.Creatures = { SPECIES, OLD_TYPES, RETIRED, form, draw, renderTo, previewTo };
 })();

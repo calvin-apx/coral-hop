@@ -16,6 +16,9 @@
   // pets are cleared; pearls and bought Style Shop items are kept, and the old
   // save is left on the device under KEY + '_before_reset'.
   const SAVE_GEN = 2;
+  // Which list of pet ids a save uses. 2: the list after the old glossy pets were
+  // removed (2026-12-03). A save without it is moved over once by moveToNewIds().
+  const IDS = 2;
   // Eggs get dearer with every pet you already own: 30, 50, 70 ... 590 for the last one.
   function eggCost() { return 30 + 20 * (Object.keys(s.owned).length - 1); }
 
@@ -30,7 +33,45 @@
   }
 
   let s, needsFirstEgg = false;
-  function fresh() { return { selected: 0, pearls: 0, owned: { 0: { stage: 0, passes: 0 } }, gen: SAVE_GEN }; }
+  function fresh() { return { selected: 0, pearls: 0, owned: { 0: { stage: 0, passes: 0 } }, gen: SAVE_GEN, ids: IDS }; }
+
+  // Moves a save from the old ids to the new list. Pets still in the game keep
+  // their stage and progress. Each removed pet becomes a new pet the player
+  // doesn't own yet, at the same stage (capped at the top stage): first the one
+  // picked for it in Creatures.RETIRED, else a random one. If the player already
+  // owns every pet, they get pearls instead. The old save is kept on the device.
+  function moveToNewIds(old, raw) {
+    try { localStorage.setItem(KEY + '_before_new_ids', raw); } catch (e) {}
+    const idOf = {}; C.SPECIES.forEach((sp) => { idOf[sp.type] = sp.id; });
+    const owned = {}, removed = [];
+    let selected = null, refund = 0;
+    for (const [oldId, pet] of Object.entries(old.owned)) {
+      const type = C.OLD_TYPES[oldId];
+      if (type && idOf[type] != null) {
+        const id = idOf[type], top = C.SPECIES[id].stages - 1;
+        owned[id] = pet.stage > top ? Object.assign({}, pet, { stage: top, passes: 0 }) : pet;
+        if (+oldId === old.selected) selected = id;
+      }
+      else removed.push([+oldId, type, pet]);
+    }
+    for (const [oldId, type, pet] of removed) {
+      let id = idOf[C.RETIRED[type]];
+      if (id == null || owned[id]) {
+        const free = C.SPECIES.filter((sp) => !owned[sp.id]);
+        id = free.length ? free[Math.floor(Math.random() * free.length)].id : null;
+      }
+      if (id == null) { refund += 100 * ((pet.stage || 0) + 1); continue; }
+      const sp = C.SPECIES[id];
+      owned[id] = { stage: Math.min(pet.stage || 0, sp.stages - 1), passes: 0 };
+      if (pet.style) owned[id].style = pet.style;
+      if (oldId === old.selected) selected = id;
+    }
+    const ids = Object.keys(owned).map(Number);
+    if (!ids.length) return null; // nothing left to keep: start from the egg
+    const out = Object.assign({}, old, { owned, ids: IDS, pearls: (old.pearls || 0) + refund });
+    out.selected = selected != null && owned[selected] ? selected : ids[0];
+    return out;
+  }
   function load() {
     let raw = null;
     try { raw = localStorage.getItem(KEY); s = JSON.parse(raw || 'null'); } catch (e) { s = null; }
@@ -41,6 +82,11 @@
       if (s.items) kept.items = s.items;
       s = kept; needsFirstEgg = true;
       return;
+    }
+    if (s && s.owned && (s.ids || 1) < IDS) {
+      const moved = moveToNewIds(s, raw);
+      if (moved) { s = moved; save(); }
+      else { const kept = fresh(); kept.pearls = s.pearls || 0; if (s.items) kept.items = s.items; s = kept; needsFirstEgg = true; return; }
     }
     // No save yet: a stand-in is used until the player hatches their first egg.
     if (!s || !s.owned || !s.owned[s.selected]) { s = fresh(); needsFirstEgg = true; }
@@ -221,7 +267,7 @@
     setTimeout(() => {
       const id = Math.floor(Math.random() * C.SPECIES.length);
       const kept = s; // pearls and bought items survive a reset
-      s = { selected: id, pearls: kept.pearls || 0, owned: { [id]: { stage: 0, passes: 0 } }, gen: SAVE_GEN };
+      s = { selected: id, pearls: kept.pearls || 0, owned: { [id]: { stage: 0, passes: 0 } }, gen: SAVE_GEN, ids: IDS };
       if (kept.items) s.items = kept.items;
       needsFirstEgg = false;
       save(); renderButton();
