@@ -2695,21 +2695,32 @@
   // (with a little margin). Baby forms are drawn small in the shared 92-unit box,
   // so a fixed scale leaves them tiny in a collection tile.
   let fitScratch = null;
-  function fitInto(c, px, sp, stage, opts) {
-    const S = 256;
+  const FIT_S = 256, FIT_K = FIT_S / 120; // a roomier box than 92, so tall hats and fins are not cut off
+  // Draw the pet large off screen and find the box around what was drawn (scratch pixels).
+  function measure(sp, stage, opts) {
+    const S = FIT_S;
     if (!fitScratch) { fitScratch = document.createElement('canvas'); fitScratch.width = fitScratch.height = S; }
     const f = fitScratch.getContext('2d', { willReadFrequently: true });
     f.setTransform(1, 0, 0, 1, 0, 0); f.clearRect(0, 0, S, S);
-    const k = S / 120; // a roomier box than 92, so tall hats and fins are not cut off
-    f.setTransform(k, 0, 0, k, S / 2, S / 2);
+    f.setTransform(FIT_K, 0, 0, FIT_K, S / 2, S / 2);
     draw(f, sp, stage, opts.t || 0, { style: opts.style });
     const d = f.getImageData(0, 0, S, S).data;
     let x0 = S, y0 = S, x1 = -1, y1 = -1;
     for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
       if (d[(y * S + x) * 4 + 3] > 24) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
     }
-    if (x1 < 0) return;
-    const w = x1 - x0 + 1, h = y1 - y0 + 1, room = px * (1 - 2 * (opts.pad == null ? 0.1 : opts.pad));
+    return x1 < 0 ? null : { x0, y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+  }
+  /** How much to zoom a pet so what is drawn fills `fill` of its 92-unit box (for renderTo's zoom). */
+  function fitZoom(sp, stage, opts) {
+    const b = measure(sp, stage, opts || {});
+    if (!b) return 1;
+    return Math.min(2.4, (92 * ((opts && opts.fill) || 0.8)) / (Math.max(b.w, b.h) / FIT_K));
+  }
+  function fitInto(c, px, sp, stage, opts) {
+    const b = measure(sp, stage, opts);
+    if (!b) return;
+    const { x0, y0, w, h } = b, room = px * (1 - 2 * (opts.pad == null ? 0.1 : opts.pad));
     const sc = Math.min(room / w, room / h, (px * 0.95) / 40); // don't blow tiny drawings up past a sensible size
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.imageSmoothingQuality = 'high';
@@ -2728,7 +2739,7 @@
     c.clearRect(0, 0, canvas.width, canvas.height);
     if (opts.fit) fitInto(c, canvas.width, sp, stage, opts);
     else {
-      const k = (css * dpr) / 92;
+      const k = ((css * dpr) / 92) * (opts.zoom || 1);
       c.setTransform(k, 0, 0, k, canvas.width / 2, canvas.height / 2 - 3 * k);
       draw(c, sp, stage, opts.t || 0, { style: opts.style });
     }
@@ -2779,5 +2790,5 @@
     c.restore();
   }
 
-  window.Creatures = { SPECIES, OLD_TYPES, RETIRED, form, draw, renderTo, previewTo };
+  window.Creatures = { SPECIES, OLD_TYPES, RETIRED, form, draw, renderTo, previewTo, fitZoom };
 })();

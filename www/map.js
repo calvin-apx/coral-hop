@@ -51,8 +51,13 @@
   ];
   const GAME = { solo: 1, duel: 1, death: 1 }; // steps that start a swim
 
-  // The path winds gently left and right, like a trail across the reef.
-  const posOf = (i) => ({ x: Math.round(W / 2 + 70 * Math.sin(i * 0.9)), y: TOP + i * STEP });
+  // The path zigzags evenly left and right, like a trail across the reef
+  // (the first and last steps sit a little closer to the middle).
+  const SWAY = 58;
+  const posOf = (i) => {
+    const end = i === 0 || i === SPOTS.length - 1 ? 0.55 : 1;
+    return { x: Math.round(W / 2 + (i % 2 ? 1 : -1) * SWAY * end), y: TOP + i * STEP };
+  };
 
   function trailPath() {
     let d = '';
@@ -67,7 +72,7 @@
 
   function build() {
     const path = $('map-path');
-    path.style.height = (TOP + (SPOTS.length - 1) * STEP + 150) + 'px';
+    path.style.height = (TOP + (SPOTS.length - 1) * STEP + 170) + 'px'; // room under the last step for the build tag, then the sand
 
     // The trail: little dots laid along the curve, which pop in one by one.
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -113,8 +118,8 @@
 
   // Where the pet stands: beside the way you last played, on the open side.
   function petPlace(i) {
-    const at = posOf(i), side = at.x >= W / 2 ? -1 : 1;
-    return { x: Math.max(34, Math.min(W - 34, at.x + side * 82)), y: at.y - 4, flip: side < 0 ? 1 : -1 };
+    const at = posOf(i), side = at.x >= W / 2 ? -1 : 1; // on the open side, snug against the disc
+    return { x: Math.max(30, Math.min(W - 30, at.x + side * 76)), y: at.y - 2, flip: side < 0 ? 1 : -1 };
   }
   function placePet(i) {
     const p = petPlace(i), h = $('map-pet-spot');
@@ -138,10 +143,13 @@
     return cur;
   }
 
-  let raf = 0;
+  let raf = 0, zoomKey = '', zoom = 1;
   function animate(now) {
-    const pet = window.Pets.current();
-    window.Creatures.renderTo($('map-pet'), pet.sp, pet.stage, { size: 64, t: now / 1000, style: pet.style });
+    const pet = window.Pets.current(), C = window.Creatures;
+    // Pets are drawn at very different sizes; zoom each one so it reads clearly beside its step.
+    const key = pet.sp.id + ':' + pet.stage + ':' + JSON.stringify(pet.style || {});
+    if (key !== zoomKey) { zoomKey = key; zoom = C.fitZoom ? C.fitZoom(pet.sp, pet.stage, { style: pet.style, fill: 0.78 }) : 1; }
+    C.renderTo($('map-pet'), pet.sp, pet.stage, { size: 64, t: now / 1000, style: pet.style, zoom });
     raf = requestAnimationFrame(animate);
   }
   // The web version stays open for days on a phone's Home Screen. Whenever the
