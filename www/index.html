@@ -732,6 +732,10 @@
   #pet-hatch .lock { display: none; width: 14px; height: 14px; }
   #pet-hatch.locked { background: #ecebf0; color: #5f5b6e; }
   #pet-hatch.locked .lock { display: block; }
+  #pets #pet-evolve { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 10px; background: #f2b233; color: #3a2a00; }
+  #pets #pet-evolve.hidden { display: none; }
+  #pets #pet-evolve .evo-cost { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 999px; background: rgba(255,255,255,0.7); font-size: 14px; }
+  #pets #pet-evolve.locked { background: #ecebf0; color: #5f5b6e; font-size: 14px; }
   #pets #pets-done { height: auto; margin: 0 0 16px; padding: 0; border-radius: 0; background: none; text-align: center; font-size: 13px; font-weight: 400; color: var(--muted); }
   #pets-msg { min-height: 18px; text-align: center; color: var(--ink); }
 
@@ -1022,6 +1026,7 @@
               <p id="pet-fact"></p>
               <p id="pet-status" class="cap ok hidden"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Swimming with you</p>
               <button class="btn primary" id="pet-use" type="button">Swim with me</button>
+              <button class="btn primary hidden" id="pet-evolve" type="button"><span id="evo-label">Evolve</span><span class="evo-cost"><i class="pearl-ico" aria-hidden="true"></i><span id="evo-price">15</span></span></button>
             </div>
             <div class="group">
               <button class="row grow" id="row-grow" type="button">

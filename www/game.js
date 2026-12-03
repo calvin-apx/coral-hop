@@ -53,7 +53,7 @@
   const MAX_FALL = 480;
   const GAP_START = 175;
   const GAP_MIN = 135;
-  const SPACING = 215;
+  const SPACING = 260; // from one coral to the next: about 200 of open water between them (was 215, which felt cramped)
   const MAX_CLIMB = 160, MAX_DROP = 210; // most a gap may sit above / below the previous one
   const REEF_W = 62;
   const SPEED_START = 135;
@@ -107,9 +107,16 @@
   let time = 0;
   let jelly, reefs, pearls, bubbles, sparks, score, scroll, deadAt, newBest, shake, runPearls, runResult;
   let cleared = 0, runReward = 0, toast = null; // obstacles passed this swim, milestone pearls won, the banner
-  // Every PAY_EVERY obstacles passed in a swim pays a pearl, on top of pearls picked up.
-  const PAY_EVERY = 5;
-  const swimPay = () => Math.floor(cleared / PAY_EVERY);
+  // Where this swim's pearls came from, for the result card: picked up, a coral reward
+  // (Pets.milestone, once each), a fight win. Passing coral pays nothing by itself.
+  // The parts always add up to the total shown.
+  function pearlParts(bonus) {
+    const out = [];
+    if (runPearls) out.push(runPearls + ' picked up');
+    if (runReward) out.push(runReward + ' reward');
+    if (bonus) out.push(bonus + ' win bonus');
+    return out;
+  }
   let reefCount = 0, won = false, evoPending = false;
   // A solo swim opens with the pet shrinking from the centre of the start screen
   // to its play spot (INTRO seconds) before the first coral comes.
@@ -136,9 +143,11 @@
   const TRAIL_BACK = [34, 58, 20, 78, 46, 68, 26];
   let mode = 'solo', match = null;
   let fights = { duel: 0, team: 0, death: 0 };
-  // Bot fights must not be a pearl farm: a win only pays if you scored at
+  // Fights must not be a pearl farm: a win only pays if you scored at
   // least BONUS_MIN_SCORE in it, and only BONUS_PER_DAY wins pay each day.
-  const BONUS_MIN_SCORE = 10, BONUS_PER_DAY = 5;
+  // A fight ends the moment the last rival crashes, often early, so the bar is low
+  // (it was 10, and most fairly won duels paid nothing); the daily limit stops farming.
+  const BONUS_MIN_SCORE = 5, BONUS_PER_DAY = 5; // with bonuses of 1-3, fights pay 15 pearls a day at most
   function today() { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
   function paidToday() { return fights.day === today() ? (fights.paid || 0) : 0; }
   try {
@@ -632,7 +641,7 @@
   function endRun() {
     if (score > best) { best = score; newBest = true; saveBest(); }
     if (newBest && !match && window.Celebrate) window.Celebrate.play(); // a solo new best gets confetti
-    runResult = window.Pets.recordRun(score, runPearls + swimPay());
+    runResult = window.Pets.recordRun(score, runPearls);
     try { localStorage.setItem('jd_ran', '1'); } catch (e) {} // sign-in is offered after the first run (auth.js)
     if (runResult.evolved) {
       // The reveal waits a moment so the crash can be seen. Until it shows, a
@@ -1061,7 +1070,7 @@
     plain('Tap to swim', cx, L.btnY + 1, pt(17), '#ffffff', 600);
     plain('Tap to swim up. Dodge the coral.', cx, L.howY, pt(14), NAVY, 400);
     const g = window.Pets.growth(), items = [];
-    if (g) items.push(['Growth ' + g.passes + ' of ' + g.runs, sproutIcon]);
+    if (g) items.push([g.ready ? 'Ready to evolve' : 'Growth ' + g.passes + ' of ' + g.runs, sproutIcon]);
     if (best > 0) items.push(['Best ' + best, navyTrophy]);
     const gap = pt(22);
     let x = cx - (items.reduce((a, [t, i]) => a + label(t, 0, 0, i, false), 0) + gap * (items.length - 1)) / 2;
@@ -1177,7 +1186,7 @@
     $('dr-them-name').textContent = b.name;
     $('dr-me-score').classList.toggle('win', !!res.win);
     $('dr-them-score').classList.toggle('win', !res.win && !res.draw);
-    const won = runPearls + swimPay() + (res.bonus || 0) + runReward;
+    const won = runPearls + (res.bonus || 0) + runReward;
     $('dr-pearls').style.display = won > 0 ? '' : 'none';
     $('dr-pearls-text').textContent = won + (won === 1 ? ' pearl won' : ' pearls won');
     // duel runs count toward growth (Pets.recordRun), in the Nursery's words
@@ -1330,6 +1339,7 @@
       if (detail) { rows.push(['detail', y]); y += 24; }
       if (runResult) {
         rows.push(['pearls', y]); y += 24;
+        if (pearlParts(bonus).length > 1) { rows.push(['parts', y]); y += 20; }
         rows.push(['progress', y]); y += 22;
         if (note) { rows.push(['note', y]); y += 20; }
       }
@@ -1349,13 +1359,14 @@
       for (const [kind, ry] of rows) {
         if (kind === 'detail') plain(detail, cx, py + ry, 14, won || newBest ? GOOD : INK, 600);
         else if (kind === 'pearls') {
-          const all = runPearls + swimPay() + bonus + runReward;
-          const str = '+' + all + ' pearl' + (all === 1 ? '' : 's') + (runReward ? ' (reward +' + runReward + ')' : '') + (bonus ? ' (win +' + bonus + ')' : '');
+          const all = runPearls + bonus + runReward;
+          const str = '+' + all + ' pearl' + (all === 1 ? '' : 's') + ' earned';
           ctx.font = `600 14px ${FONT}`;
           const w = ctx.measureText(str).width;
           pearlIcon(cx - w / 2 - 5, py + ry);
           plain(str, cx + 6, py + ry, 14, INK, 600);
-        } else if (kind === 'progress') plain(runResult.evolved ? 'Something is happening…' : runResult.text, cx, py + ry, 13, runResult.passed ? GOOD : MUTED, 500);
+        } else if (kind === 'parts') plain(pearlParts(bonus).join('  ·  '), cx, py + ry, 12, MUTED, 500);
+        else if (kind === 'progress') plain(runResult.ready ? 'Ready to evolve! Open the Nursery' : runResult.text, cx, py + ry, 13, runResult.passed || runResult.ready ? GOOD : MUTED, runResult.ready ? 700 : 500);
         else plain(note, cx, py + ry, 12, MUTED, 500);
       }
       // the buttons appear once the card has landed and the fight is decided

@@ -20,11 +20,11 @@
   const HUES = [0, 28, 50, 90, 140, 175, 200, 230, 265, 300, 330];
   const PATTERNS = [[null, 'Original'], ['none', 'Plain'], ['spots', 'Spots'], ['stripes', 'Stripes'], ['star', 'Stars'], ['bands', 'Bands']];
   // The whole catalogue: [id, name, price in pearls].
-  const ALL_HATS = [['bow', 'Bow', 10], ['flower', 'Flower', 10], ['cap', 'Cap', 15], ['party', 'Party hat', 15], ['tophat', 'Top hat', 25],
-    ['beanie', 'Beanie', 12], ['pirate', 'Pirate hat', 20], ['chef', 'Chef hat', 15], ['headphones', 'Headphones', 20], ['sailor', 'Sailor cap', 12],
-    ['wizard', 'Wizard hat', 25], ['cowboy', 'Cowboy hat', 18], ['viking', 'Viking helmet', 22], ['straw', 'Straw hat', 12]];
-  const ALL_EYES = [['round', 'Glasses', 15], ['shades', 'Shades', 20], ['star', 'Star shades', 25], ['heart', 'Heart shades', 18],
-    ['monocle', 'Monocle', 20], ['patch', 'Eye patch', 12], ['goggles', 'Goggles', 18]];
+  const ALL_HATS = [['bow', 'Bow', 20], ['flower', 'Flower', 20], ['cap', 'Cap', 30], ['party', 'Party hat', 30], ['tophat', 'Top hat', 50],
+    ['beanie', 'Beanie', 24], ['pirate', 'Pirate hat', 40], ['chef', 'Chef hat', 30], ['headphones', 'Headphones', 40], ['sailor', 'Sailor cap', 24],
+    ['wizard', 'Wizard hat', 50], ['cowboy', 'Cowboy hat', 36], ['viking', 'Viking helmet', 44], ['straw', 'Straw hat', 24]];
+  const ALL_EYES = [['round', 'Glasses', 30], ['shades', 'Shades', 40], ['star', 'Star shades', 50], ['heart', 'Heart shades', 36],
+    ['monocle', 'Monocle', 40], ['patch', 'Eye patch', 24], ['goggles', 'Goggles', 36]];
   const KEYS = ['hat', 'eyes'];
   // What one pet is offered: `count` items picked by its id (always the same
   // for that pet, different from its neighbours), plus whatever it wears now.

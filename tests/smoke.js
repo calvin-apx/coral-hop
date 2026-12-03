@@ -228,7 +228,7 @@ function check(cond, what) { if (!cond) throw new Error(what); }
 
   await step('Style Shop: try on, buy, wear, not enough pearls', async () => {
     const r = await run(`Pets.state.items = {}; Pets.state.owned[Pets.state.selected].style = {}; Pets.state.pearls = 0;
-      Pets.addPearls(30); ReefMap.show('shop'); // every hat costs 25 pearls or less
+      Pets.addPearls(60); ReefMap.show('shop'); // every hat costs 50 pearls or less
       const tiles = () => [...document.querySelectorAll('#style-hats .tile')];
       const eyeTiles = () => [...document.querySelectorAll('#style-eyes .tile')];
       const buy = document.getElementById('style-buy'), msg = () => document.getElementById('style-msg').textContent;
@@ -263,17 +263,36 @@ function check(cond, what) { if (!cond) throw new Error(what); }
 
   await step('Pet Nursery: hatch and switch pets', async () => {
     const r = await run(`Pets.addPearls(100); ReefMap.show('nursery'); document.getElementById('pet-hatch').click();
+      // the egg screen cracks open by itself, then "Say hello" goes back to the Nursery
+      await __until(() => !document.getElementById('egg-ok').classList.contains('hidden'), 8000);
+      const title = document.getElementById('egg-title').textContent;
+      document.getElementById('egg-ok').click();
       document.getElementById('pet-use').click(); const sel = Pets.state.selected; ReefMap.close();
-      return { owned: Object.keys(Pets.state.owned).length, sel };`);
+      return { owned: Object.keys(Pets.state.owned).length, sel, title, body: document.body.className };`);
     check(r.owned === 2, 'hatching should add a second pet');
+    check(/^It's /.test(r.title) && !/egg-open/.test(r.body), 'the egg screen should reveal the pet and close');
+    return r.title;
   });
 
-  await step('evolution pop-up', async () => {
-    const r = await run(`Pets.showEvolution({ id: Pets.state.selected, from: 0, to: 1 });
-      await __until(() => !document.getElementById('evo-ok').classList.contains('hidden'), 5000);
+  await step('evolving: runs done, then pay pearls in the Nursery', async () => {
+    const r = await run(`const id = Pets.state.selected, pet = Pets.state.owned[id], g = Pets.growth();
+      // finish the runs with scores below the bar and above it
+      for (let i = 0; i < g.runs; i++) Pets.recordRun(g.score, 0);
+      const ready = Pets.growth().ready, stage0 = pet.stage, cost = Pets.growth().cost;
+      Pets.state.pearls = cost - 1; // one short: the button can't evolve it
+      Pets.open(); document.getElementById('pet-evolve').click();
+      const refused = pet.stage === stage0 && !document.body.classList.contains('evo-open');
+      Pets.state.pearls = cost + 5; Pets.refresh();
+      document.getElementById('pet-evolve').click();
+      await __until(() => !document.getElementById('evo-ok').classList.contains('hidden'), 6000);
       const title = document.getElementById('evo-title').textContent; document.getElementById('evo-ok').click();
-      return { title, body: document.body.className };`);
+      Pets.close();
+      return { ready, refused, stage0, stage: pet.stage, pearls: Pets.state.pearls, title, body: document.body.className };`);
+    check(r.ready, 'the pet should be ready after its runs');
+    check(r.refused, 'evolving should need enough pearls');
+    check(r.stage === r.stage0 + 1 && r.pearls === 5, 'evolving should cost the pearls and raise the stage, got stage ' + r.stage + ', pearls ' + r.pearls);
     check(/evolved into/.test(r.title) && !/evo-open/.test(r.body), 'evolution pop-up should show and close');
+    return r.title;
   });
 
   await step('duel pause: the button is no swim tap, and pauses a computer duel', async () => {
