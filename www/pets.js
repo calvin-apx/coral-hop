@@ -20,6 +20,19 @@
   // removed (2026-12-03). A save without it is moved over once by moveToNewIds().
   const IDS = 2;
   // Eggs get dearer with every pet you already own: 30, 50, 70 ... 590 for the last one.
+  // One-time rewards for obstacles passed in a single swim. Each pays once per
+  // player, ever: reaching 50 again (or 90, short of 100) pays nothing.
+  const MILESTONES = [[50, 20], [100, 40], [150, 60], [200, 80], [250, 100], [300, 150]];
+  function milestone(n) {
+    const m = MILESTONES.find(([at]) => at === n);
+    s.milestones = s.milestones || {};
+    if (!m || s.milestones[n]) return 0;
+    s.milestones[n] = 1; s.pearls += m[1];
+    save(); renderButton();
+    return m[1];
+  }
+  const nextMilestone = () => MILESTONES.find(([at]) => !(s.milestones || {})[at]) || null;
+
   function eggCost() { return 30 + 20 * (Object.keys(s.owned).length - 1); }
 
   // What it takes to evolve *from* a given form (0-based) to the next. A staged
@@ -80,13 +93,14 @@
       const kept = fresh();
       kept.pearls = s.pearls || 0;
       if (s.items) kept.items = s.items;
+      if (s.milestones) kept.milestones = s.milestones;
       s = kept; needsFirstEgg = true;
       return;
     }
     if (s && s.owned && (s.ids || 1) < IDS) {
       const moved = moveToNewIds(s, raw);
       if (moved) { s = moved; save(); }
-      else { const kept = fresh(); kept.pearls = s.pearls || 0; if (s.items) kept.items = s.items; s = kept; needsFirstEgg = true; return; }
+      else { const kept = fresh(); kept.pearls = s.pearls || 0; if (s.items) kept.items = s.items; if (s.milestones) kept.milestones = s.milestones; s = kept; needsFirstEgg = true; return; }
     }
     // No save yet: a stand-in is used until the player hatches their first egg.
     if (!s || !s.owned || !s.owned[s.selected]) { s = fresh(); needsFirstEgg = true; }
@@ -344,6 +358,7 @@
       const kept = s; // pearls and bought items survive a reset
       s = { selected: id, pearls: kept.pearls || 0, owned: { [id]: { stage: 0, passes: 0 } }, gen: SAVE_GEN, ids: IDS };
       if (kept.items) s.items = kept.items;
+      if (kept.milestones) s.milestones = kept.milestones;
       needsFirstEgg = false;
       save(); renderButton();
       if (window.ReefMap) window.ReefMap.render();
@@ -385,7 +400,7 @@
   for (const id of ['pets', 'evo']) $(id).addEventListener('pointerdown', (e) => e.stopPropagation());
 
   window.Pets = {
-    current, recordRun, showEvolution, rule, open, close,
+    current, recordRun, showEvolution, rule, open, close, milestone, nextMilestone, MILESTONES,
     addPearls(n) { s.pearls += n; save(); renderButton(); },
     touch() { save(); renderButton(); }, // after the Style Shop changes the save
     get state() { return s; },

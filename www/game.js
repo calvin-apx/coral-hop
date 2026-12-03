@@ -94,6 +94,7 @@
   let state = READY;
   let time = 0;
   let jelly, reefs, pearls, bubbles, sparks, score, scroll, deadAt, newBest, flash, runPearls, runResult;
+  let cleared = 0, runReward = 0, toast = null; // obstacles passed this swim, milestone pearls won, the banner
   let reefCount = 0, won = false, evoPending = false;
 
   // ---------- fights ----------
@@ -433,6 +434,7 @@
     flash = 0;
     runPearls = 0;
     runResult = null;
+    cleared = 0; runReward = 0; toast = null;
     reefCount = 0;
     won = false;
     state = READY;
@@ -636,6 +638,9 @@
     for (const f of reefs) {
       if (!f.passed && f.x + REEF_W < JELLY_X - r) {
         f.passed = true; score++; sfx.score();
+        cleared++;
+        const got = window.Pets.milestone(cleared);
+        if (got) { runReward += got; toast = { text: cleared + ' obstacles!  +' + got + ' pearls', at: time }; setTimeout(sfx.pearl, 120); buzz(40); }
       }
       const nx = Math.max(f.x, Math.min(JELLY_X, f.x + REEF_W));
       if (Math.abs(nx - JELLY_X) < r) {
@@ -851,6 +856,12 @@
         else line = 'Still swimming: ' + (1 + match.bots.filter((b) => b.alive).length) + ' of ' + (match.bots.length + 1);
         text(line, cx, 114, 14, INK, 600);
       }
+      if (toast && time - toast.at < 2.6) { // a milestone banner, which floats up and fades
+        const k = (time - toast.at) / 2.6;
+        ctx.globalAlpha = k < 0.8 ? 1 : (1 - k) / 0.2;
+        pill(toast.text, cx, (match ? 160 : 140) - k * 14, 16, GOOD);
+        ctx.globalAlpha = 1;
+      }
     } else if (state === READY) {
       // No big title here: the map header already names the game. Just what
       // kind of swim this is, the pet, and one clear call to action.
@@ -862,6 +873,8 @@
       } else {
         pill(!match ? 'Tap to swim' : Online.enabled ? 'Tap to enter the lobby' : 'Tap to fight', cx, H * 0.66, 19, ACCENT);
         text('Slip through the coral · grab pearls for +2', cx, H * 0.66 + 46, 13, INK, 500);
+        const nm = window.Pets.nextMilestone();
+        if (nm) text('Next reward: pass ' + nm[0] + ' obstacles · +' + nm[1] + ' pearls', cx, H * 0.66 + 70, 13, INK, 600);
         if (best > 0) text('Best ' + best, cx, H * 0.66 + 72, 15, INK, 700);
       }
     } else {
@@ -908,7 +921,8 @@
       for (const [kind, ry] of rows) {
         if (kind === 'detail') plain(detail, cx, py + ry, 14, won || newBest ? GOOD : INK, 600);
         else if (kind === 'pearls') {
-          const str = '+' + (runPearls + bonus) + ' pearl' + (runPearls + bonus === 1 ? '' : 's') + (bonus ? ' (win bonus +' + bonus + ')' : '');
+          const all = runPearls + bonus + runReward;
+          const str = '+' + all + ' pearl' + (all === 1 ? '' : 's') + (runReward ? ' (reward +' + runReward + ')' : '') + (bonus ? ' (win +' + bonus + ')' : '');
           ctx.font = `600 14px ${FONT}`;
           const w = ctx.measureText(str).width;
           pearlIcon(cx - w / 2 - 5, py + ry);
