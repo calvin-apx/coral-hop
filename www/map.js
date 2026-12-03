@@ -129,7 +129,7 @@
 
   function render() {
     const G = window.Game, pearls = window.Pets.state.pearls;
-    $('map-pearls').textContent = pearls;
+    $('map-pearls').textContent = Number(pearls).toLocaleString('en-US');
     $('map-pearls').parentNode.setAttribute('aria-label', pearls + (pearls === 1 ? ' pearl' : ' pearls'));
     let cur = 0;
     document.querySelectorAll('#map .step').forEach((b, i) => {

@@ -171,23 +171,24 @@
     ['Jellies', ['jelly', 'upsidedown', 'blubber', 'nettle']],
   ];
   // "About the blue tang", but "About the Pacific sea nettle": place names keep their capital.
-  const animalName = (sp) => (/^(Pacific|Banggai)/.test(sp.label) ? sp.label : sp.label.charAt(0).toLowerCase() + sp.label.slice(1));
+  const animalName = (sp) => (/^(Pacific|Banggai)\b/.test(sp.label) ? sp.label : sp.label.charAt(0).toLowerCase() + sp.label.slice(1));
   const SHADE = '#9d94c4'; // undiscovered pets: a silhouette clearly darker than the white tile
 
+  const fmt = (n) => Number(n).toLocaleString('en-US'); // 100,022
   function renderButton() {
-    $('pets-label').textContent = s.pearls;
+    $('pets-label').textContent = fmt(s.pearls);
     $('pets-btn').setAttribute('aria-label', `${s.pearls} pearl${s.pearls === 1 ? '' : 's'} · open the Pet Nursery`);
   }
   // The balance in the header; it counts down after a hatch.
   function setPearls(animate) {
     const el = $('pets-count'), to = s.pearls;
     cancelAnimationFrame(countRaf);
-    if (!animate || shownPearls === null || reduceMotion()) { shownPearls = to; el.textContent = to; return; }
+    if (!animate || shownPearls === null || reduceMotion()) { shownPearls = to; el.textContent = fmt(to); return; }
     const from = shownPearls, t0 = performance.now(), pill = $('pets-pearls');
     pill.classList.remove('drop'); void pill.offsetWidth; pill.classList.add('drop');
     const step = (now) => {
       const k = Math.min(1, (now - t0) / 650);
-      el.textContent = Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3)));
+      el.textContent = fmt(Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3))));
       if (k < 1) countRaf = requestAnimationFrame(step); else shownPearls = to;
     };
     countRaf = requestAnimationFrame(step);
@@ -199,19 +200,25 @@
     $('tab-all').classList.toggle('hidden', tab !== 'all');
   }
 
-  function renderStrip() {
-    const strip = $('pet-strip');
+  // smooth: glide to the pet (after a tap); otherwise jump there (when the sheet opens).
+  function renderStrip(smooth) {
+    const strip = $('pet-strip'), was = strip.scrollLeft;
     strip.textContent = '';
-    for (const sp of C.SPECIES) {
-      const pet = s.owned[sp.id];
-      if (!pet) continue;
+    // the companion first, then the rest in their usual order
+    const list = C.SPECIES.filter((sp) => s.owned[sp.id]);
+    list.sort((a, b) => (b.id === s.selected) - (a.id === s.selected));
+    for (const sp of list) {
+      const pet = s.owned[sp.id], mine = sp.id === s.selected;
       const b = document.createElement('button'), ring = document.createElement('span'), cv = document.createElement('canvas'), nm = document.createElement('span');
       b.type = 'button'; b.className = 'av' + (sp.id === viewing ? ' on' : '');
       b.setAttribute('aria-pressed', String(sp.id === viewing));
-      b.setAttribute('aria-label', nameOf(sp.id, pet.stage) + (sp.id === s.selected ? ', swimming with you' : ''));
-      ring.className = 'ring'; nm.className = 'nm'; nm.textContent = nameOf(sp.id, pet.stage);
-      ring.append(cv); b.append(ring, nm); strip.append(b);
-      b.addEventListener('click', () => { viewing = sp.id; peek = null; msg(''); renderMine(); });
+      b.setAttribute('aria-label', nameOf(sp.id, pet.stage) + (mine ? ', swimming with you' : ''));
+      // the strip shows the pet's own name; the crown on the avatar shows its rank
+      ring.className = 'ring'; nm.className = 'nm'; nm.textContent = C.shortName(sp, pet.stage);
+      ring.append(cv);
+      if (mine) { const dot = document.createElement('span'); dot.className = 'dot'; dot.setAttribute('role', 'img'); dot.setAttribute('aria-label', 'Swimming with you'); ring.append(dot); }
+      b.append(ring, nm); strip.append(b);
+      b.addEventListener('click', () => { viewing = sp.id; peek = null; msg(''); renderMine(true); });
       C.renderTo(cv, sp, pet.stage, { size: 50, fit: true, pad: 0.12, mark: false, style: pet.style });
     }
     if (unowned().length) { // last: a new egg, which takes you to the egg card
@@ -221,22 +228,35 @@
       b.addEventListener('click', () => $('egg-card').scrollIntoView({ block: 'center', behavior: reduceMotion() ? 'auto' : 'smooth' }));
       strip.append(b);
     }
-    const on = strip.querySelector('.av.on');
-    if (on) strip.scrollLeft = Math.max(0, on.offsetLeft - strip.clientWidth / 2 + on.offsetWidth / 2);
+    strip.scrollLeft = was; // rebuilding the strip must not throw it back to the start
+    centre(smooth);
+  }
+  function centre(smooth) {
+    const strip = $('pet-strip'), on = strip.querySelector('.av.on');
+    if (!on) return;
+    const a = strip.getBoundingClientRect(), b = on.getBoundingClientRect();
+    const left = strip.scrollLeft + (b.left + b.width / 2) - (a.left + a.width / 2);
+    strip.scrollTo({ left: Math.max(0, left), behavior: smooth && !reduceMotion() ? 'smooth' : 'auto' });
   }
 
   function renderHero() {
     const pet = s.owned[viewing], sp = species(viewing);
     $('pet-name').textContent = nameOf(viewing, pet.stage);
     $('pet-stage').textContent = kidStage(sp, pet.stage) + ' · ' + sp.label;
+    const info = (window.PetInfo || {})[sp.type];
+    $('pet-fact').textContent = info && info.facts && info.facts[0] || '';
     const mine = viewing === s.selected;
     $('pet-use').classList.toggle('hidden', mine);
     $('pet-status').classList.toggle('hidden', !mine);
     const p = progress(viewing);
-    $('pet-progress').textContent = p ? `Score ${p.score} or more in ${p.runs} runs to grow` : `Fully grown. This is its ${sp.top} form.`;
-    $('pet-bar-fill').style.width = (p ? Math.round((p.passes / p.runs) * 100) : 100) + '%';
-    $('pet-bar-text').textContent = p ? `${p.passes} of ${p.runs} done` : 'Nothing left to grow';
-    const info = (window.PetInfo || {})[sp.type];
+    // still growing: the rule, a bar and "N of M done"; fully grown: one row with a crown
+    $('grow-on').classList.toggle('hidden', !p); $('grow-ico').classList.toggle('hidden', !p);
+    $('grow-done').classList.toggle('hidden', !!p); $('grow-crown').classList.toggle('hidden', !!p);
+    if (p) {
+      $('pet-progress').textContent = `Score ${p.score} or more in ${p.runs} runs to grow`;
+      $('pet-bar-fill').style.width = Math.round((p.passes / p.runs) * 100) + '%';
+      $('pet-bar-text').textContent = `${p.passes} of ${p.runs} done`;
+    } else $('grow-done').textContent = `Fully grown · ${sp.top} form`;
     $('row-about').classList.toggle('hidden', !info);
     $('row-about-text').textContent = 'About the ' + animalName(sp);
   }
@@ -244,14 +264,15 @@
   function renderEgg() {
     const left = unowned().length, cost = eggCost(), short = cost - s.pearls, btn = $('pet-hatch');
     $('egg-card').classList.toggle('hidden', !left);
-    $('pets-done').classList.toggle('hidden', !!left);
+    $('done-card').classList.toggle('hidden', !!left);
+    $('done-title').textContent = `All ${C.SPECIES.length} pets discovered`;
     $('egg-price').textContent = cost;
     btn.classList.toggle('locked', short > 0);
     btn.setAttribute('aria-label', short > 0 ? `Locked, ${cost} pearls. Need ${short} more` : `Hatch for ${cost} pearls`);
     $('egg-cap').textContent = short > 0 ? `Need ${short} more pearls` : 'Always a new friend';
   }
 
-  function renderMine() { renderStrip(); renderHero(); renderEgg(); if (sub) renderSub(); }
+  function renderMine(smooth) { renderStrip(smooth); renderHero(); renderEgg(); if (sub) renderSub(); }
 
   function renderCollection() {
     const total = C.SPECIES.length, found = total - unowned().length;
@@ -336,8 +357,8 @@
 
   function animate(now) {
     const pet = s.owned[viewing], sp = species(viewing), t = now / 1000;
-    if (now < revealAt) C.renderTo($('pet-big'), sp, pet.stage, { size: 100, t, silhouette: true, shade: SHADE, mark: false, zoom: C.fitZoom(sp, pet.stage, { fill: 0.6 }) });
-    else C.renderTo($('pet-big'), sp, pet.stage, { size: 100, t, style: pet.style, zoom: C.fitZoom(sp, pet.stage, { style: pet.style, fill: 0.6 }) });
+    if (now < revealAt) C.renderTo($('pet-big'), sp, pet.stage, { size: 140, t, silhouette: true, shade: SHADE, mark: false, zoom: C.fitZoom(sp, pet.stage, { fill: 0.62 }) });
+    else C.renderTo($('pet-big'), sp, pet.stage, { size: 140, t, style: pet.style, zoom: C.fitZoom(sp, pet.stage, { style: pet.style, fill: 0.62 }) });
     if (sub === 'grow') {
       const st = peek === null ? pet.stage : peek, look = st === pet.stage ? pet.style : null; // a past form is shown plain
       C.renderTo($('grow-big'), sp, st, { size: 100, t, style: look, zoom: C.fitZoom(sp, st, { style: look, fill: 0.6 }) });
@@ -517,13 +538,14 @@
   $('pets-btn').addEventListener('click', open);
   $('pets-close').addEventListener('click', close);
   $('pet-use').addEventListener('click', () => {
-    s.selected = viewing; save(); renderMine();
+    s.selected = viewing; save(); renderMine(true); renderButton();
     msg(`${nameOf(viewing, s.owned[viewing].stage)} is swimming with you now`);
     if (window.ReefMap) window.ReefMap.render();
   });
   $('pet-hatch').addEventListener('click', hatchFromCard);
   for (const b of document.querySelectorAll('#pets-seg button')) b.addEventListener('click', () => { tab = b.dataset.tab; msg(''); renderTabs(); $('pets-scroll').scrollTop = 0; });
   $('row-grow').addEventListener('click', () => openSub('grow'));
+  $('row-done').addEventListener('click', () => { tab = 'all'; hintId = null; msg(''); renderTabs(); renderCollection(); $('pets-scroll').scrollTop = 0; });
   $('row-about').addEventListener('click', () => openSub('about'));
   $('sub-back').addEventListener('click', closeSub);
   // Dress up: the Style Shop opens on top, for the pet you're looking at; the nursery redraws when it closes.

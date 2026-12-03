@@ -2938,5 +2938,12 @@
     c.restore();
   }
 
-  window.Creatures = { SPECIES, OLD_TYPES, RETIRED, form, draw, renderTo, previewTo, fitZoom, hat, eyewear }; // hat and eyewear: the Style Shop draws item-only thumbnails
+  // A pet's own name without its rank: the top form's name is the rank (sp.top, e.g.
+  // "Royal") followed by the form before it ("Royal Sudora" = "Royal" + "Sudora"),
+  // so the short name is that earlier form's name. Other forms have no prefix.
+  function shortName(sp, stage) {
+    const st = sp.stages ? Math.min(stage, sp.stages - 1) : stage, name = form(sp, stage).name;
+    return sp.stages && st === sp.stages - 1 && st > 0 && name === sp.top + ' ' + sp.names[st - 1] ? sp.names[st - 1] : name;
+  }
+  window.Creatures = { SPECIES, OLD_TYPES, RETIRED, form, shortName, draw, renderTo, previewTo, fitZoom, hat, eyewear }; // hat and eyewear: the Style Shop draws item-only thumbnails
 })();

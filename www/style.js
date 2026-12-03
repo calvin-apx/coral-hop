@@ -110,13 +110,13 @@
   function setCount(target, instant) {
     const el = $('style-count');
     cancelAnimationFrame(countRaf);
-    if (instant || showing === null || target >= showing) { showing = target; el.textContent = target; return; }
+    if (instant || showing === null || target >= showing) { showing = target; el.textContent = target.toLocaleString('en-US'); return; }
     const from = showing, t0 = performance.now(), dur = Math.min(900, 300 + (from - target) * 20);
     $('style-pearls').classList.remove('drop'); void $('style-pearls').offsetWidth; $('style-pearls').classList.add('drop');
     const step = (now) => {
       const k = Math.min(1, (now - t0) / dur);
       showing = Math.round(from + (target - from) * (1 - Math.pow(1 - k, 2)));
-      el.textContent = showing;
+      el.textContent = showing.toLocaleString('en-US');
       if (k < 1) countRaf = requestAnimationFrame(step);
     };
     countRaf = requestAnimationFrame(step);
