@@ -1313,14 +1313,20 @@
     } else if (state === PLAY && mode === 'duel') {
       drawDuelRun();
     } else if (state === PLAY) {
-      text(String(score), cx, 74, 54, INK);
+      // Survival and team fights: the score and how the fight stands sit on one white
+      // capsule at the top, like the solo swim's, so they read over any water or coral.
+      let line = '';
       if (match) {
-        let line;
         if (mode === 'team') { const t = teamTotals(); line = 'Your team ' + t.us + '  ·  Rivals ' + t.them; }
         else if (mode === 'duel') { const b = match.bots[0]; line = b.name + ': ' + b.score + (b.alive && !b.gone ? '' : ' · out'); }
         else line = 'Still swimming: ' + (1 + match.bots.filter((b) => b.alive).length) + ' of ' + (match.bots.length + 1);
-        text(line, cx, 114, 14, INK, 600);
       }
+      ctx.font = `600 ${pt(13)}px ${FONT}`;
+      const bw = Math.max(pt(96), ctx.measureText(line).width + pt(36)), bh = line ? pt(72) : pt(56);
+      const bx = cx - bw / 2, by = (safeTop + 10) / view.k;
+      ctx.fillStyle = 'rgba(255,255,255,0.9)'; roundRect(bx, by, bw, bh, pt(18)); ctx.fill();
+      plain(String(score), cx, by + pt(line ? 26 : 29), pt(30), NAVY, 500);
+      if (line) plain(line, cx, by + bh - pt(16), pt(13), NAVY, 600);
       if (toast && time - toast.at < 2.6) { // a milestone banner, which floats up and fades
         const k = (time - toast.at) / 2.6;
         ctx.globalAlpha = k < 0.8 ? 1 : (1 - k) / 0.2;
