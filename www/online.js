@@ -26,7 +26,6 @@
   const COUNTDOWN = 3500; // line-up frozen → fight starts
   // Someone alone in a room who is ready gets computer rivals after this long,
   // so a fight never waits forever. Empty seats in any fight are filled with them too.
-  const BOT_WAIT = 10000;
   // Chat is a fixed set of friendly phrases: players send a phrase's number and
   // every phone shows its own copy of the words, so nobody can type anything else.
   const PHRASES = ['Hi!', 'Good luck!', 'Have fun!', 'Ready?', 'Wait for me!', 'Let\'s go!', 'GG!', 'Nice swim!', 'Wow!', 'So close!', 'Again?', 'Bye!'];
@@ -121,7 +120,7 @@
    * how: { kind: 'public' } | { kind: 'create' } | { kind: 'code', code }
    * me:  { name, pet: { id, stage, style } }
    * h:   lobby(info) · chat(message) · start(info) · none(why) · state(id, value)
-   *      why: 'nocode' | 'full' | 'version' | 'host' | 'retry' | 'error'
+   *      why: 'nocode' | 'full' | 'version' | 'host' | 'kicked' | 'retry' | 'error'
    */
   function join(how, mode, cap, me, h) {
     cancel();
@@ -139,6 +138,7 @@
       r.id = 'c' + r.code;
       step = (r.code.length === 4 ? be.get(room$(r.id)) : Promise.resolve(null)).then((v) => {
         if (!v || v.start || !v.p || !v.p[v.host]) throw new Error('nocode');
+        if (v.kick && v.kick[be.uid]) throw new Error('kicked'); // the host took you out of this room
         if ((v.ver || 0) !== VER) throw new Error('version');
         if (Object.keys(v.p).length >= v.cap) throw new Error('full');
         r.mode = v.mode; r.cap = v.cap; r.hostId = v.host;
@@ -163,13 +163,14 @@
         r.players = p || {};
         if (r.players[r.hostId]) r.sawHost = true;
         else if (!r.host && r.sawHost) return none(r, 'host'); // the host left
-        const ids = Object.keys(r.players).sort((a, b) => r.players[a].j - r.players[b].j);
-        if (r.host) launch(r); // first, so the lobby can show how long until computer rivals join
+        if (r.players[be.uid]) r.sawMe = true;
+        else if (!r.host && r.sawMe) return none(r, 'kicked'); // the host took us off the list
         if (r.launched) return;
+        const ids = Object.keys(r.players).sort((a, b) => r.players[a].j - r.players[b].j);
         h.lobby({
           code: r.code, mode: r.mode, cap: r.cap, host: r.host, bots: !!h.bot && !r.code,
-          botsIn: r.readySince ? Math.max(0, Math.ceil((r.readySince + BOT_WAIT - be.now()) / 1000)) : null,
-          players: ids.map((id) => ({ name: r.players[id].name, ready: !!r.players[id].ready, me: id === be.uid, host: id === r.hostId, away: r.players[id].here === false, old: (r.players[id].ver || 0) !== VER })),
+          canStart: r.host && !!lineUp(r),
+          players: ids.map((id) => ({ id, name: r.players[id].name, ready: !!r.players[id].ready, me: id === be.uid, host: id === r.hostId, away: r.players[id].here === false, old: (r.players[id].ver || 0) !== VER })),
         });
       };
       r.offs.push(be.on(base + '/p', r.onPlayers));
@@ -178,11 +179,10 @@
         if (!m || room !== r || !Number.isInteger(m.p) || !PHRASES[m.p]) return;
         h.chat({ name: String(m.n || '').slice(0, 16), text: PHRASES[m.p], mine: m.u === be.uid });
       }));
-      // The host checks every second whether computer rivals are due, and updates the countdown.
-      if (r.host) r.tick = setInterval(() => { if (room === r && !r.started && r.onPlayers) r.onPlayers(r.players); }, 1000);
+      r.offs.push(be.on(base + '/kick/' + be.uid, (v) => { if (v && room === r && !r.host) none(r, 'kicked'); }));
       r.offs.push(be.on(base + '/start', (info) => { if (info && room === r && !r.started) started(r, info); }));
     }).catch((e) => {
-      const why = e && /^(nocode|full|version)$/.test(e.message) ? e.message : 'error';
+      const why = e && /^(nocode|full|version|kicked)$/.test(e.message) ? e.message : 'error';
       if (why === 'error') console.warn('Could not get into a room:', e && e.message);
       r.id = null; // nothing of ours to clean up
       none(r, why);
@@ -200,21 +200,42 @@
     });
   }
 
-  // Host only: once two or more are in the lobby and all of them are ready, freeze
-  // the line-up and set the start. Players still away in the last fight are left out.
-  function launch(r) {
-    if (room !== r || r.started || r.launched) return;
-    // A player on another build (an old copy can still get in with a code) is left out.
+  // Who would swim if the host started now, or null if the fight can't start yet:
+  // everyone in the lobby (besides the host, whose Start button is their "ready")
+  // must be ready. Players still away in the last fight, or on another build
+  // (an old copy can still get in with a code), are left out.
+  function lineUp(r) {
     const ids = Object.keys(r.players).filter((id) => (r.players[id].ver || 0) === VER && r.players[id].here !== false)
       .sort((a, b) => r.players[a].j - r.players[b].j).slice(0, r.cap);
-    const allReady = ids.length > 0 && ids.every((id) => r.players[id].ready);
-    // Alone and ready: computer rivals join once BOT_WAIT has passed with nobody else turning up.
-    if (allReady && ids.length < 2 && r.h.bot && !r.code) { // not in a friend room: a friend may still be typing the code
-      if (!r.readySince) r.readySince = be.now();
-    } else r.readySince = 0;
-    if (!allReady) return;
-    if (ids.length < 2 && !(r.readySince && be.now() - r.readySince >= BOT_WAIT)) return;
-    r.launched = true; r.readySince = 0;
+    if (!ids.includes(be.uid)) return null;
+    if (!ids.every((id) => id === be.uid || r.players[id].ready)) return null;
+    // Alone: only a public room fills up with computer rivals (in a friend room, a friend may still be typing the code).
+    if (ids.length < 2 && !(r.h.bot && !r.code)) return null;
+    return ids;
+  }
+
+  /** Host only: start the fight, if everyone is ready. False if it can't start. */
+  function start() {
+    const r = room;
+    if (!r || !r.host || !r.mine || r.started || r.launched) return false;
+    return launch(r);
+  }
+
+  /** Host only: take a player out of the lobby. They can't come back with the code. */
+  function kick(id) {
+    const r = room;
+    if (!r || !r.host || !r.mine || r.started || id === be.uid || !r.players[id]) return false;
+    const base = room$(r.id);
+    be.set(base + '/kick/' + id, true);
+    be.remove(base + '/p/' + id);
+    return true;
+  }
+
+  // Host only: freeze the line-up and set the start.
+  function launch(r) {
+    const ids = lineUp(r);
+    if (!ids) return false;
+    r.launched = true;
     clearInterval(r.beat);
     clearOpen(r);
     const roster = ids.map((id, i) => ({ id, name: r.players[id].name, pet: r.players[id].pet, team: i % 2 }));
@@ -230,6 +251,7 @@
     }
     be.update(room$(r.id), { ts: be.now() }); // a room in use is not tidied away as an old one
     be.set(room$(r.id) + '/start', { at: be.now() + COUNTDOWN, seed: Math.floor(Math.random() * 2147483647), host: be.uid, roster });
+    return true;
   }
 
   function started(r, info) {
@@ -247,7 +269,7 @@
   function backToLobby() {
     const r = room;
     if (!r || !r.mine || !r.started) return false;
-    r.started = false; r.launched = false; r.readySince = 0;
+    r.started = false; r.launched = false;
     if (r.stateOff) { r.stateOff(); r.stateOff = null; }
     const base = room$(r.id);
     be.update(r.mine, { ready: false, here: true });
@@ -268,7 +290,7 @@
     const r = room;
     if (!r) return;
     room = null;
-    clearInterval(r.beat); clearInterval(r.tick);
+    clearInterval(r.beat);
     r.offs.forEach((off) => off());
     if (r.stateOff) r.stateOff();
     if (!r.id || !r.mine) return;
@@ -312,6 +334,6 @@
     get uid() { return be && be.uid; },
     now: () => (be ? be.now() : Date.now()),
     get inRoom() { return !!(room && room.mine); },
-    PHRASES, join, cancel, leave: cancel, backToLobby, setReady, say, send,
+    PHRASES, join, cancel, leave: cancel, backToLobby, setReady, say, send, start, kick,
   };
 })();

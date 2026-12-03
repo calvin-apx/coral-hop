@@ -243,7 +243,14 @@ function check(cond, what) { if (!cond) throw new Error(what); }
       await __until(() => $(A, 'lobby-players').children.length === 2);
       A.document.querySelectorAll('#lobby-phrases button')[0].click(); // chat is preset phrases: [0] is 'Hi!'
       await __until(() => /Hi!/.test($(B, 'lobby-chat').textContent));
-      $(A, 'lobby-ready').click(); $(B, 'lobby-ready').click();
+      // The host (A) starts the fight, and only once B is ready.
+      const early = $(A, 'lobby-start').disabled && !$(A, 'lobby-start').classList.contains('hidden');
+      $(B, 'lobby-ready').click();
+      await __until(() => !$(A, 'lobby-start').disabled);
+      if (!early || !$(B, 'lobby-start').classList.contains('hidden')) throw new Error('only the host should have Start, and only once all are ready');
+      await new Promise((ok) => setTimeout(ok, 600));
+      if (A.__jelly.net.phase !== 'lobby') throw new Error('the fight should wait for the host');
+      $(A, 'lobby-start').click();
       await __until(() => A.__jelly.net && A.__jelly.net.phase === 'live' && B.__jelly.net.phase === 'live', 8000);
       __pilot(A, true);
       await __until(() => A.__jelly.match.over && B.__jelly.match.over, 30000);
@@ -258,6 +265,31 @@ function check(cond, what) { if (!cond) throw new Error(what); }
     check(r.ra.win !== r.rb.win || (r.ra.draw && r.rb.draw), 'both players should agree on the winner: ' + JSON.stringify([r.ra, r.rb]));
     check(/Hi!/.test(r.chat), 'chat should still be there after the fight');
     return 'room ' + r.code + ', A ' + (r.ra.win ? 'won' : 'lost');
+  });
+
+  await step('online (local stand-in): host removes a player, who cannot rejoin', async () => {
+    await run(`localStorage.removeItem('jd_localnet'); localStorage.jd_mode = 'duel';`);
+    await go(base + '/__two.html');
+    const r = await run(`
+      const [A, B] = ['A', 'B'].map((id) => document.getElementById(id).contentWindow);
+      await __until(() => A.__jelly && B.__jelly && A.Online.uid && B.Online.uid);
+      await A.Online.ready; await B.Online.ready;
+      const $ = (w, id) => w.document.getElementById(id);
+      for (const w of [A, B]) { w.ReefMap.close(); w.__jelly.press(); }
+      $(A, 'lobby-create').click();
+      const code = (await __until(() => $(A, 'lobby-code-line').querySelector('b'))).textContent;
+      $(B, 'lobby-code').value = code; $(B, 'lobby-join').click();
+      await __until(() => $(A, 'lobby-players').children.length === 2);
+      if (B.document.querySelector('.lobby-kick')) throw new Error('only the host gets Remove buttons');
+      A.document.querySelector('.lobby-kick').click();
+      await __until(() => /removed you/.test($(B, 'lobby-msg').textContent));
+      await __until(() => $(A, 'lobby-players').children.length === 1);
+      $(B, 'lobby-code').value = code; $(B, 'lobby-join').click();
+      await __until(() => /removed you/.test($(B, 'lobby-msg').textContent) && !$(B, 'lobby-pick').classList.contains('hidden'));
+      await new Promise((ok) => setTimeout(ok, 400));
+      return { left: $(A, 'lobby-players').children.length, msg: $(B, 'lobby-msg').textContent };`);
+    check(r.left === 1, 'the removed player should stay out of the room');
+    return r.msg;
   });
 
   await step('no uncaught errors', async () => {

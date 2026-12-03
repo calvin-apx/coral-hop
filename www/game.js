@@ -225,6 +225,7 @@
     full: 'That room is full or has already started.',
     version: 'You and your friend have different versions of the game. Both reload the page, then try again.',
     host: 'The host left the room.',
+    kicked: 'The host removed you from the room.',
     error: 'Could not connect. Check your internet and try again.',
   };
   let room = null; // the room we are in, from getting in until leaving it (it outlives a fight)
@@ -274,6 +275,8 @@
       create: () => enter({ kind: 'create' }),
       join: (code) => enter({ kind: 'code', code }),
       ready: (on) => Online.setReady(on),
+      start: () => Online.start(),
+      kick: (id) => Online.kick(id),
       say: (n) => Online.say(n),
       name: playerName,
       rename: newNickname,
