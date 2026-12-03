@@ -1100,7 +1100,9 @@
       const pk = goalAt && !calm() ? Math.max(0, 1 - (time - goalAt) / 0.5) : 0, grow = Math.sin(pk * Math.PI) * pt(2);
       ctx.fillStyle = '#dde6ef'; roundRect(bx, by - bh / 2 - grow, bw, bh + grow * 2, bh / 2 + grow); ctx.fill();
       if (f > 0) { ctx.fillStyle = '#f2b233'; roundRect(bx, by - bh / 2 - grow, Math.max(bh, bw * f), bh + grow * 2, bh / 2 + grow); ctx.fill(); }
-      const cap = goalAt ? goal[1] + ' pearls won' : goal[1] + ' pearls at ' + goal[0] + ' coral';
+      // The big number is the score (coral + 2 per pearl), but the reward counts coral only,
+      // so the caption says how many coral are passed: "32 / 50 coral · 5 pearls".
+      const cap = goalAt ? goal[1] + ' pearls won' : Math.min(cleared, goal[0]) + ' / ' + goal[0] + ' coral · ' + goal[1] + ' pearls';
       ctx.font = `500 ${pt(12)}px ${FONT}`;
       const ty = cy + pt(11);
       pearlIcon(bx + 6, ty);
