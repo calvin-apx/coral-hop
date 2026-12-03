@@ -271,7 +271,7 @@
     const M = MODES[mode], cap = M.rivals + M.allies + 1;
     return {
       title: M.label, cap, noun: mode === 'duel' ? 'duel' : 'swim',
-      caption: mode === 'duel' ? 'Most coral wins.' : 'Up to ' + cap + ' players. Most coral wins.',
+      caption: mode === 'duel' ? 'Last one swimming wins.' : 'Up to ' + cap + ' players. Last one swimming wins.',
     };
   }
   function openLobby() {
@@ -453,28 +453,20 @@
       else if (!usAlive && them > us) res = { win: false };
       if (res) { res.us = us; res.them = them; }
     } else if (match.online) {
-      // Real players: the most coral passed wins; a tie goes to whoever swam further.
-      // Each phone reports its own score, so every phone reaches the same
-      // result whatever the internet delay. While we are still swimming we can
-      // win by beating the best score of those already out; once we are out, we
-      // wait for anyone still swimming to either pass our score or go out.
+      // Online: the last one swimming wins (the owner's rule), at once, with no coral
+      // target. Places go by how far each swam. Each phone reports how far it got, so
+      // every phone reaches the same result whatever the internet delay.
       const myD = match.myD != null ? match.myD : match.dist;
       const far = (b) => (up(b) ? Infinity : (b.dd != null ? b.dd : b.d) || 0);
-      const beats = (b) => b.score > score || (b.score === score && far(b) > myD);
       if (playerAlive) {
-        // Everyone else is out: we already swam further, so matching their best wins.
-        // Keep swimming to the win-bonus score (a victory lap), so a win can pay.
-        const best = Math.max(0, ...rivals.filter((b) => !up(b)).map((b) => b.score));
-        if (!rivalsAlive) {
-          const target = Math.max(best, BONUS_MIN_SCORE);
-          if (score >= target) res = { win: true, place: 1 };
-          else lapToast(target);
-        }
+        if (!rivalsAlive) res = { win: true, place: 1 };
       } else {
-        const pending = rivals.some((b) => up(b) && !b.won && b.score <= score);
+        // We're out. Someone shown as still swimming may have crashed just before us
+        // and their news is on its way: wait until they go out or are seen past us.
+        const pending = rivals.some((b) => up(b) && !b.won && (b.d || 0) <= myD);
         if (!pending) {
-          const ahead = rivals.filter(beats).length;
-          const level = rivals.filter((b) => !up(b) && b.score === score && far(b) === myD).length;
+          const ahead = rivals.filter((b) => far(b) > myD).length;
+          const level = rivals.filter((b) => !up(b) && far(b) === myD).length;
           res = { win: !ahead && !level, draw: !ahead && level > 0, place: ahead + 1 };
         }
       }
@@ -496,7 +488,10 @@
       if (window.Celebrate) window.Celebrate.play(); // confetti for a fight win
       if (window.Lobby) window.Lobby.haptic('success');
       fights[mode]++;
-      if (score < BONUS_MIN_SCORE) res.note = 'Pass ' + BONUS_MIN_SCORE + ' corals in a ' + (mode === 'duel' ? 'duel' : 'swim') + ' to earn the win bonus';
+      // Against real players, winning is enough; against computer rivals the win
+      // must also pass BONUS_MIN_SCORE corals, so quick wins can't be farmed.
+      const vsPlayers = match.online && match.bots.some((b) => b.human);
+      if (!vsPlayers && score < BONUS_MIN_SCORE) res.note = 'Pass ' + BONUS_MIN_SCORE + ' corals in a ' + (mode === 'duel' ? 'duel' : 'swim') + ' to earn the win bonus';
       else if (paidToday() >= BONUS_PER_DAY) res.note = 'Daily win bonuses used up · back tomorrow';
       else {
         res.bonus = MODES[mode].bonus;
@@ -1197,7 +1192,7 @@
     const cx = W / 2, top = (safeTop + 16) / view.k;
     const title = mode === 'duel' && match && match.bots[0] ? 'You vs ' + match.bots[0].name : MODES[mode].label;
     plain(title, cx, top + pt(22), pt(24), NAVY, 600);
-    plain('Most coral wins.', cx, top + pt(52), pt(15), NAVY, 400);
+    plain('Last one swimming wins.', cx, top + pt(52), pt(15), NAVY, 400);
     if (net.cpu) { // only when a computer rival swims: plain text right under what wins
       const who = (net.real ? net.real + ' player' + (net.real === 1 ? '' : 's') + ' and ' : '') + net.cpu + ' computer rival' + (net.cpu === 1 ? '' : 's');
       plain('Against ' + who, cx, top + pt(74), pt(15), NAVY, 400);
