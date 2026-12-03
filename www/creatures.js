@@ -2712,10 +2712,15 @@
     return x1 < 0 ? null : { x0, y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
   }
   /** How much to zoom a pet so what is drawn fills `fill` of its 92-unit box (for renderTo's zoom). */
+  const zoomCache = new Map();
   function fitZoom(sp, stage, opts) {
-    const b = measure(sp, stage, opts || {});
-    if (!b) return 1;
-    return Math.min(2.4, (92 * ((opts && opts.fill) || 0.8)) / (Math.max(b.w, b.h) / FIT_K));
+    opts = opts || {};
+    const key = sp.id + ':' + stage + ':' + (opts.fill || 0.8) + ':' + JSON.stringify(opts.style || {});
+    if (zoomCache.has(key)) return zoomCache.get(key);
+    const b = measure(sp, stage, opts);
+    const z = b ? Math.min(2.4, (92 * (opts.fill || 0.8)) / (Math.max(b.w, b.h) / FIT_K)) : 1;
+    zoomCache.set(key, z);
+    return z;
   }
   function fitInto(c, px, sp, stage, opts) {
     const b = measure(sp, stage, opts);

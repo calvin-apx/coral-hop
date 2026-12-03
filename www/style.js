@@ -67,6 +67,9 @@
   function shopRow(box, list, key) {
     const cur = look()[key] || null, cp = Pets.current(), items = st().items || {};
     box.textContent = '';
+    // one zoom for the whole row, measured without hat or eyewear, so every tile shows the pet at the same size
+    const base = Object.assign({}, look()); delete base.hat; delete base.eyes;
+    const tileZoom = C.fitZoom(cp.sp, cp.stage, { style: base, fill: 0.6 });
     for (const [item, name, price] of list) {
       const b = button('tile', '', cur === item, () => wear(key, item, name, price));
       const cv = document.createElement('canvas'), label = document.createElement('span'), cost = document.createElement('small');
@@ -77,7 +80,7 @@
       box.append(b);
       const preview = Object.assign({}, look());
       if (item) preview[key] = item; else delete preview[key];
-      C.renderTo(cv, cp.sp, cp.stage, { size: 54, style: preview });
+      C.renderTo(cv, cp.sp, cp.stage, { size: 54, style: preview, zoom: tileZoom });
     }
   }
 
@@ -112,7 +115,7 @@
   let raf = 0;
   function animate(now) {
     const cp = Pets.current();
-    C.renderTo($('style-big'), cp.sp, cp.stage, { size: 132, t: now / 1000, style: cp.style });
+    C.renderTo($('style-big'), cp.sp, cp.stage, { size: 132, t: now / 1000, style: cp.style, zoom: C.fitZoom(cp.sp, cp.stage, { style: cp.style, fill: 0.58 }) });
     raf = requestAnimationFrame(animate);
   }
   function open() {

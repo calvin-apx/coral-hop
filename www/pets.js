@@ -221,7 +221,8 @@
       if (unknown) slot.setAttribute('aria-label', 'Next form: still a mystery');
       slot.append(cv, label);
       line.append(slot);
-      C.renderTo(cv, sp, st, { size: 52, silhouette: unknown, style: st === pet.stage ? pet.style : null }); // the current form wears its Style Shop look
+      const look = st === pet.stage ? pet.style : null;
+      C.renderTo(cv, sp, st, { size: 52, silhouette: unknown, style: look, zoom: C.fitZoom(sp, st, { style: look, fill: 0.8 }) }); // the current form wears its Style Shop look
       if (st <= pet.stage && st < last) { const arrow = document.createElement('i'); arrow.textContent = '›'; line.append(arrow); }
     }
     line.scrollLeft = line.scrollWidth;
@@ -237,7 +238,7 @@
     egg.classList.toggle('hidden', !left);
     $('pets-done').classList.toggle('hidden', !!left);
     egg.disabled = !left || s.pearls < eggCost();
-    egg.textContent = `Hatch a mystery egg · ${eggCost()} pearls`;
+    egg.textContent = s.pearls < eggCost() ? `Collect ${eggCost()} pearls to hatch an egg` : `Hatch a mystery egg · ${eggCost()} pearls`;
     $('pets-count').textContent = `${C.SPECIES.length - left} / ${C.SPECIES.length} discovered · ${s.pearls} pearls`;
   }
 
@@ -247,7 +248,8 @@
   function animate(now) {
     const pet = s.owned[viewing];
     const st = peek === null ? pet.stage : peek; // a past form is shown plain, without its Style Shop look
-    C.renderTo($('pet-big'), species(viewing), st, { size: 132, t: now / 1000, style: st === pet.stage ? pet.style : null });
+    const sp = species(viewing), look = st === pet.stage ? pet.style : null;
+    C.renderTo($('pet-big'), sp, st, { size: 132, t: now / 1000, style: look, zoom: C.fitZoom(sp, st, { style: look, fill: 0.58 }) });
     raf = requestAnimationFrame(animate);
   }
 
@@ -299,7 +301,8 @@
           : ev.to >= sp.stages - 1 ? `${sp.top} · its final form` : `${stageName(sp, ev.to)} · it has more growing to do`;
         $('evo-ok').classList.remove('hidden');
       }
-      C.renderTo(cv, sp, revealed ? ev.to : ev.from, { size: 180, t: now / 1000, style: s.owned[ev.id].style });
+      const est = revealed ? ev.to : ev.from, elook = s.owned[ev.id].style;
+      C.renderTo(cv, sp, est, { size: 180, t: now / 1000, style: elook, zoom: C.fitZoom(sp, est, { style: elook, fill: 0.56 }) });
       evoRaf = requestAnimationFrame(tick);
     };
     cancelAnimationFrame(evoRaf); evoRaf = requestAnimationFrame(tick);
@@ -379,7 +382,7 @@
       btn.classList.add('hidden'); $('egg-ok').classList.remove('hidden');
       $('egg-title').textContent = 'It\'s ' + nameOf(id, 0) + '!';
       $('egg-sub').textContent = 'A ' + species(id).label.toLowerCase() + ' · your very first pet. Swim well together and it will evolve.';
-      const tick = (now) => { C.renderTo(cv, species(id), 0, { size: 180, t: now / 1000 }); eggRaf = requestAnimationFrame(tick); };
+      const tick = (now) => { C.renderTo(cv, species(id), 0, { size: 180, t: now / 1000, zoom: C.fitZoom(species(id), 0, { fill: 0.56 }) }); eggRaf = requestAnimationFrame(tick); };
       eggRaf = requestAnimationFrame(tick);
     };
     if (eggVideo) playEggHatch(reveal); else setTimeout(reveal, 1100);
