@@ -122,6 +122,7 @@
   // to its play spot (INTRO seconds) before the first coral comes.
   const INTRO = 0.5;
   let intro = null; // { at, from: { x, y, s } } while that plays
+  const SHOW_REWARD_AT = 25; // the coral reward (first at 50) is shown once the best score reaches this
   let goal = null, goalAt = 0, bestAt = 0; // this swim's next pearl reward [obstacles, pearls], when it was won, when the best was passed
 
   // ---------- fights ----------
@@ -600,7 +601,7 @@
       // Solo: the big pet on the start screen shrinks to its play spot first.
       const L = soloLayout();
       intro = { at: time, from: { x: W / 2, y: L.petY, s: L.petS } };
-      goal = window.Pets.nextMilestone();
+      goal = best >= SHOW_REWARD_AT ? window.Pets.nextMilestone(0) : null; // new players don't need a far-off target
       buzz(10); // a light tap where the phone supports it
       return;
     }
@@ -750,6 +751,8 @@
           else goalAt = time;
         }
       }
+      // a moment after a reward is won, the bar moves on to the next one
+      if (goal && goalAt && time - goalAt > 1.6) { goal = window.Pets.nextMilestone(cleared); goalAt = 0; }
       const nx = Math.max(f.x, Math.min(JELLY_X, f.x + REEF_W));
       if (Math.abs(nx - JELLY_X) < r) {
         const top = f.gy - f.gap / 2, bot = f.gy + f.gap / 2;
@@ -1091,7 +1094,8 @@
     plain(String(score), B.x + slot / 2, cy + 1, pt(30), NAVY, 500);
     if (goal) {
       const bx = B.x + slot, bw = B.w - slot - pt(16), bh = pt(8), by = cy - pt(9);
-      const f = goalAt ? 1 : Math.min(1, cleared / goal[0]);
+      const from = goal[0] - window.Pets.REWARD_EVERY; // the bar runs from the last reward to the next
+      const f = goalAt ? 1 : Math.max(0, Math.min(1, (cleared - from) / (goal[0] - from)));
       // a single soft pulse when the reward is reached
       const pk = goalAt && !calm() ? Math.max(0, 1 - (time - goalAt) / 0.5) : 0, grow = Math.sin(pk * Math.PI) * pt(2);
       ctx.fillStyle = '#dde6ef'; roundRect(bx, by - bh / 2 - grow, bw, bh + grow * 2, bh / 2 + grow); ctx.fill();
@@ -1299,7 +1303,7 @@
       } else {
         pill(!match ? 'Tap to swim' : Online.enabled ? 'Tap to enter the lobby' : 'Tap to fight', cx, H * 0.66, 19, ACCENT);
         // next reward and best score as two chips side by side
-        const nm = window.Pets.nextMilestone(), chips = [];
+        const nm = best >= SHOW_REWARD_AT ? window.Pets.nextMilestone(0) : null, chips = [];
         if (nm) chips.push(['+' + nm[1] + ' pearls at ' + nm[0], pearlIcon]);
         if (best > 0) chips.push(['Best ' + best, trophyIcon]);
         const cy = H * 0.66 + 52, gap = 8;

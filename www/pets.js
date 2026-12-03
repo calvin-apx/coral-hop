@@ -19,21 +19,23 @@
   // Which list of pet ids a save uses. 2: the list after the old glossy pets were
   // removed (2026-12-03). A save without it is moved over once by moveToNewIds().
   const IDS = 2;
-  // Eggs get dearer with every pet you already own: 20, 30, 40 ... 300 for the last one.
-  // One-time rewards for obstacles passed in a single swim. Each pays once per
-  // player, ever: reaching 50 again (or 90, short of 100) pays nothing.
-  // Coral rewards, each paid once ever: [coral passed in one swim, pearls]. Most sit
-  // where ordinary players get to; the old list kept 90 of its 110 pearls at 100-300.
-  const MILESTONES = [[10, 3], [20, 5], [30, 8], [40, 10], [50, 15], [75, 20], [100, 25], [150, 30]];
+  // Eggs get dearer with every pet you already own (see eggCost below).
+  // Coral rewards, paid in every swim (solo or fight): each REWARD_EVERY coral passed
+  // pays 4 + n / REWARD_EVERY pearls (50: 5, 100: 6, 150: 7 ... with no end), and
+  // nothing below 50. A swim reaching 100 earns 5 + 6. Kept small on purpose: extras
+  // stay within ~15 pearls a day so collecting all pets takes about 6 months.
+  const REWARD_EVERY = 50;
+  const rewardAt = (n) => (n >= REWARD_EVERY && n % REWARD_EVERY === 0 ? 4 + n / REWARD_EVERY : 0);
   function milestone(n) {
-    const m = MILESTONES.find(([at]) => at === n);
-    s.milestones = s.milestones || {};
-    if (!m || s.milestones[n]) return 0;
-    s.milestones[n] = 1; s.pearls += m[1];
-    save(); renderButton();
-    return m[1];
+    const got = rewardAt(n);
+    if (got) { s.pearls += got; save(); renderButton(); }
+    return got;
   }
-  const nextMilestone = () => MILESTONES.find(([at]) => !(s.milestones || {})[at]) || null;
+  /** The next coral reward after passing `passed` coral in this swim: [coral, pearls]. */
+  const nextMilestone = (passed = 0) => {
+    const at = (Math.floor(passed / REWARD_EVERY) + 1) * REWARD_EVERY;
+    return [at, rewardAt(at)];
+  };
 
   // Egg prices climb faster as the collection grows, so collecting all 30 pets takes
   // about 6 months of ~20 minutes a day (pet #2 costs 20, #11 167, #30 849).
@@ -634,7 +636,7 @@
     growth: () => progress(s.selected), // the companion's growth, as the Nursery shows it (null: fully grown)
     nameOf: (id) => nameOf(id, s.owned[id].stage),
     get selected() { return s.selected; },
-    refresh() { if (document.body.classList.contains('pets-open')) { renderMine(); renderCollection(); setPearls(false); } }, milestone, nextMilestone, MILESTONES,
+    refresh() { if (document.body.classList.contains('pets-open')) { renderMine(); renderCollection(); setPearls(false); } }, milestone, nextMilestone, REWARD_EVERY,
     addPearls(n) { s.pearls += n; save(); renderButton(); },
     touch() { save(); renderButton(); }, // after the Style Shop changes the save
     get state() { return s; },
