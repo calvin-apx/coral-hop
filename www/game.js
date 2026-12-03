@@ -33,13 +33,14 @@
     // The home indicator's strip, read from the CSS safe-area inset.
     if (!probe) {
       probe = document.createElement('div');
-      probe.style.cssText = 'position:fixed;left:0;top:0;width:0;visibility:hidden;pointer-events:none;padding-bottom:env(safe-area-inset-bottom,0px)';
+      probe.style.cssText = 'position:fixed;left:0;top:0;width:0;visibility:hidden;pointer-events:none;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)';
       document.body.appendChild(probe);
     }
     safeBottom = parseFloat(getComputedStyle(probe).paddingBottom) || 0;
+    safeTop = parseFloat(getComputedStyle(probe).paddingTop) || 0;
     lastActions = '';
   }
-  let cardTop = 150, view = { x: 0, y: 0, k: 1 }, lastActions = '', probe = null, barBottom = 56, safeBottom = 0;
+  let cardTop = 150, view = { x: 0, y: 0, k: 1 }, lastActions = '', probe = null, barBottom = 56, safeBottom = 0, safeTop = 0;
   // Screen points (CSS px) to play-field units, for sizes given in points.
   const pt = (n) => n / view.k;
   const calm = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -793,6 +794,20 @@
       ctx.beginPath(); ctx.arc(bx, tip - dir * (4 + ((seed * (i + 1) * 3.1) % 5)), br, 0, TAU); ctx.fill();
     }
     ctx.fillStyle = c[0];
+    // two or three short arms on the sides, away from the open end (so never in the gap);
+    // decoration only, the hit area is still the plain column
+    const far = fromTop ? 0 : FLOOR, room = Math.abs(far - tip) - 34;
+    if (room > 20) {
+      const n = room > 90 ? 3 : 2;
+      for (let i = 0; i < n; i++) {
+        const left = (i + Math.floor(seed)) % 2 === 0;
+        const along = 34 + room * ((i + 0.5 + ((seed * (i + 2) * 5.7) % 0.6) - 0.3) / n); // distance from the open end
+        const by = tip + dir * along, ax = left ? x + 2 : x + w - 2, out = left ? -1 : 1, len = 10 + ((seed * (i + 4)) % 4);
+        roundRect(Math.min(ax, ax + out * (len + 5)), by - 5, len + 5, 10, 5); ctx.fill();         // the arm
+        roundRect(ax + out * len - 5, by - 18, 10, 23, 5); ctx.fill();                             // it turns upward, like branching coral
+        ctx.fillStyle = c[1]; ctx.beginPath(); ctx.arc(ax + out * len, by - 18, 5.5, 0, TAU); ctx.fill(); ctx.fillStyle = c[0];
+      }
+    }
     roundRect(x + 2, fromTop ? y - 40 : y, w - 4, h + 40, 14); ctx.fill(); // the far end runs off the screen
     ctx.fillStyle = 'rgba(255,255,255,0.24)'; // one soft stripe
     roundRect(x + 11, fromTop ? y + 4 : y + 16, 7, Math.max(0, h - 22), 3.5); ctx.fill();
@@ -861,6 +876,12 @@
     }
   }
 
+  // In a solo swim the pet is drawn about 64pt across, so its outfit shows. Only the
+  // drawing grows: the hit area (JELLY_R) and the physics are the same as before.
+  function runScale() {
+    const pet = window.Pets.current();
+    return window.Creatures.fitZoom(pet.sp, pet.stage, { fill: 0.5, style: pet.style }) * pt(64) / 46;
+  }
   function drawJelly() {
     const dead = state === DEAD && !won;
     const pet = window.Pets.current();
@@ -879,12 +900,13 @@
     }
     if (intro) {
       const k = Math.min(1, (time - intro.at) / INTRO), f = intro.from;
-      if (calm()) { one(f.x, f.y, f.s, 1 - k); one(JELLY_X, jelly.y, 1, k); return; } // a cross-fade, nothing moves
+      const to = runScale();
+      if (calm()) { one(f.x, f.y, f.s, 1 - k); one(JELLY_X, jelly.y, to, k); return; } // a cross-fade, nothing moves
       const e = 1 - Math.pow(1 - k, 3); // ease out
-      one(f.x + (JELLY_X - f.x) * e, f.y + (jelly.y - f.y) * e, f.s + (1 - f.s) * e, 1);
+      one(f.x + (JELLY_X - f.x) * e, f.y + (jelly.y - f.y) * e, f.s + (to - f.s) * e, 1);
       return;
     }
-    one(JELLY_X, jelly.y, match ? FIGHT_SCALE : 1, 1);
+    one(JELLY_X, jelly.y, match ? FIGHT_SCALE : runScale(), 1);
   }
 
   function drawSparks() {
@@ -926,11 +948,11 @@
     ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = INK; ctx.fillText(str, x + 30, y + 1);
     return w;
   }
-  function trophyIcon(x, y) {
-    ctx.fillStyle = '#f2b233';
+  function trophyIcon(x, y, color) {
+    ctx.fillStyle = color || '#f2b233';
     ctx.beginPath(); ctx.moveTo(x - 6, y - 7); ctx.lineTo(x + 6, y - 7); ctx.lineTo(x + 5, y - 1); ctx.quadraticCurveTo(x, y + 4, x - 5, y - 1); ctx.closePath(); ctx.fill();
     ctx.fillRect(x - 1.2, y + 1, 2.4, 4); roundRect(x - 4.5, y + 4.5, 9, 3, 1.5); ctx.fill();
-    ctx.strokeStyle = '#f2b233'; ctx.lineWidth = 1.6;
+    ctx.strokeStyle = color || '#f2b233'; ctx.lineWidth = 1.6;
     ctx.beginPath(); ctx.arc(x - 6, y - 4, 2.6, Math.PI * 0.5, Math.PI * 1.5); ctx.stroke();
     ctx.beginPath(); ctx.arc(x + 6, y - 4, 2.6, -Math.PI * 0.5, Math.PI * 0.5); ctx.stroke();
   }
@@ -940,22 +962,10 @@
   }
 
   // ---------- the solo start screen (iOS clean) ----------
-  const NAVY = '#0f1e3d'; // labels on the water: 4.7:1 or better on every band of it
-  // White words on the water. The light reef water is too pale for plain white,
-  // so each letter gets a soft navy edge, which keeps it at WCAG AA (about 5.7:1).
-  function white(str, x, y, size, weight) {
-    ctx.font = `${weight || 600} ${size}px ${FONT}`;
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.save();
-    ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(15,30,61,0.6)'; ctx.lineWidth = Math.max(2, size * 0.2);
-    ctx.shadowColor = 'rgba(15,30,61,0.45)'; ctx.shadowBlur = size * 0.5;
-    ctx.strokeText(str, x, y);
-    ctx.restore();
-    ctx.fillStyle = '#ffffff'; ctx.fillText(str, x, y);
-  }
-  // A plain navy label with a small icon at its left; returns its width (measure with draw = false).
+  const NAVY = '#12304a'; // all words on the water: 6:1 or better on every band of it, no outlines
+  // A plain navy label with a small navy icon at its left; returns its width (measure with draw = false).
   function label(str, x, y, icon, draw) {
-    ctx.font = `600 ${pt(15)}px ${FONT}`;
+    ctx.font = `500 ${pt(14)}px ${FONT}`;
     const w = ctx.measureText(str).width + pt(22);
     if (draw === false) return w;
     icon(x + pt(8), y);
@@ -963,69 +973,81 @@
     return w;
   }
   function sproutIcon(x, y) {
-    ctx.strokeStyle = '#1b7a60'; ctx.lineWidth = 1.8; ctx.lineCap = 'round';
+    ctx.strokeStyle = NAVY; ctx.lineWidth = 1.8; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(x, y + 7); ctx.lineTo(x, y - 2); ctx.stroke();
-    ctx.fillStyle = '#1f9a6e';
+    ctx.fillStyle = NAVY;
     ctx.beginPath(); ctx.ellipse(x - 4, y - 3, 4.5, 2.4, -0.6, 0, TAU); ctx.fill();
     ctx.beginPath(); ctx.ellipse(x + 4, y - 5, 4.5, 2.4, 0.6, 0, TAU); ctx.fill();
   }
-  // Where everything on the start screen goes, in play-field units: the title under
-  // the top bar; the button, how-to line and goals above the sand and the home
-  // indicator; the pet and its name centred in between.
+  function navyTrophy(x, y) { const keep = ctx.fillStyle; trophyIcon(x, y, NAVY); ctx.fillStyle = keep; }
+  // The tallest kelp blade reaches 102 units above the sand (drawBackground); the start
+  // screen keeps clear of it, with a little open water to spare.
+  const KELP_TOP = FLOOR - 102 - 10;
+  // The start screen is one centred column: title, subtitle, pet, name, button, hint,
+  // labels. It sits between the top bar and the kelp; on short screens the pet
+  // shrinks (down to 100pt) before anything may overlap. Play-field units.
   function soloLayout() {
-    const titleY = (barBottom + 30) / view.k, subY = titleY + pt(26);
-    const goalY = Math.min(FLOOR - 16, (innerHeight - safeBottom - 22) / view.k);
-    const howY = goalY - pt(30), btnH = pt(52), btnY = howY - pt(22) - btnH / 2;
-    const top = subY + pt(14), bottom = btnY - btnH / 2;
-    const petH = pt(130), group = petH + pt(32);
-    const petY = (top + bottom) / 2 - group / 2 + petH / 2;
+    const top = (barBottom + 12) / view.k, bottom = KELP_TOP;
+    const rows = [['title', 30], ['gap', 2], ['sub', 18], ['gap', 18], ['pet', 0], ['gap', 8], ['name', 20], ['gap', 20], ['btn', 52], ['gap', 14], ['hint', 18], ['gap', 6], ['labels', 18]];
+    const fixed = rows.reduce((a, [, h]) => a + pt(h), 0);
+    const petH = Math.max(pt(100), Math.min(pt(130), bottom - top - fixed));
+    let y = top + Math.max(0, (bottom - top - fixed - petH) / 2);
+    const at = {};
+    for (const [k, h] of rows) { const hh = k === 'pet' ? petH : pt(h); at[k] = y + hh / 2; y += hh; }
     const pet = window.Pets.current();
     // measured at half size, so the zoom limit for tiny baby drawings never caps it
     const petS = window.Creatures.fitZoom(pet.sp, pet.stage, { fill: 0.5, style: pet.style }) * petH / 46;
-    return { titleY, subY, goalY, howY, btnY, btnH, petY, petS, nameY: petY + petH / 2 + pt(18) };
+    return { titleY: at.title, subY: at.sub, petY: at.pet, petS, nameY: at.name, btnY: at.btn, btnH: pt(52), howY: at.hint, goalY: at.labels };
   }
   function drawSoloStart() {
     const cx = W / 2, L = soloLayout();
-    white('Solo swim', cx, L.titleY, pt(26), 500);
-    white('A reef adventure', cx, L.subY, pt(14), 500);
-    white(window.Pets.nameOf(window.Pets.selected), cx, L.nameY, pt(17), 600);
-    // the one filled button, with a slow pulse
+    plain('Solo swim', cx, L.titleY, pt(26), NAVY, 500);
+    plain('A reef adventure', cx, L.subY, pt(14), NAVY, 400);
+    plain(window.Pets.nameOf(window.Pets.selected), cx, L.nameY, pt(16), NAVY, 500);
+    // the one filled button: at most 320pt wide, 40pt from the edges on a phone; a slow pulse
     const k = calm() ? 1 : 1 + Math.sin(time * 2.4) * 0.018;
-    const bw = (W - pt(80)) * k, bh = L.btnH * k;
+    const bw = Math.min(pt(320), W - pt(80)) * k, bh = L.btnH * k;
     ctx.fillStyle = ACCENT; roundRect(cx - bw / 2, L.btnY - bh / 2, bw, bh, bh / 2); ctx.fill();
     plain('Tap to swim', cx, L.btnY + 1, pt(17), '#ffffff', 600);
-    white('Tap to swim up. Dodge the coral.', cx, L.howY, pt(13), 500);
+    plain('Tap to swim up. Dodge the coral.', cx, L.howY, pt(14), NAVY, 400);
     const g = window.Pets.growth(), items = [];
     if (g) items.push(['Growth ' + g.passes + ' of ' + g.runs, sproutIcon]);
-    if (best > 0) items.push(['Best ' + best, trophyIcon]);
+    if (best > 0) items.push(['Best ' + best, navyTrophy]);
     const gap = pt(22);
     let x = cx - (items.reduce((a, [t, i]) => a + label(t, 0, 0, i, false), 0) + gap * (items.length - 1)) / 2;
     for (const [t, i] of items) x += label(t, x, L.goalY, i) + gap;
   }
-  // Under the score in a solo swim: a thin bar toward this swim's pearl reward,
-  // then "5 pearls won" once it is reached, and "New best" once.
+  // In a solo swim: one white capsule at the top, above the coral, with the score on
+  // the left and the bar toward this swim's pearl reward on the right. The reward
+  // counts obstacles passed (Pets.milestone), not score, so the caption says so.
+  // Its size is fixed, so it never moves as the score grows.
+  function capsuleBox() {
+    const h = pt(56), w = goal ? Math.min(pt(260), W - pt(32)) : pt(96);
+    return { x: W / 2 - w / 2, y: (safeTop + 10) / view.k, w, h };
+  }
   function drawSoloRun() {
-    const cx = W / 2;
+    const B = capsuleBox(), cy = B.y + B.h / 2;
+    ctx.fillStyle = 'rgba(255,255,255,0.9)'; roundRect(B.x, B.y, B.w, B.h, pt(18)); ctx.fill();
+    const slot = goal ? pt(72) : B.w;
+    plain(String(score), B.x + slot / 2, cy + 1, pt(30), NAVY, 500);
     if (goal) {
-      const y = 112;
-      if (goalAt) {
-        ctx.font = `600 ${pt(15)}px ${FONT}`;
-        const str = goal[1] + ' pearls won', w = ctx.measureText(str).width;
-        pearlIcon(cx - w / 2 - 6, y);
-        plain(str, cx + 6, y, pt(15), NAVY, 600);
-      } else {
-        const bw = 110, f = Math.min(1, cleared / goal[0]);
-        pearlIcon(cx - bw / 2 - 14, y);
-        ctx.fillStyle = 'rgba(15,30,61,0.18)'; roundRect(cx - bw / 2, y - 3, bw, 6, 3); ctx.fill();
-        if (f > 0) { ctx.fillStyle = '#ffffff'; roundRect(cx - bw / 2, y - 3, Math.max(6, bw * f), 6, 3); ctx.fill(); }
-        ctx.font = `600 ${pt(13)}px ${FONT}`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = NAVY;
-        ctx.fillText(String(goal[0]), cx + bw / 2 + 8, y + 1);
-      }
+      const bx = B.x + slot, bw = B.w - slot - pt(16), bh = pt(8), by = cy - pt(9);
+      const f = goalAt ? 1 : Math.min(1, cleared / goal[0]);
+      // a single soft pulse when the reward is reached
+      const pk = goalAt && !calm() ? Math.max(0, 1 - (time - goalAt) / 0.5) : 0, grow = Math.sin(pk * Math.PI) * pt(2);
+      ctx.fillStyle = '#dde6ef'; roundRect(bx, by - bh / 2 - grow, bw, bh + grow * 2, bh / 2 + grow); ctx.fill();
+      if (f > 0) { ctx.fillStyle = '#f2b233'; roundRect(bx, by - bh / 2 - grow, Math.max(bh, bw * f), bh + grow * 2, bh / 2 + grow); ctx.fill(); }
+      const cap = goalAt ? goal[1] + ' pearls won' : goal[1] + ' pearls at ' + goal[0] + ' coral';
+      ctx.font = `500 ${pt(12)}px ${FONT}`;
+      const ty = cy + pt(11);
+      pearlIcon(bx + 6, ty);
+      ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = NAVY;
+      ctx.fillText(cap, bx + 15, ty + 0.5, bw - 15);
     }
     if (bestAt && time - bestAt < 2.2) {
       const k = (time - bestAt) / 2.2;
       ctx.globalAlpha = k < 0.75 ? 1 : (1 - k) / 0.25;
-      plain('New best', cx, goal ? 140 : 116, pt(17), NAVY, 700);
+      plain('New best', W / 2, B.y + B.h + pt(22), pt(17), NAVY, 600);
       ctx.globalAlpha = 1;
     }
   }
@@ -1049,9 +1071,10 @@
     if (state !== DEAD) placeActions(false);
     if (state === PLAY && intro) {
       // nothing over the water while the pet takes its place
+    } else if (state === PLAY && !match) {
+      drawSoloRun();
     } else if (state === PLAY) {
       text(String(score), cx, 74, 54, INK);
-      if (!match) drawSoloRun();
       if (match) {
         let line;
         if (mode === 'team') { const t = teamTotals(); line = 'Your team ' + t.us + '  ·  Rivals ' + t.them; }
