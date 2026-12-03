@@ -1,6 +1,6 @@
 /* Jelly Drift — pet collection, eggs and evolution.
  *
- * - A new player hatches a first egg and gets one of the 30 pets at random.
+ * - A new player hatches a first egg and gets one of the pets at random.
  *   Pearls collected in runs are banked and spent on more mystery eggs, each
  *   hatching a pet you don't own yet.
  * - A pet evolves by "passing" runs: reach the target score with it a set
@@ -16,12 +16,16 @@
   // pets are cleared; pearls and bought Style Shop items are kept, and the old
   // save is left on the device under KEY + '_before_reset'.
   const SAVE_GEN = 2;
+  // Which list of pet ids a save uses. 2: the list after the old glossy pets were
+  // removed (2026-12-03). A save without it is moved over once by moveToNewIds().
+  const IDS = 2;
   // Eggs get dearer with every pet you already own: 30, 50, 70 ... 590 for the last one.
   function eggCost() { return 30 + 20 * (Object.keys(s.owned).length - 1); }
 
   // What it takes to evolve *from* a given form (0-based) to the next. A staged
-  // pet has three steps and then is done (null): its Royal form is the goal.
-  const STAGE_NAMES = ['Baby', 'Juvenile', 'Adult', 'Royal'];
+  // pet has three steps and then is done (null): its top form (Royal, Crown) is the goal.
+  const STAGE_NAMES = ['Baby', 'Juvenile', 'Adult'];
+  const stageName = (sp, st) => (st >= sp.stages - 1 ? sp.top : STAGE_NAMES[st]);
   const STAGED_RULES = [{ score: 10, runs: 4 }, { score: 20, runs: 8 }, { score: 30, runs: 12 }];
   function rule(stage, sp) {
     if (sp && sp.stages) return stage < sp.stages - 1 ? STAGED_RULES[stage] : null;
@@ -29,7 +33,45 @@
   }
 
   let s, needsFirstEgg = false;
-  function fresh() { return { selected: 0, pearls: 0, owned: { 0: { stage: 0, passes: 0 } }, gen: SAVE_GEN }; }
+  function fresh() { return { selected: 0, pearls: 0, owned: { 0: { stage: 0, passes: 0 } }, gen: SAVE_GEN, ids: IDS }; }
+
+  // Moves a save from the old ids to the new list. Pets still in the game keep
+  // their stage and progress. Each removed pet becomes a new pet the player
+  // doesn't own yet, at the same stage (capped at the top stage): first the one
+  // picked for it in Creatures.RETIRED, else a random one. If the player already
+  // owns every pet, they get pearls instead. The old save is kept on the device.
+  function moveToNewIds(old, raw) {
+    try { localStorage.setItem(KEY + '_before_new_ids', raw); } catch (e) {}
+    const idOf = {}; C.SPECIES.forEach((sp) => { idOf[sp.type] = sp.id; });
+    const owned = {}, removed = [];
+    let selected = null, refund = 0;
+    for (const [oldId, pet] of Object.entries(old.owned)) {
+      const type = C.OLD_TYPES[oldId];
+      if (type && idOf[type] != null) {
+        const id = idOf[type], top = C.SPECIES[id].stages - 1;
+        owned[id] = pet.stage > top ? Object.assign({}, pet, { stage: top, passes: 0 }) : pet;
+        if (+oldId === old.selected) selected = id;
+      }
+      else removed.push([+oldId, type, pet]);
+    }
+    for (const [oldId, type, pet] of removed) {
+      let id = idOf[C.RETIRED[type]];
+      if (id == null || owned[id]) {
+        const free = C.SPECIES.filter((sp) => !owned[sp.id]);
+        id = free.length ? free[Math.floor(Math.random() * free.length)].id : null;
+      }
+      if (id == null) { refund += 100 * ((pet.stage || 0) + 1); continue; }
+      const sp = C.SPECIES[id];
+      owned[id] = { stage: Math.min(pet.stage || 0, sp.stages - 1), passes: 0 };
+      if (pet.style) owned[id].style = pet.style;
+      if (oldId === old.selected) selected = id;
+    }
+    const ids = Object.keys(owned).map(Number);
+    if (!ids.length) return null; // nothing left to keep: start from the egg
+    const out = Object.assign({}, old, { owned, ids: IDS, pearls: (old.pearls || 0) + refund });
+    out.selected = selected != null && owned[selected] ? selected : ids[0];
+    return out;
+  }
   function load() {
     let raw = null;
     try { raw = localStorage.getItem(KEY); s = JSON.parse(raw || 'null'); } catch (e) { s = null; }
@@ -40,6 +82,11 @@
       if (s.items) kept.items = s.items;
       s = kept; needsFirstEgg = true;
       return;
+    }
+    if (s && s.owned && (s.ids || 1) < IDS) {
+      const moved = moveToNewIds(s, raw);
+      if (moved) { s = moved; save(); }
+      else { const kept = fresh(); kept.pearls = s.pearls || 0; if (s.items) kept.items = s.items; s = kept; needsFirstEgg = true; return; }
     }
     // No save yet: a stand-in is used until the player hatches their first egg.
     if (!s || !s.owned || !s.owned[s.selected]) { s = fresh(); needsFirstEgg = true; }
@@ -55,7 +102,7 @@
   }
   function progressText(id) {
     const p = progress(id);
-    return p ? `Next form: score ${p.score}+ · ${p.passes}/${p.runs} runs` : 'Royal · fully evolved';
+    return p ? `Next form: score ${p.score}+ · ${p.passes}/${p.runs} runs` : `${species(id).top || 'Royal'} · fully evolved`;
   }
 
   /** Called by the game when a run ends. */
@@ -128,17 +175,17 @@
   function renderDetail() {
     const pet = s.owned[viewing], sp = species(viewing);
     $('pet-name').textContent = nameOf(viewing, pet.stage);
-    $('pet-stage').textContent = (sp.stages ? STAGE_NAMES[Math.min(pet.stage, sp.stages - 1)] : `Form ${pet.stage + 1}`) + ` · ${sp.label}`;
+    $('pet-stage').textContent = (sp.stages ? stageName(sp, Math.min(pet.stage, sp.stages - 1)) : `Form ${pet.stage + 1}`) + ` · ${sp.label}`;
     const p = progress(viewing);
-    $('pet-progress').textContent = p ? `Next form: score ${p.score}+ in a run` : 'Fully evolved. This is its Royal form.';
+    $('pet-progress').textContent = p ? `Next form: score ${p.score}+ in a run` : `Fully evolved. This is its ${sp.top} form.`;
     $('pet-bar-fill').style.width = (p ? Math.round((p.passes / p.runs) * 100) : 100) + '%';
-    $('pet-bar-text').textContent = p ? `${p.passes} / ${p.runs} runs` : 'Royal';
+    $('pet-bar-text').textContent = p ? `${p.passes} / ${p.runs} runs` : sp.top;
 
     // The line so far, then the unknown that comes next.
     const line = $('pet-line');
     line.textContent = '';
     const first = Math.max(0, pet.stage - 3);
-    const last = sp.stages ? Math.min(pet.stage + 1, sp.stages - 1) : pet.stage + 1; // nothing comes after Royal
+    const last = sp.stages ? Math.min(pet.stage + 1, sp.stages - 1) : pet.stage + 1; // nothing comes after the top stage
     for (let st = first; st <= last; st++) {
       const unknown = st > pet.stage;
       const slot = document.createElement('div');
@@ -220,7 +267,7 @@
         cv.classList.remove('charging'); cv.classList.add('revealed');
         $('evo-title').textContent = `${oldName} evolved into ${newName}!`;
         $('evo-sub').textContent = !sp.stages ? `Form ${ev.to + 1} · what comes next is still a mystery`
-          : ev.to >= sp.stages - 1 ? 'Royal · its final form' : `${STAGE_NAMES[ev.to]} · it has more growing to do`;
+          : ev.to >= sp.stages - 1 ? `${sp.top} · its final form` : `${stageName(sp, ev.to)} · it has more growing to do`;
         $('evo-ok').classList.remove('hidden');
       }
       C.renderTo(cv, sp, revealed ? ev.to : ev.from, { size: 180, t: now / 1000, style: s.owned[ev.id].style });
@@ -291,7 +338,7 @@
     const reveal = () => {
       const id = Math.floor(Math.random() * C.SPECIES.length);
       const kept = s; // pearls and bought items survive a reset
-      s = { selected: id, pearls: kept.pearls || 0, owned: { [id]: { stage: 0, passes: 0 } }, gen: SAVE_GEN };
+      s = { selected: id, pearls: kept.pearls || 0, owned: { [id]: { stage: 0, passes: 0 } }, gen: SAVE_GEN, ids: IDS };
       if (kept.items) s.items = kept.items;
       needsFirstEgg = false;
       save(); renderButton();
