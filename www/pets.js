@@ -356,23 +356,24 @@
     document.body.classList.remove('pets-open');
     cancelAnimationFrame(raf);
   }
-  // Hatch from the egg card: the egg wobbles, the new pet appears as a silhouette and fills with colour.
+  // Hatch from the egg card. The pet is hatched (and saved) on the tap; then the egg wobbles,
+  // and the new pet appears as a silhouette that fills with colour.
   function hatchFromCard() {
     const short = eggCost() - s.pearls;
     if (short > 0) { msg('Play games to earn more pearls'); return; }
-    const egg = $('egg-ico'), slow = !reduceMotion();
-    egg.classList.toggle('crack', slow);
-    $('pet-hatch').disabled = true;
+    const id = hatch();
+    if (id === null) return;
+    const egg = $('egg-ico'), slow = !reduceMotion(), btn = $('pet-hatch');
+    setPearls(true); renderButton(); msg('');
+    egg.classList.toggle('crack', slow); btn.disabled = true;
     setTimeout(() => {
-      egg.classList.remove('crack'); $('pet-hatch').disabled = false;
-      const id = hatch();
-      if (id === null) return;
+      egg.classList.remove('crack'); btn.disabled = false;
       viewing = id; peek = null; tab = 'mine';
-      renderTabs(); renderMine(); renderCollection(); renderButton(); setPearls(true);
+      renderTabs(); renderMine(); renderCollection();
       $('pets-scroll').scrollTo({ top: 0, behavior: slow ? 'smooth' : 'auto' });
       const big = $('pet-big');
       if (slow) { revealAt = performance.now() + 700; setTimeout(() => { big.classList.remove('pop'); void big.offsetWidth; big.classList.add('pop'); }, 700); }
-      const label = species(id).label.toLowerCase();
+      const label = animalName(species(id));
       msg(`You hatched ${nameOf(id, 0)}, ${/^[aeiou]/.test(label) ? 'an' : 'a'} ${label}`);
     }, slow ? 650 : 0);
   }
