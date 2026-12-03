@@ -5,7 +5,12 @@
   "observability": {
     "enabled": true
   },
+  // worker.js only runs for the videos (byte ranges for iPhone Safari);
+  // everything else is served straight from www/ as before
+  "main": "worker.js",
   "assets": {
-    "directory": "www"
+    "directory": "www",
+    "binding": "ASSETS",
+    "run_worker_first": ["/video/*"]
   }
 }
