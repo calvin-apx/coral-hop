@@ -1,19 +1,18 @@
 /* Jelly Drift — the lobby sheet for real-player duels. Three views share it:
  *  - pick: who you are, Quick match, and a friend room (create one, or join with a code)
  *  - code: four letter boxes for a friend's room code
- *  - room: the room code to share, the seats, the start button, preset phrases
- *    and (friend rooms only) a field to type a short message
+ *  - room: the room code to share, the seats, the start button, a message box,
+ *    every preset phrase and (friend rooms only) a field to type a short message
  * It only draws and reports taps; game.js talks to Online and tells this
  * sheet what to show.
  */
 (() => {
   'use strict';
   const $ = (id) => document.getElementById(id);
-  const SAY_FOR = 4000; // how long a phrase shows under its sender's row
-  const KEEP_TYPED = 3; // typed messages stay; the last this many per player
   let h = null, view = 'pick', busy = null, info = null;
   let known = null;        // player ids already seen in this room (a new one pops in)
-  const said = new Map();  // player id → { typed: [text], phrase: { text, at, until } }
+  let present = null;      // player id → nickname, for "joined" and "left" lines
+  let lastFrom = null;     // who sent the last bubble in the box (a run shares one name)
   const calm = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 
   // A light tap when someone joins, a success buzz on a win. Native app only
@@ -39,7 +38,8 @@
     $('lobby-codeview').classList.toggle('hidden', v !== 'code');
     $('lobby-room').classList.toggle('hidden', v !== 'room');
     $('lobby-leave').textContent = v === 'pick' ? 'Cancel' : v === 'code' ? 'Back' : 'Leave';
-    if (v !== 'room') { info = null; known = null; said.clear(); }
+    $('lobby').classList.toggle('in-room', v === 'room');
+    if (v !== 'room') { info = null; known = null; present = null; clearChat(); } // messages last as long as the room
   }
   function setTitle(t) { $('lobby-title').textContent = t; }
   function idle() {
@@ -64,10 +64,18 @@
   // keyboard opens, that part gets shorter and the sheet rides up with it in
   // the same frame, instead of the page scrolling and the sheet jumping.
   const vv = window.visualViewport;
+  let tallest = 0; // the visible height with no keyboard up
   function fitKeyboard() {
     const box = $('lobby');
-    if (!vv || !document.body.classList.contains('lobby-open')) { box.style.top = ''; box.style.height = ''; return; }
+    if (!vv || !document.body.classList.contains('lobby-open')) { box.style.top = ''; box.style.height = ''; box.classList.remove('typing'); return; }
     box.style.top = vv.offsetTop + 'px'; box.style.height = vv.height + 'px';
+    tallest = Math.max(tallest, vv.height, window.innerHeight);
+    // Typing with the keyboard up: the field sits right above the keyboard with the
+    // message box above it. The phrases and safety line step aside until the keyboard
+    // goes, and the code row may scroll off the top.
+    const typing = document.activeElement === $('lobby-text') && vv.height < tallest - 120;
+    box.classList.toggle('typing', typing);
+    if (typing) { const p = $('lobby-panel'); p.scrollTop = p.scrollHeight; }
   }
   if (vv) { vv.addEventListener('resize', fitKeyboard); vv.addEventListener('scroll', fitKeyboard); }
 
@@ -143,11 +151,11 @@
   // ---------- the room ----------
   let copiedUntil = 0;
   function copyCode(code) {
-    const btn = $('lobby-copy');
-    const done = () => {
-      copiedUntil = Date.now() + 2000;
-      btn.textContent = 'Copied';
-      setTimeout(() => { if (Date.now() >= copiedUntil) btn.textContent = 'Copy'; }, 2050);
+    const cap = $('lobby-codecap');
+    const done = () => { // the caption says "Copied" for a moment
+      copiedUntil = Date.now() + 1600;
+      cap.textContent = 'Copied'; cap.classList.add('copied');
+      setTimeout(() => { if (Date.now() >= copiedUntil) { cap.textContent = 'Code'; cap.classList.remove('copied'); } }, 1650);
     };
     const old = () => { // older phones: copy through a hidden text box
       const t = document.createElement('textarea');
@@ -197,18 +205,6 @@
     g.append(b);
     if (sub.textContent) g.append(sub);
     row.append(av, g);
-    // what they said: typed lines stay, a phrase shows for a moment after them
-    const s = said.get(p.id), now = Date.now();
-    if (s) {
-      for (const t of s.typed) { const q = document.createElement('span'); q.className = 'say typed'; q.textContent = t; g.append(q); }
-      if (s.phrase && now < s.phrase.until) {
-        const q = document.createElement('span'); q.className = 'say';
-        q.textContent = s.phrase.text;
-        // the row is redrawn often: carry on the pop-in and fade-out from where they were
-        q.style.animationDelay = -(now - s.phrase.at) / 1000 + 's, ' + (s.phrase.until - now - 300) / 1000 + 's';
-        g.append(q);
-      }
-    }
     if (info && info.host && !p.me && !p.away) { // the host can take anyone else out of the room
       const out = document.createElement('button');
       out.type = 'button'; out.className = 'lb-text lobby-kick'; out.textContent = 'Remove';
@@ -229,7 +225,7 @@
     setTitle(i.code ? 'Friend room' : 'Public room');
     const noun = opts.noun || 'duel';
     const current = i.players.filter((p) => !p.old && !p.away);
-    const n = current.length, full = i.players.length >= i.cap;
+    const n = current.length;
 
     $('lobby-codecard').classList.toggle('hidden', !i.code);
     if (i.code) {
@@ -237,10 +233,8 @@
       if (show.dataset.code !== i.code) {
         show.dataset.code = i.code; show.textContent = '';
         for (const ch of i.code) { const s = document.createElement('span'); s.textContent = ch; show.append(s); }
-        show.setAttribute('aria-label', 'Room code ' + i.code.split('').join(' '));
+        show.setAttribute('aria-label', 'Room code ' + i.code.split('').join(' ') + '. Tap to copy');
       }
-      $('lobby-copy').textContent = Date.now() < copiedUntil ? 'Copied' : 'Copy';
-      $('lobby-share').className = full ? 'lb-tint' : 'lb-fill';
     }
 
     $('lobby-count').textContent = 'Players · ' + i.players.length + ' of ' + i.cap;
@@ -249,6 +243,13 @@
     for (const p of i.players) list.append(seat(p));
     for (let k = i.players.length; k < i.cap; k++) list.append(seat(null));
     known = new Set(i.players.map((p) => p.id));
+    // someone came or went: a grey line in the message box (not for those already here)
+    const now = new Map(i.players.map((p) => [p.id, p]));
+    if (present) {
+      for (const [id, p] of now) if (!present.has(id) && !p.me) note(p.name + ' joined');
+      for (const [id, name] of present) if (!now.has(id)) note(name + ' left');
+    }
+    present = new Map(i.players.map((p) => [p.id, p.name]));
 
     const startBtn = $('lobby-start'), bots = $('lobby-bots');
     startBtn.textContent = 'Start the ' + noun;
@@ -266,23 +267,43 @@
     if (!i.code) $('lobby-text').value = '';
   }
 
-  /** m: { id, name, text, typed, mine } — shown under the sender's row. A phrase shows
-   *  for a moment and a newer one takes its place; typed lines stay (the last few). */
+  // ---------- the message box ----------
+  // Every message in the order it came, newest at the bottom. Yours on the right
+  // in purple; others on the left with the sender's name over each run.
+  const box = $('lobby-chat');
+  function clearChat() {
+    box.textContent = '';
+    const e = document.createElement('p'); e.className = 'lb-empty'; e.id = 'lobby-chat-empty'; e.textContent = 'Say hi while you wait.';
+    box.append(e);
+    lastFrom = null;
+  }
+  // Add to the box. It follows the newest message unless the player has scrolled up to read.
+  function add(...els) {
+    const atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 24;
+    const empty = $('lobby-chat-empty');
+    if (empty) empty.remove();
+    box.append(...els);
+    if (atEnd) box.scrollTop = box.scrollHeight;
+  }
+  function note(text) {
+    const p = document.createElement('p'); p.className = 'lb-note'; p.textContent = text;
+    lastFrom = null;
+    add(p);
+  }
+  /** m: { id, name, text, typed, mine } — one message, into the box. */
   function chat(m) {
     if (!m || !m.id || view !== 'room') return;
-    const s = said.get(m.id) || { typed: [], phrase: null };
-    said.set(m.id, s);
-    if (m.typed) {
-      s.typed.push(m.text);
-      if (s.typed.length > KEEP_TYPED) s.typed.shift();
-    } else {
-      const at = Date.now();
-      s.phrase = { text: m.text, at, until: at + SAY_FOR };
-      setTimeout(() => {
-        if (s.phrase && Date.now() >= s.phrase.until) { s.phrase = null; if (info && view === 'room') room(info); }
-      }, SAY_FOR + 50);
+    const els = [];
+    if (!m.mine && lastFrom !== m.id) {
+      const who = document.createElement('p'); who.className = 'lb-who'; who.textContent = m.name;
+      els.push(who);
     }
-    if (info) room(info);
+    const b = document.createElement('p');
+    b.className = 'lb-msg ' + (m.mine ? 'mine' : 'them');
+    b.textContent = m.text;
+    els.push(b);
+    lastFrom = m.id;
+    add(...els);
   }
 
   // ---------- taps ----------
@@ -300,7 +321,7 @@
   });
   $('lobby-join').addEventListener('click', () => { if (h && !busy) codeView(''); });
   $('lobby-rename').addEventListener('click', () => { if (h && h.rename) $('lobby-nick').textContent = h.rename(); });
-  $('lobby-copy').addEventListener('click', () => { if (info && info.code) copyCode(info.code); });
+  $('lobby-code-show').addEventListener('click', () => { if (info && info.code) copyCode(info.code); });
   $('lobby-share').addEventListener('click', () => { if (info && info.code) shareCode(info.code); });
   $('lobby-start').addEventListener('click', () => { if (h && h.start) h.start(false); });
   $('lobby-bots').addEventListener('click', () => { if (h && h.start) h.start(true); });
@@ -318,12 +339,23 @@
     b.addEventListener('click', () => { if (h) h.say(n); }); // too soon after the last one: Online skips it
     phrases.append(b);
   });
-  // Typing (friend rooms). Send is always there; with nothing typed it does nothing.
+  // Typing (friend rooms). Send and Return both send, and the keyboard stays up.
+  const SAFE = $('lobby-safe').textContent;
+  function safeLine(err) {
+    const s = $('lobby-safe');
+    s.textContent = err || SAFE; s.classList.toggle('err', !!err);
+  }
   $('lobby-type').addEventListener('submit', (e) => {
     e.preventDefault();
     const field = $('lobby-text');
+    if (!field.value.trim()) { safeLine('Type a message first.'); field.focus(); return; }
     if (h && h.sayText && h.sayText(field.value)) field.value = ''; // turned down: kept, quietly, to change
   });
+  $('lobby-text').addEventListener('input', () => safeLine(''));
+  $('lobby-text').addEventListener('focus', () => setTimeout(fitKeyboard, 50));
+  $('lobby-text').addEventListener('blur', () => setTimeout(fitKeyboard, 50));
+  // tapping Send must not take the focus from the field, or the keyboard would close
+  $('lobby-send').addEventListener('pointerdown', (e) => { if (document.activeElement === $('lobby-text')) e.preventDefault(); });
   $('lobby').addEventListener('pointerdown', (e) => e.stopPropagation());
 
   // Quick match straight away (Play again after a quick-match duel).

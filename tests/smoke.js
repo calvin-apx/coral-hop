@@ -351,19 +351,30 @@ function check(cond, what) { if (!cond) throw new Error(what); }
     const r = await run(LOBBY_HELPERS + `
       if (!shown(A, 'lobby-bots') || shown(A, 'lobby-start')) throw new Error('alone, the host should be offered a computer rival, not Start');
       if (!shown(A, 'lobby-typebox')) throw new Error('a friend room should have the text field');
-      // alone, the sender still sees their own phrase straight away, under their own row
+      if (!/Say hi while you wait/.test($(A, 'lobby-chat').textContent)) throw new Error('an empty message box says so');
+      // alone, the sender still sees their own phrase straight away, on the right
+      const rowH = A.document.querySelector('#lobby-players .lb-seat').offsetHeight;
       A.document.querySelectorAll('#lobby-phrases button')[0].click(); // [0] is 'Hi'
-      if (!/Hi/.test(A.document.querySelector('#lobby-players .lb-seat').textContent)) throw new Error('the sender should see their own phrase at once');
+      const msgs = (w) => [...w.document.querySelectorAll('#lobby-chat .lb-msg')].map((e) => (e.classList.contains('mine') ? '>' : '<') + e.textContent);
+      if (msgs(A).join() !== '>Hi') throw new Error('the sender should see their own phrase at once: ' + msgs(A));
+      await new Promise((ok) => setTimeout(ok, 1200)); // B joins later: what came before is not shown to B
       enterCode(B, code);
       await __until(() => seats(A) === 2 && seats(B) === 2);
+      await __until(() => /joined/.test($(A, 'lobby-chat').textContent));
       const names = (w) => [...w.document.querySelectorAll('#lobby-players .lb-seat b')].map((e) => e.textContent);
       await new Promise((ok) => setTimeout(ok, 1100));
-      A.document.querySelectorAll('#lobby-phrases button')[1].click(); // 'Good luck' takes the place of 'Hi'
-      await __until(() => [...B.document.querySelectorAll('#lobby-players .say')].some((e) => e.textContent === 'Good luck'));
-      if (/\bHi\b/.test(A.document.querySelector('#lobby-players .lb-seat').textContent)) throw new Error('a new phrase should replace the last one');
-      // B types: it stays under B's row on both screens; contact details never go out
+      A.document.querySelectorAll('#lobby-phrases button')[1].click(); // 'Good luck'
+      await __until(() => msgs(B).includes('<Good luck'));
+      // B types: into the box on both screens, in the order sent; contact details never go out
+      await new Promise((ok) => setTimeout(ok, 1100));
       $(B, 'lobby-text').value = 'see you at the rock'; $(B, 'lobby-send').click();
-      await __until(() => /see you at the rock/.test($(A, 'lobby-players').textContent));
+      await __until(() => msgs(A).includes('<see you at the rock'));
+      if (msgs(A).join() !== '>Hi,>Good luck,<see you at the rock' || msgs(B).join() !== '<Good luck,>see you at the rock') throw new Error('order or sides: ' + msgs(A) + ' / ' + msgs(B));
+      if ([...A.document.querySelectorAll('#lobby-players .lb-seat')].some((e) => e.offsetHeight !== rowH)) throw new Error('player rows should keep their height');
+      if (A.document.querySelector('#lobby-players .say, #lobby-players .lb-msg')) throw new Error('no messages in the players card');
+      // Send with nothing typed says so in place of the safety line
+      $(B, 'lobby-send').click();
+      if ($(B, 'lobby-safe').textContent !== 'Type a message first.') throw new Error('empty send: ' + $(B, 'lobby-safe').textContent);
       await new Promise((ok) => setTimeout(ok, 1100));
       $(B, 'lobby-text').value = 'call me 0917 123 4567'; $(B, 'lobby-send').click();
       if ($(B, 'lobby-text').value !== 'call me 0917 123 4567') throw new Error('a message that is turned down stays in the field');
@@ -373,6 +384,15 @@ function check(cond, what) { if (!cond) throw new Error(what); }
       localStorage.jd_localnet = JSON.stringify(net); new BroadcastChannel('jd_localnet').postMessage(1);
       await new Promise((ok) => setTimeout(ok, 400));
       if (/0917|a@b/.test(A.document.getElementById('lobby-panel').textContent)) throw new Error('contact details reached the other player');
+      // twenty messages scroll inside the box; the sheet does not grow
+      const sheetH = $(A, 'lobby-panel').offsetHeight, boxH = $(A, 'lobby-chat').offsetHeight;
+      for (let k = 0; k < 20; k++) A.Lobby.chat({ id: B.Online.uid, name: 'x', text: 'message ' + k + ' with a verylongwordthatmustwrapinsidethebubbleandnevergetoutofit', mine: k % 2 === 0 });
+      const c = $(A, 'lobby-chat');
+      if ($(A, 'lobby-panel').offsetHeight !== sheetH || c.offsetHeight !== boxH) throw new Error('the sheet or box grew: ' + [sheetH, $(A, 'lobby-panel').offsetHeight, boxH, c.offsetHeight]);
+      if (c.scrollHeight <= c.clientHeight || c.scrollTop + c.clientHeight < c.scrollHeight - 2) throw new Error('the box should scroll to the newest');
+      if ([...c.querySelectorAll('.lb-msg')].some((e) => e.scrollWidth > e.clientWidth + 1 || e.offsetWidth > c.clientWidth * 0.76)) throw new Error('a bubble overflows');
+      const ph = $(A, 'lobby-phrases').getBoundingClientRect();
+      if ([...A.document.querySelectorAll('#lobby-phrases button')].some((b) => { const r = b.getBoundingClientRect(); return r.right > ph.right + 1 || r.left < ph.left - 1; })) throw new Error('every phrase should be visible without scrolling');
       const before = names(A);
       // both seats filled: the host starts, the guest waits
       if (!shown(A, 'lobby-start') || shown(A, 'lobby-bots')) throw new Error('the host should now have Start the duel');
@@ -396,6 +416,7 @@ function check(cond, what) { if (!cond) throw new Error(what); }
       $(A, 'dr-again').click(); $(B, 'dr-again').click();
       await __until(() => A.document.body.classList.contains('lobby-open') && B.document.body.classList.contains('lobby-open'));
       await __until(() => seats(A) === 2 && !/Still in the/.test($(A, 'lobby-players').textContent), 5000);
+      if (!msgs(A).includes('<see you at the rock')) throw new Error('messages should stay for the life of the room');
       const after = names(A);
       if (JSON.stringify(before) !== JSON.stringify(after)) throw new Error('names changed: ' + before + ' → ' + after);
       if (!before.includes(them)) throw new Error('the result card should name the rival as the room did: ' + them);
@@ -413,12 +434,13 @@ function check(cond, what) { if (!cond) throw new Error(what); }
       A.ReefMap.close(); A.__jelly.press();
       A.document.getElementById('lobby-quick').click();
       await __until(() => A.document.getElementById('lobby-title').textContent === 'Public room');
-      const typing = !A.document.getElementById('lobby-typebox').classList.contains('hidden');
+      const typing = !A.document.getElementById('lobby-typebox').classList.contains('hidden') || !A.document.getElementById('lobby-codecard').classList.contains('hidden')
+        || A.document.getElementById('lobby-chat').offsetHeight < 140 || A.document.getElementById('lobby-phrases').offsetHeight < 30;
       const sent = A.Online.sayText('hello');
       const panel = A.document.getElementById('lobby-panel').getBoundingClientRect();
       return { typing, sent, bottom: Math.round(panel.bottom), h: A.innerHeight, top: Math.round(panel.top) };`);
-    check(!r.typing && !r.sent, 'a public room must not take typed messages');
-    check(r.bottom === r.h && r.top > 0, 'the sheet should sit on the bottom edge, only as tall as it needs: ' + JSON.stringify(r));
+    check(!r.typing && !r.sent, 'a public room: message box and phrases, no code row, field or Send');
+    check(r.bottom === r.h && r.top >= 0, 'the sheet should sit on the bottom edge: ' + JSON.stringify(r));
   });
 
   await step('online (local stand-in): wrong code, then host removes a player, who cannot rejoin', async () => {

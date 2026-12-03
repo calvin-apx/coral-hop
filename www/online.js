@@ -201,6 +201,8 @@
       // Anything else is ignored. Our own messages were shown when sent.
       r.offs.push(be.onChild(base + '/chat', (key, m) => {
         if (room !== r || r.shown.has(key) || !allowed(m, !!r.code)) return;
+        // only what was said after we came in (a message's key starts with when it was sent)
+        if (parseInt(key.slice(0, -4), 36) < r.me.j - 1000) return;
         const text = 'p' in m ? PHRASES[m.p] : cleanText(m.t).text;
         if (!text) return;
         r.shown.add(key);
@@ -334,7 +336,7 @@
     const r = room, now = be.now();
     if (now - lastSaid < CHAT_GAP) return false; // no spamming
     lastSaid = now;
-    const key = now.toString(36) + Math.random().toString(36).slice(2, 6);
+    const key = now.toString(36) + Math.random().toString(36).slice(2, 6).padEnd(4, '0'); // always 4 letters after the time
     const m = Object.assign({ u: be.uid, n: String(r.me.name).slice(0, NAME_MAX) }, body);
     r.shown.add(key);
     r.h.chat({ id: m.u, name: m.n, text, typed: !('p' in m), mine: true });

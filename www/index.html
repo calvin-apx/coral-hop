@@ -522,6 +522,45 @@
   #lobby { align-items: flex-end; }
   #lobby #lobby-panel { height: auto; max-height: calc(100% - env(safe-area-inset-top, 0px) - 10px); border-radius: 20px 20px 0 0;
     padding-top: 18px; padding-bottom: calc(30px + env(safe-area-inset-bottom, 0px)); }
+  /* ---------- the room: compact code row, fixed-height player rows, a message box, every phrase, then typing ---------- */
+  .lb-coderow { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 6px 0 14px; }
+  .lb-codecap { flex: none; min-width: 52px; font-size: 15px; color: var(--muted); }
+  .lb-codecap.copied { color: var(--accent); font-weight: 600; }
+  .lb-letters { flex: 1; display: flex; gap: 6px; margin: 0; padding: 4px 0; border: 0; background: none; cursor: pointer; }
+  .lb-letters span { display: grid; place-items: center; width: 30px; height: 34px; border-radius: 8px; background: #ebe7fd;
+    font-size: 18px; font-weight: 700; color: var(--accent-ink); }
+  .lb-coderow .lb-text { font-size: 16px; font-weight: 600; color: var(--accent); }
+  .lb-seat { height: 64px; min-height: 0; }
+  #lobby-room { display: flex; flex-direction: column; }
+  #lobby-room.hidden { display: none; }
+  #lobby-room > * { flex-shrink: 0; }
+  .lb-chat { flex: 1 0 150px; min-height: 150px; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; margin-top: 16px; padding: 12px;
+    border-radius: 14px; background: var(--card); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; outline: none; }
+  .lb-chat > :first-child { margin-top: auto; } /* few messages sit at the bottom, by the newest */
+  .lb-empty { margin: auto; font-size: 15px; color: var(--muted); text-align: center; }
+  .lb-who { margin: 6px 0 0 12px; font-size: 12px; color: var(--muted); }
+  .lb-msg { max-width: 75%; box-sizing: border-box; margin: 0; padding: 8px 12px; border-radius: 16px; font-size: 15px; line-height: 1.3;
+    overflow-wrap: anywhere; word-break: break-word; white-space: pre-wrap; animation: lb-say 0.2s ease-out; }
+  .lb-msg.them { align-self: flex-start; background: #ebe7fd; color: var(--ink); }
+  .lb-msg.mine { align-self: flex-end; margin-top: 2px; background: var(--accent); color: #fff; }
+  .lb-note { align-self: center; margin: 6px 0 2px; font-size: 12px; color: var(--muted); text-align: center; }
+  #lobby .lb-phrases { flex-wrap: wrap; margin: 12px 0 0; padding: 0; overflow: visible; touch-action: auto; }
+  #lobby .lb-phrases::after { content: none; }
+  #lobby .lb-phrases button { min-height: 36px; padding: 0 14px; box-shadow: none; }
+  #lobby .lb-type { gap: 8px; height: auto; padding: 0; background: none; }
+  #lobby .lb-type input { box-sizing: border-box; height: 44px; padding: 0 14px; border-radius: 14px; background: var(--card); }
+  .lb-send { flex: none; height: 44px; margin: 0; padding: 0 18px; border: 0; border-radius: 14px; background: var(--accent); color: #fff;
+    font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; }
+  .lb-send:active { filter: brightness(0.94); }
+  .lb-safe.err { color: var(--bad-ink); }
+  /* in a room the sheet takes the screen (less the top safe area); the message box gets the spare height */
+  #lobby.in-room #lobby-panel { height: calc(100% - env(safe-area-inset-top, 0px) - 10px); display: flex; flex-direction: column; }
+  #lobby.in-room #lobby-panel > * { flex-shrink: 0; }
+  #lobby.in-room #lobby-room { flex: 1 0 auto; }
+  .lb-chat { scrollbar-width: thin; }
+  /* typing with the keyboard up: the field right above the keyboard, the message box above it */
+  #lobby.typing .lb-phrases, #lobby.typing .lb-safe:not(.err) { display: none; }
+  #lobby.typing #lobby-panel { padding-bottom: 8px; }
   @media (prefers-reduced-motion: reduce) {
     #lobby *, #lobby *::before, #lobby *::after { animation: none !important; transition: none !important; }
     .lb-wait i { border-color: #d9d3f3; border-top-color: var(--accent); }
@@ -924,24 +963,24 @@
       <p id="lobby-code-msg" role="status"></p>
     </div>
     <div id="lobby-room" class="hidden">
-      <div class="lb-card lb-code" id="lobby-codecard">
-        <div class="lb-code-top"><span>Room code</span><button class="lb-text" id="lobby-copy" type="button" aria-label="Copy the room code">Copy</button></div>
-        <div class="lb-boxes" id="lobby-code-show" aria-label="Room code"></div>
-        <button class="lb-fill" id="lobby-share" type="button"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 3v12M7.5 7.5L12 3l4.5 4.5M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Share code</button>
+      <div class="lb-card lb-coderow" id="lobby-codecard">
+        <span class="lb-codecap" id="lobby-codecap" aria-live="polite">Code</span>
+        <button class="lb-letters" id="lobby-code-show" type="button" aria-label="Copy the room code"></button>
+        <button class="lb-text" id="lobby-share" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7.5 7.5L12 3l4.5 4.5M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Share</button>
       </div>
       <h2 class="lb-sec" id="lobby-count">Players</h2>
       <div class="lb-card" id="lobby-players"></div>
       <button class="lb-fill hidden" id="lobby-start" type="button">Start the duel</button>
       <button class="lb-tint hidden" id="lobby-bots" type="button">Play a computer rival instead</button>
       <p class="lb-foot" id="lobby-status" role="status"></p>
-      <h2 class="lb-sec">Say something</h2>
-      <div class="lb-phrases" id="lobby-phrases" role="group" aria-label="Say something"></div>
+      <div class="lb-chat" id="lobby-chat" role="log" aria-label="Messages" tabindex="0"><p class="lb-empty" id="lobby-chat-empty">Say hi while you wait.</p></div>
+      <div class="lb-phrases" id="lobby-phrases" role="group" aria-label="Preset phrases"></div>
       <div id="lobby-typebox" class="hidden">
         <form class="lb-type" id="lobby-type" autocomplete="off">
           <input id="lobby-text" type="text" maxlength="80" placeholder="Type a message" aria-label="Type a message" autocomplete="off" autocorrect="on" enterkeyhint="send">
-          <button class="lb-text" id="lobby-send" type="submit">Send</button>
+          <button class="lb-send" id="lobby-send" type="submit">Send</button>
         </form>
-        <p class="lb-safe">Only friends with your code can see this. Never share your real name, address, or phone number.</p>
+        <p class="lb-safe" id="lobby-safe" role="status">Be kind. Only friends with your code can see this. Never share your real name, address, or phone number.</p>
       </div>
     </div>
   </div>
