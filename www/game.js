@@ -129,9 +129,9 @@
   // now; each bot below is the seam where a real player's inputs will plug in.
   const MODES = {
     solo: { label: 'Solo swim', blurb: 'a reef adventure' },
-    duel: { label: '1 vs 1', blurb: '1 vs 1 · last pet swimming wins', online: '1 vs 1 · highest score wins', rivals: 1, allies: 0, bonus: 1 },
-    team: { label: 'Team fight', blurb: 'Team fight · 3 vs 3 · best total wins', rivals: 3, allies: 2, bonus: 2 },
-    death: { label: 'Survival', blurb: 'Survival · 8 pets · 1 survivor', online: 'Survival · up to 8 · highest score wins', rivals: 7, allies: 0, bonus: 3 },
+    duel: { label: '1 vs 1', blurb: '1 vs 1 · last pet swimming wins', online: '1 vs 1 · highest score wins', rivals: 1, allies: 0, bonus: 3 },
+    team: { label: 'Team fight', blurb: 'Team fight · 3 vs 3 · best total wins', rivals: 3, allies: 2, bonus: 5 },
+    death: { label: 'Survival', blurb: 'Survival · 8 pets · 1 survivor', online: 'Survival · up to 8 · highest score wins', rivals: 7, allies: 0, bonus: 8 },
   };
   const BOT_NAMES = ['Mako', 'Rin', 'Tide', 'Juno', 'Kai', 'Nori', 'Sol', 'Reef', 'Ola', 'Zed', 'Miso', 'Bex', 'Tavi', 'Lumi', 'Oki', 'Dune'];
   const FIGHT_SCALE = 1;
@@ -143,9 +143,11 @@
   const TRAIL_BACK = [34, 58, 20, 78, 46, 68, 26];
   let mode = 'solo', match = null;
   let fights = { duel: 0, team: 0, death: 0 };
-  // Bot fights must not be a pearl farm: a win only pays if you scored at
+  // Fights must not be a pearl farm: a win only pays if you scored at
   // least BONUS_MIN_SCORE in it, and only BONUS_PER_DAY wins pay each day.
-  const BONUS_MIN_SCORE = 10, BONUS_PER_DAY = 5;
+  // A fight ends the moment the last rival crashes, often early, so the bar is low
+  // (it was 10, and most fairly won duels paid nothing); the daily limit stops farming.
+  const BONUS_MIN_SCORE = 5, BONUS_PER_DAY = 5;
   function today() { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
   function paidToday() { return fights.day === today() ? (fights.paid || 0) : 0; }
   try {
@@ -1018,7 +1020,7 @@
     plain('Tap to swim', cx, L.btnY + 1, pt(17), '#ffffff', 600);
     plain('Tap to swim up. Dodge the coral.', cx, L.howY, pt(14), NAVY, 400);
     const g = window.Pets.growth(), items = [];
-    if (g) items.push(['Growth ' + g.passes + ' of ' + g.runs, sproutIcon]);
+    if (g) items.push([g.ready ? 'Ready to evolve' : 'Growth ' + g.passes + ' of ' + g.runs, sproutIcon]);
     if (best > 0) items.push(['Best ' + best, navyTrophy]);
     const gap = pt(22);
     let x = cx - (items.reduce((a, [t, i]) => a + label(t, 0, 0, i, false), 0) + gap * (items.length - 1)) / 2;
@@ -1177,7 +1179,7 @@
           pearlIcon(cx - w / 2 - 5, py + ry);
           plain(str, cx + 6, py + ry, 14, INK, 600);
         } else if (kind === 'parts') plain(pearlParts(bonus).join('  ·  '), cx, py + ry, 12, MUTED, 500);
-        else if (kind === 'progress') plain(runResult.evolved ? 'Something is happening…' : runResult.text, cx, py + ry, 13, runResult.passed ? GOOD : MUTED, 500);
+        else if (kind === 'progress') plain(runResult.ready ? 'Ready to evolve! Open the Nursery' : runResult.text, cx, py + ry, 13, runResult.passed || runResult.ready ? GOOD : MUTED, runResult.ready ? 700 : 500);
         else plain(note, cx, py + ry, 12, MUTED, 500);
       }
       // the buttons appear once the card has landed and the fight is decided

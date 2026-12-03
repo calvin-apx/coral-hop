@@ -234,12 +234,25 @@ function check(cond, what) { if (!cond) throw new Error(what); }
     return r.title;
   });
 
-  await step('evolution pop-up', async () => {
-    const r = await run(`Pets.showEvolution({ id: Pets.state.selected, from: 0, to: 1 });
-      await __until(() => !document.getElementById('evo-ok').classList.contains('hidden'), 5000);
+  await step('evolving: runs done, then pay pearls in the Nursery', async () => {
+    const r = await run(`const id = Pets.state.selected, pet = Pets.state.owned[id], g = Pets.growth();
+      // finish the runs with scores below the bar and above it
+      for (let i = 0; i < g.runs; i++) Pets.recordRun(g.score, 0);
+      const ready = Pets.growth().ready, stage0 = pet.stage, cost = Pets.growth().cost;
+      Pets.state.pearls = cost - 1; // one short: the button can't evolve it
+      Pets.open(); document.getElementById('pet-evolve').click();
+      const refused = pet.stage === stage0 && !document.body.classList.contains('evo-open');
+      Pets.state.pearls = cost + 5; Pets.refresh();
+      document.getElementById('pet-evolve').click();
+      await __until(() => !document.getElementById('evo-ok').classList.contains('hidden'), 6000);
       const title = document.getElementById('evo-title').textContent; document.getElementById('evo-ok').click();
-      return { title, body: document.body.className };`);
+      Pets.close();
+      return { ready, refused, stage0, stage: pet.stage, pearls: Pets.state.pearls, title, body: document.body.className };`);
+    check(r.ready, 'the pet should be ready after its runs');
+    check(r.refused, 'evolving should need enough pearls');
+    check(r.stage === r.stage0 + 1 && r.pearls === 5, 'evolving should cost the pearls and raise the stage, got stage ' + r.stage + ', pearls ' + r.pearls);
     check(/evolved into/.test(r.title) && !/evo-open/.test(r.body), 'evolution pop-up should show and close');
+    return r.title;
   });
 
   for (const mode of ['duel', 'death']) {

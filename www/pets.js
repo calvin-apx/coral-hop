@@ -22,7 +22,9 @@
   // Eggs get dearer with every pet you already own: 20, 30, 40 ... 300 for the last one.
   // One-time rewards for obstacles passed in a single swim. Each pays once per
   // player, ever: reaching 50 again (or 90, short of 100) pays nothing.
-  const MILESTONES = [[10, 2], [25, 3], [50, 5], [100, 10], [150, 15], [200, 20], [250, 25], [300, 30]];
+  // Coral rewards, each paid once ever: [coral passed in one swim, pearls]. Most sit
+  // where ordinary players get to; the old list kept 90 of its 110 pearls at 100-300.
+  const MILESTONES = [[10, 3], [20, 5], [30, 8], [40, 10], [50, 15], [75, 20], [100, 25], [150, 30]];
   function milestone(n) {
     const m = MILESTONES.find(([at]) => at === n);
     s.milestones = s.milestones || {};
@@ -39,7 +41,14 @@
   // pet has three steps and then is done (null): its top form (Royal, Crown) is the goal.
   const STAGE_NAMES = ['Baby', 'Juvenile', 'Adult'];
   const stageName = (sp, st) => (st >= sp.stages - 1 ? sp.top : STAGE_NAMES[st]);
-  const STAGED_RULES = [{ score: 10, runs: 4 }, { score: 20, runs: 8 }, { score: 30, runs: 12 }];
+  const STAGED_RULES = [{ score: 10, runs: 4 }, { score: 20, runs: 8 }, { score: 25, runs: 10 }]; // the last was 30 in 12: out of reach for most kids
+  // Growing takes two steps: finish the runs (the pet is then "ready"), then pay
+  // pearls in the Nursery to evolve. The price rises with each form.
+  const EVO_COST = [15, 30, 50];
+  function evolveCost(id) {
+    const sp = species(id), st = s.owned[id].stage;
+    return sp.stages ? EVO_COST[Math.min(st, EVO_COST.length - 1)] : Math.min(15 + 10 * st, 80);
+  }
   function rule(stage, sp) {
     if (sp && sp.stages) return stage < sp.stages - 1 ? STAGED_RULES[stage] : null;
     return { score: Math.min(10 + stage * 5, 40), runs: Math.min(3 + stage, 10) };
@@ -113,32 +122,42 @@
   function current() { return currentOf(s.selected); }
   function progress(id) {
     const pet = s.owned[id], r = rule(pet.stage, species(id));
-    return r ? { score: r.score, runs: r.runs, passes: pet.passes } : null; // null: fully evolved
+    // null: fully evolved. ready: the runs are done and it waits for pearls.
+    return r ? { score: r.score, runs: r.runs, passes: Math.min(pet.passes, r.runs), ready: pet.passes >= r.runs, cost: evolveCost(id) } : null;
   }
   function progressText(id) {
     const p = progress(id);
-    return p ? `Next form: score ${p.score}+ · ${p.passes}/${p.runs} runs` : `${species(id).top || 'Royal'} · fully evolved`;
+    if (!p) return `${species(id).top || 'Royal'} · fully evolved`;
+    if (p.ready) return `Ready to evolve · ${p.cost} pearls in the Nursery`;
+    return `Next form: score ${p.score}+ · ${p.passes}/${p.runs} runs`;
   }
 
   /** Called by the game when a run ends. */
   function recordRun(score, pearls) {
     s.pearls += pearls;
     const id = s.selected, pet = s.owned[id], r = rule(pet.stage, species(id));
-    let evolved = null;
-    const passed = !!r && score >= r.score;
+    let ready = false;
+    const passed = !!r && score >= r.score && pet.passes < r.runs; // once ready, more runs don't count
     if (passed) {
       pet.passes++;
-      if (pet.passes >= r.runs) {
-        pet.stage++; pet.passes = 0;
-        // Let the new form show its own colours and markings: a colour or
-        // pattern picked in the Style Shop would otherwise hide the evolution.
-        // Hats and eyewear stay on.
-        if (pet.style) { delete pet.style.hue; delete pet.style.pattern; }
-        evolved = { id, from: pet.stage - 1, to: pet.stage };
-      }
+      ready = pet.passes >= r.runs; // it doesn't evolve yet: that costs pearls in the Nursery
     }
     save(); renderButton();
-    return { evolved, passed, text: progressText(id) };
+    return { evolved: null, ready, passed, text: progressText(id) };
+  }
+  /** Pay pearls to evolve a pet whose runs are done. Shows the evolution; false if it can't. */
+  function evolve(id) {
+    const pet = s.owned[id], p = progress(id);
+    if (!p || !p.ready || s.pearls < p.cost) return false;
+    s.pearls -= p.cost;
+    pet.stage++; pet.passes = 0;
+    // Let the new form show its own colours and markings: a colour or
+    // pattern picked in the Style Shop would otherwise hide the evolution.
+    // Hats and eyewear stay on.
+    if (pet.style) { delete pet.style.hue; delete pet.style.pattern; }
+    save(); renderButton();
+    showEvolution({ id, from: pet.stage - 1, to: pet.stage });
+    return true;
   }
 
   function unowned() { return C.SPECIES.filter((sp) => !s.owned[sp.id]).map((sp) => sp.id); }
@@ -253,10 +272,19 @@
     $('grow-on').classList.toggle('hidden', !p); $('grow-ico').classList.toggle('hidden', !p);
     $('grow-done').classList.toggle('hidden', !!p); $('grow-crown').classList.toggle('hidden', !!p);
     if (p) {
-      $('pet-progress').textContent = `Score ${p.score} or more in ${p.runs} runs to grow`;
+      $('pet-progress').textContent = p.ready ? 'Ready to evolve!' : `Score ${p.score} or more in ${p.runs} runs to grow`;
       $('pet-bar-fill').style.width = Math.round((p.passes / p.runs) * 100) + '%';
-      $('pet-bar-text').textContent = `${p.passes} of ${p.runs} done`;
+      $('pet-bar-text').textContent = p.ready ? `All ${p.runs} runs done · evolving costs ${p.cost} pearls` : `${p.passes} of ${p.runs} done`;
     } else $('grow-done').textContent = `Fully grown · ${sp.top} form`;
+    // the Evolve button: only once the runs are done; greyed out until there are enough pearls
+    const evo = $('pet-evolve'), short = p && p.ready ? p.cost - s.pearls : 0;
+    evo.classList.toggle('hidden', !(p && p.ready));
+    if (p && p.ready) {
+      evo.classList.toggle('locked', short > 0);
+      $('evo-price').textContent = p.cost;
+      $('evo-label').textContent = short > 0 ? `Need ${short} more pearls to evolve` : 'Evolve';
+      evo.setAttribute('aria-label', short > 0 ? `Evolve for ${p.cost} pearls. Need ${short} more` : `Evolve for ${p.cost} pearls`);
+    }
     $('row-about').classList.toggle('hidden', !info);
     $('row-about-text').textContent = 'About the ' + animalName(sp);
   }
@@ -327,7 +355,9 @@
     $('sub-title').textContent = 'How it grows';
     const shown = peek === null ? pet.stage : peek, p = progress(viewing);
     $('grow-name').textContent = nameOf(viewing, shown) + ' · ' + kidStage(sp, shown);
-    $('grow-rule').textContent = p ? `Score ${p.score} or more in ${p.runs} runs to grow. ${p.passes} of ${p.runs} done.` : `Fully grown. This is its ${sp.top} form.`;
+    $('grow-rule').textContent = !p ? `Fully grown. This is its ${sp.top} form.`
+      : p.ready ? `All ${p.runs} runs done. Evolve it for ${p.cost} pearls.`
+      : `Score ${p.score} or more in ${p.runs} runs, then evolve it for ${p.cost} pearls. ${p.passes} of ${p.runs} done.`;
     const line = $('pet-line');
     line.textContent = '';
     const last = sp.stages ? sp.stages - 1 : pet.stage + 1;
@@ -568,6 +598,14 @@
     if (window.ReefMap) window.ReefMap.render();
   });
   $('pet-hatch').addEventListener('click', hatchFromCard);
+  $('pet-evolve').addEventListener('click', () => {
+    const p = progress(viewing);
+    if (!p || !p.ready) return;
+    if (s.pearls < p.cost) { msg(`Play games to earn ${p.cost - s.pearls} more pearls`); return; }
+    const id = viewing;
+    if (evolve(id)) { setPearls(true); msg(''); }
+  });
+  $('evo-ok').addEventListener('click', () => { if (document.body.classList.contains('pets-open')) renderMine(); });
   for (const b of document.querySelectorAll('#pets-seg button')) b.addEventListener('click', () => { tab = b.dataset.tab; msg(''); renderTabs(); $('pets-scroll').scrollTop = 0; });
   $('row-grow').addEventListener('click', () => openSub('grow'));
   $('row-done').addEventListener('click', () => { tab = 'all'; hintId = null; msg(''); renderTabs(); renderCollection(); $('pets-scroll').scrollTop = 0; });
@@ -579,7 +617,7 @@
   for (const id of ['pets', 'evo']) $(id).addEventListener('pointerdown', (e) => e.stopPropagation());
 
   window.Pets = {
-    current, currentOf, recordRun, showEvolution, rule, open, close,
+    current, currentOf, recordRun, evolve, showEvolution, rule, open, close,
     growth: () => progress(s.selected), // the companion's growth, as the Nursery shows it (null: fully grown)
     nameOf: (id) => nameOf(id, s.owned[id].stage),
     get selected() { return s.selected; },
