@@ -161,6 +161,10 @@
         const label = document.createElement('span');
         label.textContent = nameOf(sp.id, pet.stage);
         b.append(label);
+      } else {
+        const q = document.createElement('i');
+        q.className = 'q'; q.textContent = '?'; q.setAttribute('aria-hidden', 'true');
+        b.append(q);
       }
       b.setAttribute('aria-label', pet ? nameOf(sp.id, pet.stage) : 'Undiscovered pet');
       b.addEventListener('click', () => {
@@ -168,7 +172,7 @@
         viewing = sp.id; msg(''); render();
       });
       grid.append(b);
-      C.renderTo(cv, sp, pet ? pet.stage : 0, { size: 54, silhouette: !pet, style: pet && pet.style });
+      C.renderTo(cv, sp, pet ? pet.stage : 0, { size: 64, fit: true, pad: pet ? 0.06 : 0.12, silhouette: !pet, mark: false, style: pet && pet.style });
     }
   }
 

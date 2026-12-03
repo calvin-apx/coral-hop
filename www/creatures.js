@@ -2691,6 +2691,31 @@
     ctx.restore();
   }
 
+  // Draw a pet so that what was actually drawn fills a square canvas of side `px`
+  // (with a little margin). Baby forms are drawn small in the shared 92-unit box,
+  // so a fixed scale leaves them tiny in a collection tile.
+  let fitScratch = null;
+  function fitInto(c, px, sp, stage, opts) {
+    const S = 256;
+    if (!fitScratch) { fitScratch = document.createElement('canvas'); fitScratch.width = fitScratch.height = S; }
+    const f = fitScratch.getContext('2d', { willReadFrequently: true });
+    f.setTransform(1, 0, 0, 1, 0, 0); f.clearRect(0, 0, S, S);
+    const k = S / 120; // a roomier box than 92, so tall hats and fins are not cut off
+    f.setTransform(k, 0, 0, k, S / 2, S / 2);
+    draw(f, sp, stage, opts.t || 0, { style: opts.style });
+    const d = f.getImageData(0, 0, S, S).data;
+    let x0 = S, y0 = S, x1 = -1, y1 = -1;
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      if (d[(y * S + x) * 4 + 3] > 24) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    }
+    if (x1 < 0) return;
+    const w = x1 - x0 + 1, h = y1 - y0 + 1, room = px * (1 - 2 * (opts.pad == null ? 0.1 : opts.pad));
+    const sc = Math.min(room / w, room / h, (px * 0.95) / 40); // don't blow tiny drawings up past a sensible size
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.imageSmoothingQuality = 'high';
+    c.drawImage(fitScratch, x0, y0, w, h, (px - w * sc) / 2, (px - h * sc) / 2, w * sc, h * sc);
+  }
+
   /** Render a pet into its own small canvas (collection tiles, evolution line). */
   function renderTo(canvas, sp, stage, opts) {
     opts = opts || {};
@@ -2701,10 +2726,19 @@
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.globalCompositeOperation = 'source-over';
     c.clearRect(0, 0, canvas.width, canvas.height);
-    const k = (css * dpr) / 92;
-    c.setTransform(k, 0, 0, k, canvas.width / 2, canvas.height / 2 - 3 * k);
-    draw(c, sp, stage, opts.t || 0, { style: opts.style });
-    if (opts.silhouette) {
+    if (opts.fit) fitInto(c, canvas.width, sp, stage, opts);
+    else {
+      const k = (css * dpr) / 92;
+      c.setTransform(k, 0, 0, k, canvas.width / 2, canvas.height / 2 - 3 * k);
+      draw(c, sp, stage, opts.t || 0, { style: opts.style });
+    }
+    if (opts.silhouette && opts.mark === false) {
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.globalCompositeOperation = 'source-in';
+      c.fillStyle = '#ddd6f7';
+      c.fillRect(0, 0, canvas.width, canvas.height);
+      c.globalCompositeOperation = 'source-over';
+    } else if (opts.silhouette) {
       c.setTransform(1, 0, 0, 1, 0, 0);
       c.globalCompositeOperation = 'source-in';
       c.fillStyle = '#ddd6f7'; // a soft lilac shape on the light panels
