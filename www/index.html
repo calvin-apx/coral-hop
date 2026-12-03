@@ -54,6 +54,7 @@
   .sheet {
     box-sizing: border-box;
     width: min(100vw, 420px);
+    max-height: calc(100vh - 8px); max-height: calc(100dvh - 8px); overflow-y: auto; /* short phones: every button stays reachable */
     padding: 26px 22px calc(env(safe-area-inset-bottom, 0px) + 22px);
     border-radius: 26px 26px 0 0;
     background: linear-gradient(#0d4c6b, #06283d);
@@ -182,11 +183,11 @@
   @keyframes map-pop { from { transform: scale(0.4) translateY(20px); opacity: 0; } }
   .map-build { position: absolute; left: 0; right: 0; margin: 0; text-align: center; font-size: 11px; font-weight: 600; color: rgba(47, 111, 147, 0.6); }
 
-  #map-pet-spot { position: absolute; z-index: 2; width: 64px; height: 64px; margin: -32px 0 0 -32px; pointer-events: none;
+  #map-pet-spot { position: absolute; z-index: 2; width: 76px; height: 76px; margin: -38px 0 0 -38px; pointer-events: none;
     filter: drop-shadow(0 4px 6px rgba(40, 90, 130, 0.18));
     transition: left 0.6s cubic-bezier(.45, 0, .3, 1), top 0.6s cubic-bezier(.45, 0, .3, 1); }
   #map-pet-spot .flip { width: 100%; height: 100%; transform: scaleX(var(--flip, 1)); }
-  #map-pet { display: block; width: 64px; height: 64px; animation: map-bob 2.6s ease-in-out infinite alternate; }
+  #map-pet { display: block; width: 76px; height: 76px; animation: map-bob 2.6s ease-in-out infinite alternate; }
   #map-pet-spot.hop .flip { animation: map-hop 0.6s ease-in-out; }
   @keyframes map-bob { from { transform: translateY(-5px); } to { transform: translateY(5px); } }
   @keyframes map-hop { 0% { translate: 0 0; } 45% { translate: 0 -34px; } 100% { translate: 0 0; } }
@@ -550,7 +551,7 @@
     </header>
     <div id="map-scroll">
       <div id="map-path">
-        <div id="map-pet-spot"><div class="flip"><canvas id="map-pet" width="64" height="64"></canvas></div></div>
+        <div id="map-pet-spot"><div class="flip"><canvas id="map-pet" width="76" height="76"></canvas></div></div>
       </div>
       <div id="map-floor" aria-hidden="true">
         <svg class="weed l" viewBox="0 0 60 150"><path d="M8 150 Q2 90 16 20 Q26 90 24 150Z M30 150 Q28 110 42 70 Q50 120 46 150Z" fill="#5fc7a6" opacity="0.5"/></svg>

@@ -119,7 +119,7 @@
   // Where the pet stands: beside the way you last played, on the open side.
   function petPlace(i) {
     const at = posOf(i), side = at.x >= W / 2 ? -1 : 1; // on the open side, snug against the disc
-    return { x: Math.max(30, Math.min(W - 30, at.x + side * 76)), y: at.y - 2, flip: side < 0 ? 1 : -1 };
+    return { x: Math.max(38, Math.min(W - 38, at.x + side * 84)), y: at.y - 2, flip: side < 0 ? 1 : -1 };
   }
   function placePet(i) {
     const p = petPlace(i), h = $('map-pet-spot');
@@ -149,7 +149,7 @@
     // Pets are drawn at very different sizes; zoom each one so it reads clearly beside its step.
     const key = pet.sp.id + ':' + pet.stage + ':' + JSON.stringify(pet.style || {});
     if (key !== zoomKey) { zoomKey = key; zoom = C.fitZoom ? C.fitZoom(pet.sp, pet.stage, { style: pet.style, fill: 0.78 }) : 1; }
-    C.renderTo($('map-pet'), pet.sp, pet.stage, { size: 64, t: now / 1000, style: pet.style, zoom });
+    C.renderTo($('map-pet'), pet.sp, pet.stage, { size: 76, t: now / 1000, style: pet.style, zoom });
     raf = requestAnimationFrame(animate);
   }
   // The web version stays open for days on a phone's Home Screen. Whenever the
