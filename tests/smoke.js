@@ -416,6 +416,13 @@ function check(cond, what) { if (!cond) throw new Error(what); }
       const before = names(A);
       // both seats filled: the host starts, the guest waits
       if (!shown(A, 'lobby-start') || shown(A, 'lobby-bots')) throw new Error('the host should now have Start the duel');
+      if (shown(B, 'lobby-start') || shown(A, 'lobby-ready') || !shown(B, 'lobby-ready')) throw new Error('the guest gets I am ready, the host gets Start');
+      if ($(A, 'lobby-status').textContent !== '0 of 1 ready') throw new Error('the host sees who is ready: ' + $(A, 'lobby-status').textContent);
+      // the guest says they're ready: both screens show it; only the host can start
+      $(B, 'lobby-ready').click();
+      await __until(() => /Ready/.test(A.document.querySelectorAll('#lobby-players .lb-seat')[1].textContent));
+      if ($(A, 'lobby-status').textContent !== 'Everyone is ready') throw new Error('host status: ' + $(A, 'lobby-status').textContent);
+      if (!/You · Ready/.test($(B, 'lobby-players').textContent) || $(B, 'lobby-ready').getAttribute('aria-pressed') !== 'true') throw new Error('the guest sees themself ready');
       if (shown(B, 'lobby-start') || !/Waiting for the host to start/.test($(B, 'lobby-status').textContent)) throw new Error('the guest should wait for the host');
       if (A.document.querySelector('#lobby button:disabled')) throw new Error('no button should be shown disabled');
       await new Promise((ok) => setTimeout(ok, 400));
@@ -460,8 +467,10 @@ function check(cond, what) { if (!cond) throw new Error(what); }
       const sent = !!A.Online.sayText('hello');
       await __until(() => /hello/.test(A.document.getElementById('lobby-chat').textContent), 3000);
       const panel = A.document.getElementById('lobby-panel').getBoundingClientRect();
-      return { typing, code, roomy, sent, bottom: Math.round(panel.bottom), h: A.innerHeight, top: Math.round(panel.top) };`);
+      const who = (A.document.querySelector('#lobby-chat .lb-who.mine') || {}).textContent || '';
+      return { typing, code, roomy, sent, who, bottom: Math.round(panel.bottom), h: A.innerHeight, top: Math.round(panel.top) };`);
     check(r.typing && r.sent && !r.code && r.roomy, 'a public room: phrases and a text field that sends, no code row: ' + JSON.stringify(r));
+    check(r.who.includes('(you)'), 'your own messages should have your name over them: ' + JSON.stringify(r.who));
     check(r.bottom === r.h && r.top >= 0, 'the sheet should sit on the bottom edge: ' + JSON.stringify(r));
   });
 

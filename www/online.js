@@ -193,7 +193,7 @@
         h.lobby({
           code: r.code, mode: r.mode, cap: r.cap, host: r.host, bots: !!h.bot,
           canStart: r.host && !!lineUp(r, false),
-          players: ids.map((id) => ({ id, name: r.players[id].name, pet: r.players[id].pet, me: id === be.uid, host: id === r.hostId, away: r.players[id].here === false, old: (r.players[id].ver || 0) !== VER })),
+          players: ids.map((id) => ({ id, name: r.players[id].name, pet: r.players[id].pet, me: id === be.uid, host: id === r.hostId, ready: !!r.players[id].ready, away: r.players[id].here === false, old: (r.players[id].ver || 0) !== VER })),
         });
       };
       r.offs.push(be.on(base + '/p', r.onPlayers));

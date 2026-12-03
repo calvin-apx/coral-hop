@@ -322,6 +322,7 @@
       create: () => enter({ kind: 'create' }),
       join: (code) => enter({ kind: 'code', code }),
       start: (bots) => Online.start(bots),
+      ready: (on) => Online.setReady(on), // a player says they're set; only the host starts
       kick: (id) => Online.kick(id),
       say: (n) => Online.say(n),
       sayText: (t) => Online.sayText(t),

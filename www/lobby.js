@@ -200,8 +200,9 @@
     const sub = document.createElement('small');
     if (p.old) sub.textContent = 'Needs to reload the game';
     else if (p.away) sub.textContent = 'Still in the ' + (opts.noun || 'duel');
-    else if (p.me) { sub.textContent = p.host ? 'You · Host' : 'You'; if (p.host) sub.className = 'host'; }
+    else if (p.me) { sub.textContent = p.host ? 'You · Host' : p.ready ? 'You · Ready' : 'You'; if (p.host || p.ready) sub.className = p.host ? 'host' : 'ready'; }
     else if (p.host) sub.textContent = 'Host';
+    else if (p.ready) { sub.textContent = 'Ready'; sub.className = 'ready'; }
     g.append(b);
     if (sub.textContent) g.append(sub);
     row.append(av, g);
@@ -215,7 +216,7 @@
     return row;
   }
 
-  /** i: { code, cap, host, canStart, bots, players: [{ id, name, pet, me, host, away, old }] } */
+  /** i: { code, cap, host, canStart, bots, players: [{ id, name, pet, me, host, ready, away, old }] } */
   function room(i) {
     const first = view !== 'room';
     idle();
@@ -256,10 +257,18 @@
     bots.textContent = i.cap > 2 ? 'Play computer rivals instead' : 'Play a computer rival instead';
     startBtn.classList.toggle('hidden', !(i.host && i.canStart));
     bots.classList.toggle('hidden', !(i.host && !i.canStart && n < 2 && i.bots));
+    // Players say they're ready; only the host starts (and may start before everyone is).
+    const me = i.players.find((p) => p.me);
+    const readyBtn = $('lobby-ready'), amReady = !!(me && me.ready);
+    readyBtn.classList.toggle('hidden', !!i.host || !me || me.away || me.old);
+    readyBtn.textContent = amReady ? 'Ready ✓ · tap to undo' : "I'm ready";
+    readyBtn.setAttribute('aria-pressed', String(amReady));
+    const guests = current.filter((p) => !p.host), set = guests.filter((p) => p.ready).length;
     const away = i.players.some((p) => p.away);
     let status = '';
     if (n < 2 && away) status = 'Waiting for the others to finish their ' + noun + '…';
-    else if (!i.host && n >= 2) status = 'Waiting for the host to start';
+    else if (i.host && guests.length) status = set === guests.length ? 'Everyone is ready' : set + ' of ' + guests.length + ' ready';
+    else if (!i.host && n >= 2) status = amReady ? 'Waiting for the host to start' : "Tap I'm ready, then the host starts";
     $('lobby-status').textContent = status;
     $('lobby-status').classList.toggle('hidden', !status);
     // typing in every room, public and friend (the owner's choice)
@@ -268,7 +277,7 @@
 
   // ---------- the message box ----------
   // Every message in the order it came, newest at the bottom. Yours on the right
-  // in purple; others on the left with the sender's name over each run.
+  // in purple; others on the left. Each run of messages has its sender's name over it.
   const box = $('lobby-chat');
   function clearChat() {
     box.textContent = '';
@@ -293,8 +302,8 @@
   function chat(m) {
     if (!m || !m.id || view !== 'room') return;
     const els = [];
-    if (!m.mine && lastFrom !== m.id) {
-      const who = document.createElement('p'); who.className = 'lb-who'; who.textContent = m.name;
+    if (lastFrom !== m.id) {
+      const who = document.createElement('p'); who.className = 'lb-who' + (m.mine ? ' mine' : ''); who.textContent = m.mine ? m.name + ' (you)' : m.name;
       els.push(who);
     }
     const b = document.createElement('p');
@@ -323,6 +332,14 @@
   $('lobby-code-show').addEventListener('click', () => { if (info && info.code) copyCode(info.code); });
   $('lobby-share').addEventListener('click', () => { if (info && info.code) shareCode(info.code); });
   $('lobby-start').addEventListener('click', () => { if (h && h.start) h.start(false); });
+  $('lobby-ready').addEventListener('click', () => {
+    if (!h || !h.ready) return;
+    const on = $('lobby-ready').getAttribute('aria-pressed') !== 'true';
+    $('lobby-ready').setAttribute('aria-pressed', String(on)); // shows at once; the room confirms
+    $('lobby-ready').textContent = on ? 'Ready ✓ · tap to undo' : "I'm ready";
+    haptic(on ? 'success' : 'light');
+    h.ready(on);
+  });
   $('lobby-bots').addEventListener('click', () => { if (h && h.start) h.start(true); });
   $('lobby-leave').addEventListener('click', () => {
     if (!h) return;
