@@ -177,16 +177,21 @@ function check(cond, what) { if (!cond) throw new Error(what); }
     check(r.map, '"Map" should open the map');
   });
 
-  await step('Style Shop: buy, wear, not enough pearls', async () => {
+  await step('Style Shop: try on, buy, wear, not enough pearls', async () => {
     const r = await run(`Pets.addPearls(30); StyleShop.open(); // every hat costs 25 pearls or less
       const tiles = () => [...document.querySelectorAll('#style-hats .tile')];
-      const before = Pets.state.pearls; tiles()[1].click();
+      const buy = document.getElementById('style-buy');
+      const before = Pets.state.pearls; tiles()[1].click(); // a tap only tries it on
+      const tried = Pets.state.pearls === before && !(Pets.current().style || {}).hat && !buy.disabled;
+      buy.click();
       const bought = Pets.state.pearls < before && !!(Pets.current().style || {}).hat;
       Pets.state.pearls = 0; tiles()[tiles().length - 1].click();
-      const msg = document.getElementById('style-msg').textContent; StyleShop.close();
-      return { bought, msg, pearls: Pets.state.pearls };`);
-    check(r.bought, 'buying a hat should take pearls and put it on');
-    check(/more pearl/.test(r.msg) && r.pearls === 0, 'buying with no pearls should be refused');
+      const refused = buy.disabled && /more pearl/.test(buy.textContent); buy.click();
+      StyleShop.close();
+      return { tried, bought, refused, pearls: Pets.state.pearls };`);
+    check(r.tried, 'tapping a hat should try it on without taking pearls');
+    check(r.bought, 'Buy should take pearls and put the hat on');
+    check(r.refused && r.pearls === 0, 'buying with no pearls should be refused');
   });
 
   await step('Pet Nursery: hatch and switch pets', async () => {

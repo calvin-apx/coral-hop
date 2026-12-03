@@ -399,6 +399,13 @@
   #pet-line .slot { color: var(--muted); }
   #pet-line .slot canvas { background: var(--sky-soft); }
   #pet-big, #style-big { border-radius: 50%; background: var(--sky-soft); }
+  /* trying an item on before buying it */
+  #style-try { display: flex; gap: 8px; margin: 4px 0 6px; }
+  #style-try.hidden { display: none; }
+  #style-try .btn { margin: 0; }
+  #style-buy { flex: 2; }
+  #style-cancel { flex: 1; background: var(--card); color: var(--ink); border: 1px solid var(--line); }
+  .tile.trying { border-color: var(--pink); border-style: dashed; background: var(--pink-soft); }
   #egg-canvas, #evo-canvas { border-radius: 50%; background: var(--sky-soft); }
   #pet-line .slot.now canvas { outline: 2px solid var(--accent); }
   #pet-line i { color: var(--faint); }
@@ -604,6 +611,10 @@
     <canvas id="style-big"></canvas>
     <h2 id="style-name"></h2>
     <div id="style-msg" role="status"></div>
+    <div id="style-try" class="hidden">
+      <button class="btn use" id="style-buy" type="button"></button>
+      <button class="btn" id="style-cancel" type="button">Take it off</button>
+    </div>
     <h3 id="style-h-colour">Colour</h3>
     <div id="style-hues" class="swatches"></div>
     <h3 id="style-h-pattern">Pattern</h3>

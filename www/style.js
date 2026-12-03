@@ -1,8 +1,8 @@
 /* Jelly Drift — the Style Shop: players design the pet they swim with.
  *
- * Colour and pattern are free. Hats and eyewear cost pearls once, then belong
- * to the player. Every pet is offered its own selection from the catalogue
- * (5 hats and 3 eyewear), so the shop looks different for each pet; an item
+ * Colour and pattern are free. Hats and eyewear can be tried on for free, then
+ * cost pearls once (the Buy button) and belong to the player. Every pet is
+ * offered its own selection from the catalogue (5 hats and 3 eyewear); an item
  * the player owns can be worn by any pet whose selection includes it. A pet's
  * look is saved with it (owned[id].style) and is purely cosmetic.
  */
@@ -44,15 +44,45 @@
     render();
   }
 
+  // An item the player doesn't own yet is tried on first: the big pet wears it
+  // and a Buy button appears. Nothing is paid until they tap Buy, and leaving
+  // the shop (or tapping something else) takes it off again.
+  let trying = null; // { key, item, name, price }
+  const shown = () => { // the look on the big pet: what it wears, plus what it's trying on
+    const s = Object.assign({}, look());
+    if (trying) s[trying.key] = trying.item;
+    return s;
+  };
+  function tryOn(t) {
+    trying = t;
+    const s = st(), short = t ? t.price - s.pearls : 0;
+    $('style-try').classList.toggle('hidden', !t);
+    if (t) {
+      const buy = $('style-buy');
+      buy.textContent = short > 0 ? 'Need ' + short + ' more pearl' + (short === 1 ? '' : 's') : 'Buy for ' + t.price + ' pearls';
+      buy.disabled = short > 0;
+      msg('Trying on the ' + t.name.toLowerCase());
+    } else msg('');
+  }
   function wear(key, item, name, price) {
     const s = st();
     s.items = s.items || {};
-    if (item && !s.items[item]) {
-      if (s.pearls < price) { msg('You need ' + (price - s.pearls) + ' more pearl' + (price - s.pearls === 1 ? '' : 's') + ' for the ' + name.toLowerCase() + '.'); return; }
-      s.pearls -= price; s.items[item] = 1;
-      msg(name + ' is yours to keep!');
-    } else msg('');
+    if (item && !s.items[item]) { // not theirs yet: try it on
+      tryOn(trying && trying.item === item ? null : { key, item, name, price }); // a second tap takes it off
+      render();
+      return;
+    }
+    tryOn(null);
     change(key, item);
+  }
+  function buy() {
+    const s = st(), t = trying;
+    if (!t || s.pearls < t.price) return;
+    s.items = s.items || {};
+    s.pearls -= t.price; s.items[t.item] = 1;
+    tryOn(null);
+    change(t.key, t.item);
+    msg(t.name + ' is yours to keep!');
   }
 
   function button(cls, label, on, click) {
@@ -71,14 +101,15 @@
     const base = Object.assign({}, look()); delete base.hat; delete base.eyes;
     const tileZoom = C.fitZoom(cp.sp, cp.stage, { style: base, fill: 0.6 });
     for (const [item, name, price] of list) {
-      const b = button('tile', '', cur === item, () => wear(key, item, name, price));
+      const b = button('tile', '', cur === item && !(trying && trying.key === key), () => wear(key, item, name, price));
+      if (trying && trying.item === item && trying.key === key) b.classList.add('trying');
       const cv = document.createElement('canvas'), label = document.createElement('span'), cost = document.createElement('small');
       label.textContent = name;
-      cost.textContent = !item ? ' ' : items[item] ? 'Owned' : price + ' pearls';
+      cost.textContent = !item ? ' ' : items[item] ? 'Owned' : trying && trying.item === item ? 'Trying on' : price + ' pearls';
       b.append(cv, label, cost);
       b.setAttribute('aria-label', name + (item && !items[item] ? ', ' + price + ' pearls' : ''));
       box.append(b);
-      const preview = Object.assign({}, look());
+      const preview = shown();
       if (item) preview[key] = item; else delete preview[key];
       C.renderTo(cv, cp.sp, cp.stage, { size: 54, style: preview, zoom: tileZoom });
     }
@@ -115,22 +146,26 @@
   let raf = 0;
   function animate(now) {
     const cp = Pets.current();
-    C.renderTo($('style-big'), cp.sp, cp.stage, { size: 132, t: now / 1000, style: cp.style, zoom: C.fitZoom(cp.sp, cp.stage, { style: cp.style, fill: 0.58 }) });
+    const worn = shown(); // what it wears, plus anything it is trying on
+    C.renderTo($('style-big'), cp.sp, cp.stage, { size: 132, t: now / 1000, style: worn, zoom: C.fitZoom(cp.sp, cp.stage, { style: worn, fill: 0.58 }) });
     raf = requestAnimationFrame(animate);
   }
   function open() {
-    msg('');
+    tryOn(null); // start with nothing on trial
     document.body.classList.add('style-open');
     render();
     cancelAnimationFrame(raf); raf = requestAnimationFrame(animate);
   }
   function close() {
     document.body.classList.remove('style-open');
+    tryOn(null); // leaving takes off anything not bought
     cancelAnimationFrame(raf);
     if (window.ReefMap) window.ReefMap.render();
   }
 
   $('style-close').addEventListener('click', close);
+  $('style-buy').addEventListener('click', buy);
+  $('style-cancel').addEventListener('click', () => { tryOn(null); render(); });
   $('style').addEventListener('pointerdown', (e) => e.stopPropagation());
 
   window.StyleShop = { open, close };
