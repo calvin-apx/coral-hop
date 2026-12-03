@@ -178,20 +178,38 @@ function check(cond, what) { if (!cond) throw new Error(what); }
   });
 
   await step('Style Shop: try on, buy, wear, not enough pearls', async () => {
-    const r = await run(`Pets.addPearls(30); StyleShop.open(); // every hat costs 25 pearls or less
+    const r = await run(`Pets.state.items = {}; Pets.state.owned[Pets.state.selected].style = {}; Pets.state.pearls = 0;
+      Pets.addPearls(30); StyleShop.open(); // every hat costs 25 pearls or less
       const tiles = () => [...document.querySelectorAll('#style-hats .tile')];
-      const buy = document.getElementById('style-buy');
+      const eyeTiles = () => [...document.querySelectorAll('#style-eyes .tile')];
+      const buy = document.getElementById('style-buy'), msg = () => document.getElementById('style-msg').textContent;
+      const price = (t) => +t.getAttribute('aria-label').match(/([0-9]+) pearls/)[1];
       const before = Pets.state.pearls; tiles()[1].click(); // a tap only tries it on
-      const tried = Pets.state.pearls === before && !(Pets.current().style || {}).hat && !buy.disabled;
-      buy.click();
-      const bought = Pets.state.pearls < before && !!(Pets.current().style || {}).hat;
+      const tried = Pets.state.pearls === before && !(Pets.current().style || {}).hat && /Buy for/.test(buy.textContent);
+      // a hat and eyewear together: the Buy button adds both prices up
+      const sum = price(tiles()[1]) + price(eyeTiles()[1]); eyeTiles()[1].click();
+      const both = msg() === 'Trying on 2 items' && (sum > before ? buy.textContent.includes('Need ' + (sum - before) + ' more') : buy.textContent.includes(String(sum)));
+      // Done with unbought items on puts the worn outfit back
+      document.getElementById('style-close').click();
+      const reverted = document.body.classList.contains('style-open') && /not bought/.test(msg()) && !(Pets.current().style || {}).hat && document.getElementById('style-bar').classList.contains('hidden');
+      tiles()[1].click(); buy.click();
+      const bought = Pets.state.pearls < before && !!(Pets.current().style || {}).hat && /bought/.test(msg());
+      const one = (id) => document.querySelectorAll('#' + id + ' .note.wearing').length === 1;
+      const wearing = one('style-hats') && one('style-eyes');
+      const locked = [...document.querySelectorAll('#style .tile')].every((t) => { const l = t.getAttribute('aria-label') || '';
+        const m = l.match(/([0-9]+) pearls/); return !m || /owned|wearing/.test(l) || t.classList.contains('poor') === (+m[1] > Pets.state.pearls); });
       Pets.state.pearls = 0; tiles()[tiles().length - 1].click();
-      const refused = buy.disabled && /more pearl/.test(buy.textContent); buy.click();
+      const refused = !buy.disabled && /more pearl/.test(buy.textContent); buy.click();
+      const hint = /earn more pearls/.test(msg());
       StyleShop.close();
-      return { tried, bought, refused, pearls: Pets.state.pearls };`);
+      return { tried, both, reverted, bought, wearing, locked, refused, hint, pearls: Pets.state.pearls };`);
     check(r.tried, 'tapping a hat should try it on without taking pearls');
+    check(r.both, 'trying a hat and eyewear should add up both prices');
+    check(r.reverted, 'Done with unbought items should put the worn outfit back');
     check(r.bought, 'Buy should take pearls and put the hat on');
-    check(r.refused && r.pearls === 0, 'buying with no pearls should be refused');
+    check(r.wearing, 'each category should show exactly one Wearing caption');
+    check(r.locked, 'items costing more than the balance should be locked');
+    check(r.refused && r.hint && r.pearls === 0, 'buying with no pearls should be refused with a hint');
   });
 
   await step('Pet Nursery: hatch and switch pets', async () => {

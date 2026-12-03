@@ -2938,5 +2938,5 @@
     c.restore();
   }
 
-  window.Creatures = { SPECIES, OLD_TYPES, RETIRED, form, draw, renderTo, previewTo, fitZoom };
+  window.Creatures = { SPECIES, OLD_TYPES, RETIRED, form, draw, renderTo, previewTo, fitZoom, hat, eyewear }; // hat and eyewear: the Style Shop draws item-only thumbnails
 })();

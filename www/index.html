@@ -410,13 +410,6 @@
   #pet-line .slot { color: var(--muted); }
   #pet-line .slot canvas { background: var(--sky-soft); }
   #pet-big, #style-big { border-radius: 50%; background: var(--sky-soft); }
-  /* trying an item on before buying it */
-  #style-try { display: flex; gap: 8px; margin: 4px 0 6px; }
-  #style-try.hidden { display: none; }
-  #style-try .btn { margin: 0; }
-  #style-buy { flex: 2; }
-  #style-cancel { flex: 1; background: var(--card); color: var(--ink); border: 1px solid var(--line); }
-  .tile.trying { border-color: var(--pink); border-style: dashed; background: var(--pink-soft); }
   #egg-canvas, #evo-canvas { border-radius: 50%; background: var(--sky-soft); }
   #pet-line .slot.now canvas { outline: 2px solid var(--accent); }
   #pet-line i { color: var(--faint); }
@@ -458,14 +451,11 @@
   .tile.viewing { border-color: var(--accent); }
   .tile.selected { background: var(--pink-soft); }
   .tile small { color: var(--muted); }
-  #style .tile small { font-size: 11px; }
-  #style .tile span { white-space: normal; text-overflow: clip; line-height: 1.15; text-align: center; padding: 0 4px; } /* "Heart shades" wraps instead of "Heart sha…" */
   #pet-hatch[disabled] { opacity: 1; background: var(--fill); color: var(--muted); } /* not enough pearls: a readable hint, not a faded block */
   #pet-line { padding: 4px 3px 0; } /* room for the outline of the chosen form (the row scrolls, so it clips) */
   .tile.on { border-color: var(--accent); background: var(--fill); }
 
   /* style shop */
-  #style-msg { color: var(--warn-ink); }
   #style-panel h3 { font-size: 13px; font-weight: 700; letter-spacing: 0.02em; color: var(--accent); }
   .swatch { border: 2px solid #fff; box-shadow: 0 0 0 1px var(--line); }
   .swatch.on { border-color: #fff; box-shadow: 0 0 0 3px var(--accent); }
@@ -522,6 +512,73 @@
   #intro-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 
   .hidden { display: none !important; }
+  /* ---------- Style Shop: an iOS-style sheet. Flat white cards on lavender, one accent, green only for "Wearing".
+     The grid scrolls; the action bar is pinned to the bottom while something is being tried. ---------- */
+  #style { align-items: flex-end; }
+  #style-panel { display: flex; flex-direction: column; overflow: hidden; position: relative; padding: 0;
+    height: calc(100% - env(safe-area-inset-top, 0px) - 10px); border-radius: 14px 14px 0 0; }
+  #style .grabber { flex: none; width: 36px; height: 5px; margin: 6px auto 2px; border-radius: 3px; background: #c7c2da; }
+  .style-head { flex: none; gap: 10px; margin: 0; padding: 4px 16px 6px; }
+  .style-head h1 { flex: 1; text-align: left; white-space: nowrap; font-size: 22px; }
+  #style-close { min-height: 44px; min-width: 44px; padding: 0 4px; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .pearl-pill { display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px 0 9px; border-radius: 999px; background: var(--card);
+    font-size: 17px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+  #style-count { margin: 0; font-size: 17px; color: var(--ink); }
+  .pearl-pill.drop { animation: pill-drop 0.45s ease; }
+  @keyframes pill-drop { 35% { transform: scale(1.08); } }
+  .pearl-ico { display: inline-block; flex: none; width: 1em; height: 1em; border-radius: 50%; vertical-align: -0.14em;
+    background: radial-gradient(circle at 35% 32%, #fff 0 20%, #ffe3a3 34%, #f2b544 100%); box-shadow: inset 0 0 0 1px rgba(160, 110, 20, 0.35); }
+  .pearl-pill .pearl-ico { width: 17px; height: 17px; }
+
+  #style-scroll { flex: 1; min-height: 0; overflow-y: auto; touch-action: pan-y; -webkit-overflow-scrolling: touch; padding: 4px 16px 20px; }
+  #style-stage { width: 116px; height: 116px; margin: 0 auto; border-radius: 50%; background: var(--sky-soft); overflow: hidden; }
+  #style-big { display: block; width: 116px; height: 116px; background: none; border-radius: 0; }
+  #style-name { margin: 8px 0 0; font-size: 17px; font-weight: 600; }
+  #style-msg { min-height: 18px; margin: 2px 0 14px; font-size: 13px; color: var(--muted); }
+
+  .segmented { display: flex; gap: 2px; margin: 0 0 12px; padding: 2px; border-radius: 10px; background: #e6e1f5; }
+  .segmented button { flex: 1; min-height: 44px; border: 0; border-radius: 8px; background: transparent; color: var(--ink);
+    font: 500 14px inherit; font-family: inherit; cursor: pointer; }
+  .segmented button[aria-selected="true"] { background: var(--card); font-weight: 600; }
+  .segmented .hidden, #style [role="tabpanel"].hidden { display: none; }
+
+  #style .shop-grid { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  #style .tile { min-height: 128px; padding: 10px 6px; gap: 4px; justify-content: flex-start; border: 2px solid transparent;
+    border-radius: 14px; background: var(--card); color: var(--ink); box-shadow: none; }
+  #style .tile.on { border-color: var(--accent); background: var(--card); }
+  #style .tile canvas { width: 64px; height: 64px; flex: none; border-radius: 12px; background: #f1eefa; } /* a pale backing, so white items (the flower) show on the white card */
+  #style .tile.poor canvas { opacity: 0.35; filter: grayscale(1); }
+  #style .tile .name { font-size: 14px; font-weight: 500; line-height: 1.2; white-space: normal; text-align: center; overflow: visible; }
+  #style .tile .note { display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 18px; font-size: 13px; color: var(--muted); }
+  #style .tile .note svg { width: 13px; height: 13px; flex: none; }
+  #style .tile .note .pearl-ico { width: 13px; height: 13px; }
+  #style .tile .note.price { color: var(--ink); }
+  #style .tile .note.wearing { color: var(--good-ink); font-weight: 600; }
+  #style .tile .note.trying { color: var(--accent-ink); font-weight: 600; }
+  .ico { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+
+  #style-colour .swatches { gap: 8px; margin-bottom: 14px; }
+  #style .swatch { width: 44px; height: 44px; font-size: 12px; box-shadow: none; border: 2px solid var(--card); }
+  #style .swatch.on { box-shadow: 0 0 0 2px var(--accent); }
+  #style .chip { min-height: 44px; padding: 0 16px; font-size: 14px; font-weight: 500; background: var(--card); color: var(--ink); border: 2px solid transparent; border-radius: 14px; }
+  #style .chip.on { border-color: var(--accent); background: var(--card); }
+
+  #style-bar { flex: none; padding: 10px 16px calc(env(safe-area-inset-bottom, 0px) + 6px); background: var(--card); border-top: 0.5px solid rgba(60, 60, 67, 0.29); }
+  #style-bar.hidden { display: none; }
+  #style-buy { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; height: 48px; margin: 0; border-radius: 14px; font-size: 17px; font-weight: 600; }
+  #style-buy .pearl-ico { width: 18px; height: 18px; }
+  #style-buy.short { background: #e9e7ef; color: #45425a; }
+  .style-bar-row { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
+  #style-left { font-size: 13px; color: var(--muted); }
+  #style-cancel { min-height: 44px; padding: 0 2px 0 12px; border: 0; background: none; color: var(--accent-ink); font: 500 17px inherit; font-family: inherit; cursor: pointer; }
+
+  /* delight: a short pearl burst from the Buy button (the wiggle is in style.js); both respect Reduce Motion */
+  #style-fx { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+  #style-fx i { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 32%, #fff 0 20%, #ffe3a3 34%, #f2b544 100%); animation: pearl-burst 0.6s ease-out forwards; }
+  @keyframes pearl-burst { to { transform: translate(var(--dx), var(--dy)) scale(0.6); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { #style-fx { display: none; } .pearl-pill.drop { animation: none; } }
 </style>
 </head>
 <body>
@@ -643,23 +700,36 @@
 
 <div id="style" role="dialog" aria-modal="true" aria-label="Style Shop">
   <div id="style-panel">
-    <div class="pets-head"><h1>Style Shop</h1><button id="style-close" type="button">Done</button></div>
-    <p id="style-count"></p>
-    <canvas id="style-big"></canvas>
-    <h2 id="style-name"></h2>
-    <div id="style-msg" role="status"></div>
-    <div id="style-try" class="hidden">
-      <button class="btn use" id="style-buy" type="button"></button>
-      <button class="btn" id="style-cancel" type="button">Take it off</button>
+    <div class="grabber" aria-hidden="true"></div>
+    <div class="pets-head style-head">
+      <h1>Style Shop</h1>
+      <div id="style-pearls" class="pearl-pill"><i class="pearl-ico" aria-hidden="true"></i><span id="style-count">0</span><span class="sr"> pearls</span></div>
+      <button id="style-close" type="button">Done</button>
     </div>
-    <h3 id="style-h-colour">Colour</h3>
-    <div id="style-hues" class="swatches"></div>
-    <h3 id="style-h-pattern">Pattern</h3>
-    <div id="style-patterns" class="chips"></div>
-    <h3>Hats</h3>
-    <div id="style-hats" class="shop-grid"></div>
-    <h3>Eyewear</h3>
-    <div id="style-eyes" class="shop-grid"></div>
+    <div id="style-scroll">
+      <div id="style-stage"><canvas id="style-big"></canvas></div>
+      <h2 id="style-name"></h2>
+      <p id="style-msg" role="status" aria-live="polite"></p>
+      <div id="style-seg" class="segmented" role="tablist" aria-label="Category">
+        <button type="button" role="tab" data-tab="hat">Hats</button>
+        <button type="button" role="tab" data-tab="eyes">Eyewear</button>
+        <button type="button" role="tab" data-tab="colour" id="style-seg-colour">Colour</button>
+      </div>
+      <div id="style-hats" class="shop-grid" role="tabpanel"></div>
+      <div id="style-eyes" class="shop-grid" role="tabpanel"></div>
+      <div id="style-colour" role="tabpanel">
+        <div id="style-hues" class="swatches" aria-label="Colour"></div>
+        <div id="style-patterns" class="chips" aria-label="Pattern"></div>
+      </div>
+    </div>
+    <div id="style-bar" class="hidden">
+      <button class="btn use" id="style-buy" type="button"></button>
+      <div class="style-bar-row">
+        <span id="style-left"></span>
+        <button id="style-cancel" type="button">Remove</button>
+      </div>
+    </div>
+    <div id="style-fx" aria-hidden="true"></div>
   </div>
 </div>
 
