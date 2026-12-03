@@ -1,17 +1,19 @@
 /* Jelly Drift — the lobby sheet for real-player duels. Three views share it:
  *  - pick: who you are, Quick match, and a friend room (create one, or join with a code)
  *  - code: four letter boxes for a friend's room code
- *  - room: the room code to share, the seats, the start button and preset phrases
+ *  - room: the room code to share, the seats, the start button, preset phrases
+ *    and (friend rooms only) a field to type a short message
  * It only draws and reports taps; game.js talks to Online and tells this
  * sheet what to show.
  */
 (() => {
   'use strict';
   const $ = (id) => document.getElementById(id);
-  const SAY_FOR = 3500; // how long a phrase shows under its sender's row
+  const SAY_FOR = 4000; // how long a phrase shows under its sender's row
+  const KEEP_TYPED = 3; // typed messages stay; the last this many per player
   let h = null, view = 'pick', busy = null, info = null;
   let known = null;        // player ids already seen in this room (a new one pops in)
-  const said = new Map();  // player id → { text, until }
+  const said = new Map();  // player id → { typed: [text], phrase: { text, at, until } }
   const calm = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 
   // A light tap when someone joins, a success buzz on a win. Native app only
@@ -46,7 +48,7 @@
     q.textContent = 'Quick match'; q.removeAttribute('aria-busy');
   }
 
-  /** h: quick() · create() · join(code) · start(bots) · kick(id) · say(n) · leave() · exit() · name() · rename() · pet()
+  /** h: quick() · create() · join(code) · start(bots) · kick(id) · say(n) · sayText(text) · leave() · exit() · name() · rename() · pet()
    *  opts: { title, caption, noun ('duel'), cap } */
   // keep: coming back to the room we were already in, so show it as it was.
   let opts = {};
@@ -54,8 +56,20 @@
     h = handlers; opts = o || {};
     if (keep) show('room'); else pick('');
     document.body.classList.add('lobby-open');
+    fitKeyboard();
   }
-  function close() { document.body.classList.remove('lobby-open'); h = null; idle(); }
+  function close() { document.body.classList.remove('lobby-open'); h = null; idle(); $('lobby-text').blur(); }
+
+  // The sheet sits on the bottom of the visible part of the screen. When the
+  // keyboard opens, that part gets shorter and the sheet rides up with it in
+  // the same frame, instead of the page scrolling and the sheet jumping.
+  const vv = window.visualViewport;
+  function fitKeyboard() {
+    const box = $('lobby');
+    if (!vv || !document.body.classList.contains('lobby-open')) { box.style.top = ''; box.style.height = ''; return; }
+    box.style.top = vv.offsetTop + 'px'; box.style.height = vv.height + 'px';
+  }
+  if (vv) { vv.addEventListener('resize', fitKeyboard); vv.addEventListener('scroll', fitKeyboard); }
 
   /** The first view, with an optional message (a failed code goes back to the code view instead). */
   function pick(message, why) {
@@ -183,8 +197,18 @@
     g.append(b);
     if (sub.textContent) g.append(sub);
     row.append(av, g);
-    const s = said.get(p.id);
-    if (s && Date.now() < s.until) { const q = document.createElement('span'); q.className = 'say'; q.textContent = s.text; g.append(q); }
+    // what they said: typed lines stay, a phrase shows for a moment after them
+    const s = said.get(p.id), now = Date.now();
+    if (s) {
+      for (const t of s.typed) { const q = document.createElement('span'); q.className = 'say typed'; q.textContent = t; g.append(q); }
+      if (s.phrase && now < s.phrase.until) {
+        const q = document.createElement('span'); q.className = 'say';
+        q.textContent = s.phrase.text;
+        // the row is redrawn often: carry on the pop-in and fade-out from where they were
+        q.style.animationDelay = -(now - s.phrase.at) / 1000 + 's, ' + (s.phrase.until - now - 300) / 1000 + 's';
+        g.append(q);
+      }
+    }
     if (info && info.host && !p.me && !p.away) { // the host can take anyone else out of the room
       const out = document.createElement('button');
       out.type = 'button'; out.className = 'lb-text lobby-kick'; out.textContent = 'Remove';
@@ -237,17 +261,28 @@
     else if (!i.host && n >= 2) status = 'Waiting for the host to start';
     $('lobby-status').textContent = status;
     $('lobby-status').classList.toggle('hidden', !status);
+    // typing only in a friend room (one with a code); public rooms keep to the phrases
+    $('lobby-typebox').classList.toggle('hidden', !i.code);
+    if (!i.code) $('lobby-text').value = '';
   }
 
-  /** m: { id, name, text, mine } — shown for a moment under the sender's row. */
+  /** m: { id, name, text, typed, mine } — shown under the sender's row. A phrase shows
+   *  for a moment and a newer one takes its place; typed lines stay (the last few). */
   function chat(m) {
     if (!m || !m.id || view !== 'room') return;
-    said.set(m.id, { text: m.text, until: Date.now() + SAY_FOR });
+    const s = said.get(m.id) || { typed: [], phrase: null };
+    said.set(m.id, s);
+    if (m.typed) {
+      s.typed.push(m.text);
+      if (s.typed.length > KEEP_TYPED) s.typed.shift();
+    } else {
+      const at = Date.now();
+      s.phrase = { text: m.text, at, until: at + SAY_FOR };
+      setTimeout(() => {
+        if (s.phrase && Date.now() >= s.phrase.until) { s.phrase = null; if (info && view === 'room') room(info); }
+      }, SAY_FOR + 50);
+    }
     if (info) room(info);
-    setTimeout(() => {
-      const s = said.get(m.id);
-      if (s && Date.now() >= s.until) { said.delete(m.id); if (info && view === 'room') room(info); }
-    }, SAY_FOR + 50);
   }
 
   // ---------- taps ----------
@@ -283,7 +318,16 @@
     b.addEventListener('click', () => { if (h) h.say(n); }); // too soon after the last one: Online skips it
     phrases.append(b);
   });
+  // Typing (friend rooms). Send is always there; with nothing typed it does nothing.
+  $('lobby-type').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const field = $('lobby-text');
+    if (h && h.sayText && h.sayText(field.value)) field.value = ''; // turned down: kept, quietly, to change
+  });
   $('lobby').addEventListener('pointerdown', (e) => e.stopPropagation());
 
-  window.Lobby = { open, close, pick, room, chat, haptic };
+  // Quick match straight away (Play again after a quick-match duel).
+  function quick() { pick(''); $('lobby-quick').click(); }
+
+  window.Lobby = { open, close, pick, room, chat, haptic, quick };
 })();

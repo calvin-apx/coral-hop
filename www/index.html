@@ -462,8 +462,9 @@
   .lb-seat small { font-size: 13px; color: var(--muted); }
   .lb-seat small.host { color: var(--good-ink); font-weight: 600; }
   .lb-seat .say { align-self: flex-start; margin-top: 3px; padding: 3px 10px; border-radius: 12px 12px 12px 4px; background: #ebe7fd; color: var(--accent-ink);
-    font-size: 14px; font-weight: 600; animation: lb-say 0.25s ease-out; }
+    font-size: 14px; font-weight: 600; animation: lb-say 0.25s ease-out both, lb-gone 0.3s ease-in forwards; }
   @keyframes lb-say { from { opacity: 0; transform: translateY(4px); } }
+  @keyframes lb-gone { to { opacity: 0; } }
   .lb-seat.empty b { font-weight: 400; color: var(--muted); }
   .lb-wait { flex: none; display: grid; place-items: center; box-sizing: border-box; width: 40px; height: 40px; border: 2px dashed #b7aee0; border-radius: 50%; }
   .lb-wait i { width: 16px; height: 16px; border: 2px solid #d9d3f3; border-top-color: var(--accent); border-radius: 50%; animation: lb-spin 0.9s linear infinite; }
@@ -474,12 +475,53 @@
   #lobby-start, #lobby-bots { margin-top: 16px; }
   #lobby-status { margin-top: 14px; text-align: center; font-size: 15px; }
 
+  /* a duel's result card and pause card: white, 20pt corners, no shadow, centred over the game */
+  .duel-layer { position: fixed; inset: 0; z-index: 7; display: none; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; pointer-events: none; }
+  body.duel-result #duel-result, body.duel-menu #duel-menu { display: flex; }
+  body.duel-menu #duel-menu { background: rgba(18, 48, 74, 0.25); pointer-events: auto; }
+  body.duel-result #topbar, body.duel-menu #topbar { visibility: hidden; }
+  .dr-card { pointer-events: auto; box-sizing: border-box; width: min(100%, 340px); padding: 24px 20px 8px; border-radius: 20px; background: #fff; text-align: center;
+    color: #12304a; font-family: -apple-system, "SF Pro Text", system-ui, "Segoe UI", Roboto, sans-serif; animation: dr-in 0.3s cubic-bezier(.2, 1.2, .4, 1); }
+  @keyframes dr-in { from { opacity: 0; transform: translateY(-24px); } }
+  .dr-card h2 { margin: 0 0 18px; font-size: 22px; font-weight: 500; line-height: 1.25; color: #12304a; }
+  .dr-vs { display: flex; justify-content: center; gap: 12px; margin-bottom: 18px; }
+  .dr-p { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .dr-p canvas { width: 64px; height: 64px; border-radius: 50%; background: #e3f3ff; margin-bottom: 6px; }
+  .dr-p .nm { max-width: 100%; font-size: 15px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dr-p .sc { font-size: 34px; font-weight: 600; line-height: 1.1; color: #12304a; font-variant-numeric: tabular-nums; }
+  .dr-p .sc.win { color: var(--accent); }
+  .dr-line { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0 0 8px; font-size: 15px; color: #12304a; }
+  .dr-line .pearl-ico { width: 16px; height: 16px; }
+  .dr-card .lb-fill { margin-top: 14px; }
+  .dr-card .dr-map { display: flex; width: 100%; justify-content: center; margin-top: 4px; font-size: 17px; font-weight: 600; color: var(--accent); }
+  #dm-text { color: var(--muted); }
+  #dm-text:empty { display: none; }
+  /* the pause button: 36pt round and see-through white, with a 44pt tap area, level with the score capsule */
+  #duel-pause { position: fixed; z-index: 6; display: none; width: 44px; height: 44px; margin: 0; padding: 0; border: 0; background: none; cursor: pointer; }
+  body.duel-on #duel-pause { display: grid; place-items: center; }
+  body.duel-menu #duel-pause, body.duel-result #duel-pause { display: none; }
+  #duel-pause span { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: rgba(255, 255, 255, 0.7); color: #12304a; }
+  #duel-pause svg { width: 18px; height: 18px; }
+  @media (prefers-reduced-motion: reduce) { .dr-card { animation: none; } }
+
   /* preset phrases: one row of capsules that scrolls sideways */
   .lb-phrases { display: flex; gap: 8px; margin: 0 -16px; padding: 2px 16px 6px; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; }
   .lb-phrases::-webkit-scrollbar { display: none; }
   .lb-phrases button { flex: none; min-height: 40px; padding: 0 16px; border: 0; border-radius: 20px; background: var(--card); color: var(--ink);
     font: inherit; font-size: 15px; font-weight: 500; white-space: nowrap; cursor: pointer; box-shadow: inset 0 0 0 1px var(--line); }
   .lb-phrases button:active { background: #ebe7fd; }
+  .lb-phrases::after { content: ''; flex: 0 0 8px; } /* room after the last phrase, so it scrolls fully into view */
+  /* typing, in friend rooms only */
+  .lb-type { display: flex; align-items: center; gap: 4px; box-sizing: border-box; height: 44px; margin: 12px 0 0; padding: 0 6px 0 14px; border-radius: 14px; background: var(--card); }
+  .lb-type input { flex: 1; min-width: 0; height: 100%; margin: 0; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-size: 16px; outline: none; }
+  .lb-type input::placeholder { color: var(--muted); }
+  .lb-type .lb-text { min-height: 44px; font-size: 16px; font-weight: 600; color: var(--accent); }
+  .lb-safe { margin: 8px 4px 0; font-size: 12px; line-height: 1.35; color: var(--muted); }
+  .lb-seat .say.typed { border-radius: 12px; background: var(--fill); color: var(--ink); font-weight: 500; white-space: normal; overflow-wrap: anywhere; animation: lb-say 0.25s ease-out; }
+  /* the sheets are as tall as what they hold, on the bottom edge, above the home indicator */
+  #lobby { align-items: flex-end; }
+  #lobby #lobby-panel { height: auto; max-height: calc(100% - env(safe-area-inset-top, 0px) - 10px); border-radius: 20px 20px 0 0;
+    padding-top: 18px; padding-bottom: calc(30px + env(safe-area-inset-bottom, 0px)); }
   @media (prefers-reduced-motion: reduce) {
     #lobby *, #lobby *::before, #lobby *::after { animation: none !important; transition: none !important; }
     .lb-wait i { border-color: #d9d3f3; border-top-color: var(--accent); }
@@ -824,6 +866,33 @@
   <button class="btn use" id="res-again" type="button">Swim again</button>
 </div>
 
+<!-- a duel's result: both players side by side (game.js showDuelResult) -->
+<div id="duel-result" class="duel-layer" role="dialog" aria-modal="true" aria-labelledby="dr-title">
+  <div class="dr-card">
+    <h2 id="dr-title">You won</h2>
+    <div class="dr-vs">
+      <div class="dr-p"><canvas id="dr-me-pet" width="64" height="64" aria-hidden="true"></canvas><span class="nm">You</span><b class="sc" id="dr-me-score">0</b></div>
+      <div class="dr-p"><canvas id="dr-them-pet" width="64" height="64" aria-hidden="true"></canvas><span class="nm" id="dr-them-name">Rival</span><b class="sc" id="dr-them-score">0</b></div>
+    </div>
+    <p class="dr-line" id="dr-pearls"><i class="pearl-ico" aria-hidden="true"></i><span id="dr-pearls-text"></span></p>
+    <p class="dr-line" id="dr-grow"></p>
+    <p class="dr-line" id="dr-wins"></p>
+    <button class="lb-fill" id="dr-again" type="button">Play again</button>
+    <button class="lb-text dr-map" id="dr-map" type="button">Back to map</button>
+  </div>
+</div>
+
+<!-- a duel's pause button and its card -->
+<button id="duel-pause" type="button" aria-label="Pause"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12M15 6v12" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></span></button>
+<div id="duel-menu" class="duel-layer" role="dialog" aria-modal="true" aria-labelledby="dm-title">
+  <div class="dr-card">
+    <h2 id="dm-title">Paused</h2>
+    <p class="dr-line" id="dm-text"></p>
+    <button class="lb-fill" id="dm-keep" type="button">Keep playing</button>
+    <button class="lb-text dr-map" id="dm-leave" type="button">Leave duel</button>
+  </div>
+</div>
+
 <div id="lobby" role="dialog" aria-modal="true" aria-labelledby="lobby-title">
   <div id="lobby-panel">
     <div class="pets-head"><h1 id="lobby-title">1 vs 1</h1><button id="lobby-leave" type="button">Cancel</button></div>
@@ -867,6 +936,13 @@
       <p class="lb-foot" id="lobby-status" role="status"></p>
       <h2 class="lb-sec">Say something</h2>
       <div class="lb-phrases" id="lobby-phrases" role="group" aria-label="Say something"></div>
+      <div id="lobby-typebox" class="hidden">
+        <form class="lb-type" id="lobby-type" autocomplete="off">
+          <input id="lobby-text" type="text" maxlength="80" placeholder="Type a message" aria-label="Type a message" autocomplete="off" autocorrect="on" enterkeyhint="send">
+          <button class="lb-text" id="lobby-send" type="submit">Send</button>
+        </form>
+        <p class="lb-safe">Only friends with your code can see this. Never share your real name, address, or phone number.</p>
+      </div>
     </div>
   </div>
 </div>
@@ -1102,6 +1178,7 @@
 <script src="creatures.js"></script>
 <script src="petinfo.js"></script>
 <script src="pets.js"></script>
+<script src="chat-rules.js"></script>
 <script src="online.js"></script>
 <script src="lobby.js"></script>
 <script src="celebrate.js"></script>

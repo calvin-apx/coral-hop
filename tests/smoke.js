@@ -276,6 +276,25 @@ function check(cond, what) { if (!cond) throw new Error(what); }
     check(/evolved into/.test(r.title) && !/evo-open/.test(r.body), 'evolution pop-up should show and close');
   });
 
+  await step('duel pause: the button is no swim tap, and pauses a computer duel', async () => {
+    const r = await run(`const J = __jelly; J.setMode('duel'); J.press();
+      await __until(() => J.state === 1 && document.body.classList.contains('duel-on'));
+      const btn = document.getElementById('duel-pause'), box = btn.getBoundingClientRect();
+      const vy = J.jelly.vy;
+      btn.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); btn.click();
+      const tapped = J.jelly.vy < vy - 50;
+      const open = document.body.classList.contains('duel-menu');
+      const s0 = J.score, y0 = J.jelly.y; await new Promise((ok) => setTimeout(ok, 400));
+      const frozen = J.jelly.y === y0;
+      document.getElementById('dm-keep').click();
+      await new Promise((ok) => setTimeout(ok, 200));
+      const moving = J.jelly.y !== y0;
+      return { size: [Math.round(box.width), Math.round(box.height), Math.round(box.left)], tapped, open, frozen, moving, menu: document.body.classList.contains('duel-menu') };`);
+    check(r.size[0] === 44 && r.size[1] === 44 && r.size[2] < 40, 'a 44pt tap area at the top left: ' + r.size);
+    check(r.open && !r.tapped, 'the pause button opens its card and is not a swim tap');
+    check(r.frozen && r.moving && !r.menu, 'a computer duel pauses, and Keep playing goes on');
+  });
+
   for (const mode of ['duel', 'death']) {
     await step('bot fight: ' + mode, async () => {
       const r = await run(`const J = __jelly; J.setMode('${mode}'); const bots = J.match.bots.length; J.press();
@@ -313,22 +332,48 @@ function check(cond, what) { if (!cond) throw new Error(what); }
       $(A, 'lobby-create').click();
       const code = await __until(() => $(A, 'lobby-code-show').dataset.code);`;
 
-  await step('online (local stand-in): friend room, code boxes, preset phrases only, duel, back to lobby', async () => {
+  await step('chat rules: one shared list, database rules in sync, filter blocks contact details', async () => {
+    const chat = require('../www/chat-rules.js');
+    const { execFileSync } = require('child_process');
+    execFileSync(process.execPath, [path.join(__dirname, '..', 'scripts', 'make-rules.js'), '--check']);
+    const r = await run(`return { same: JSON.stringify(Online.PHRASES) === JSON.stringify(JellyChat.PHRASES), max: Online.TEXT_MAX };`);
+    const rules = fs.readFileSync(path.join(__dirname, '..', 'database.rules.json'), 'utf8');
+    check(r.same && rules.includes("val() <= " + (chat.PHRASES.length - 1) + ' '), 'the game and the database rules should read one phrase list');
+    for (const bad of ['call 0917 123 4567', 'see www.reef.com', 'me@mail.com', 'x'.repeat(81)]) check(chat.cleanText(bad).blocked, 'should block: ' + bad);
+    check(chat.cleanText('see you at the rock').text === 'see you at the rock', 'plain words go through');
+    check(!chat.allowed({ u: 'a', n: 'b', t: 'hi' }, false) && chat.allowed({ u: 'a', n: 'b', t: 'hi' }, true), 'typed only in friend rooms');
+    return r.max + ' letters';
+  });
+
+  await step('online (local stand-in): friend room, phrases and typing, duel, result card, play again', async () => {
     await run(`localStorage.removeItem('jd_localnet'); localStorage.jd_mode = 'duel';`);
     await go(base + '/__two.html');
     const r = await run(LOBBY_HELPERS + `
       if (!shown(A, 'lobby-bots') || shown(A, 'lobby-start')) throw new Error('alone, the host should be offered a computer rival, not Start');
-      if (A.document.querySelector('#lobby-panel input:not(#lobby-boxes input), #lobby-panel textarea, #lobby-panel form')) throw new Error('there should be no place to type chat');
+      if (!shown(A, 'lobby-typebox')) throw new Error('a friend room should have the text field');
+      // alone, the sender still sees their own phrase straight away, under their own row
+      A.document.querySelectorAll('#lobby-phrases button')[0].click(); // [0] is 'Hi'
+      if (!/Hi/.test(A.document.querySelector('#lobby-players .lb-seat').textContent)) throw new Error('the sender should see their own phrase at once');
       enterCode(B, code);
       await __until(() => seats(A) === 2 && seats(B) === 2);
-      A.document.querySelectorAll('#lobby-phrases button')[0].click(); // [0] is 'Hi'
-      await __until(() => [...B.document.querySelectorAll('#lobby-players .say')].some((e) => e.textContent === 'Hi'));
-      // words that are not a preset phrase never show, even written straight into the room
+      const names = (w) => [...w.document.querySelectorAll('#lobby-players .lb-seat b')].map((e) => e.textContent);
+      await new Promise((ok) => setTimeout(ok, 1100));
+      A.document.querySelectorAll('#lobby-phrases button')[1].click(); // 'Good luck' takes the place of 'Hi'
+      await __until(() => [...B.document.querySelectorAll('#lobby-players .say')].some((e) => e.textContent === 'Good luck'));
+      if (/\bHi\b/.test(A.document.querySelector('#lobby-players .lb-seat').textContent)) throw new Error('a new phrase should replace the last one');
+      // B types: it stays under B's row on both screens; contact details never go out
+      $(B, 'lobby-text').value = 'see you at the rock'; $(B, 'lobby-send').click();
+      await __until(() => /see you at the rock/.test($(A, 'lobby-players').textContent));
+      await new Promise((ok) => setTimeout(ok, 1100));
+      $(B, 'lobby-text').value = 'call me 0917 123 4567'; $(B, 'lobby-send').click();
+      if ($(B, 'lobby-text').value !== 'call me 0917 123 4567') throw new Error('a message that is turned down stays in the field');
+      // nothing outside the rules shows, even written straight into the room
       const net = JSON.parse(localStorage.jd_localnet), rid = 'c' + code;
-      net.rooms[rid].chat = Object.assign(net.rooms[rid].chat || {}, { zz1: { u: B.Online.uid, n: 'x', t: 'call me 0917 123 4567' }, zz2: { u: B.Online.uid, n: 'x', p: 99 } });
+      net.rooms[rid].chat = Object.assign(net.rooms[rid].chat || {}, { zz1: { u: B.Online.uid, n: 'x', t: 'mail me at a@b.com' }, zz2: { u: B.Online.uid, n: 'x', p: 99 } });
       localStorage.jd_localnet = JSON.stringify(net); new BroadcastChannel('jd_localnet').postMessage(1);
       await new Promise((ok) => setTimeout(ok, 400));
-      if (/0917|call me/.test(A.document.getElementById('lobby-panel').textContent)) throw new Error('typed text reached the other player');
+      if (/0917|a@b/.test(A.document.getElementById('lobby-panel').textContent)) throw new Error('contact details reached the other player');
+      const before = names(A);
       // both seats filled: the host starts, the guest waits
       if (!shown(A, 'lobby-start') || shown(A, 'lobby-bots')) throw new Error('the host should now have Start the duel');
       if (shown(B, 'lobby-start') || !/Waiting for the host to start/.test($(B, 'lobby-status').textContent)) throw new Error('the guest should wait for the host');
@@ -341,14 +386,39 @@ function check(cond, what) { if (!cond) throw new Error(what); }
       await __until(() => A.__jelly.match.over && B.__jelly.match.over, 30000);
       __pilot(A, false);
       const ra = A.__jelly.match.result, rb = B.__jelly.match.result;
-      await __until(() => A.__jelly.state === 2);
-      await new Promise((ok) => setTimeout(ok, 1500));
-      A.__jelly.press(); B.__jelly.press();
+      // the result card: both players, a winner, no Best, Play again and Back to map
+      await __until(() => A.document.body.classList.contains('duel-result') && B.document.body.classList.contains('duel-result'), 8000);
+      const card = $(A, 'duel-result').textContent;
+      if (/Best|fight|Back to lobby|!/.test(card)) throw new Error('the result card has old words: ' + card);
+      if (!/You won|won this one|It's a tie/.test($(A, 'dr-title').textContent)) throw new Error('headline: ' + $(A, 'dr-title').textContent);
+      if (getComputedStyle($(A, 'topbar')).visibility !== 'hidden') throw new Error('the back arrow and pearls should hide behind the result card');
+      const them = $(A, 'dr-them-name').textContent;
+      $(A, 'dr-again').click(); $(B, 'dr-again').click();
       await __until(() => A.document.body.classList.contains('lobby-open') && B.document.body.classList.contains('lobby-open'));
       await __until(() => seats(A) === 2 && !/Still in the/.test($(A, 'lobby-players').textContent), 5000);
-      return { code, ra, rb, names: [A.__jelly && $(A, 'lobby-players').textContent] };`);
+      const after = names(A);
+      if (JSON.stringify(before) !== JSON.stringify(after)) throw new Error('names changed: ' + before + ' → ' + after);
+      if (!before.includes(them)) throw new Error('the result card should name the rival as the room did: ' + them);
+      return { code, ra, rb };`);
     check(r.ra.win !== r.rb.win || (r.ra.draw && r.rb.draw), 'both players should agree on the winner: ' + JSON.stringify([r.ra, r.rb]));
     return 'room ' + r.code + ', A ' + (r.ra.win ? 'won' : 'lost');
+  });
+
+  await step('online (local stand-in): a public room has phrases but nowhere to type', async () => {
+    await run(`localStorage.removeItem('jd_localnet'); localStorage.jd_mode = 'duel';`);
+    await go(base + '/__two.html');
+    const r = await run(`
+      const A = document.getElementById('A').contentWindow;
+      await __until(() => A.__jelly && A.Online.uid); await A.Online.ready;
+      A.ReefMap.close(); A.__jelly.press();
+      A.document.getElementById('lobby-quick').click();
+      await __until(() => A.document.getElementById('lobby-title').textContent === 'Public room');
+      const typing = !A.document.getElementById('lobby-typebox').classList.contains('hidden');
+      const sent = A.Online.sayText('hello');
+      const panel = A.document.getElementById('lobby-panel').getBoundingClientRect();
+      return { typing, sent, bottom: Math.round(panel.bottom), h: A.innerHeight, top: Math.round(panel.top) };`);
+    check(!r.typing && !r.sent, 'a public room must not take typed messages');
+    check(r.bottom === r.h && r.top > 0, 'the sheet should sit on the bottom edge, only as tall as it needs: ' + JSON.stringify(r));
   });
 
   await step('online (local stand-in): wrong code, then host removes a player, who cannot rejoin', async () => {

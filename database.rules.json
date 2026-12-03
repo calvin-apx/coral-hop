@@ -10,16 +10,29 @@
     },
     "rooms": {
       ".read": "auth != null",
-      ".indexOn": ["ts"],
+      ".indexOn": [
+        "ts"
+      ],
       "$room": {
         ".write": "auth != null",
         "chat": {
           "$msg": {
-            ".validate": "newData.hasChildren(['u', 'n', 'p']) && newData.child('u').val() === auth.uid && newData.child('n').isString() && newData.child('n').val().length <= 16 && newData.child('p').isNumber() && newData.child('p').val() >= 0 && newData.child('p').val() <= 11 && newData.child('p').val() % 1 === 0",
-            "u": { ".validate": true },
-            "n": { ".validate": true },
-            "p": { ".validate": true },
-            "$other": { ".validate": false }
+            ".validate": "newData.hasChildren(['u', 'n']) && newData.child('u').isString() && newData.child('u').val().beginsWith(auth.uid + '-') && newData.child('n').isString() && newData.child('n').val().length <= 16 && ((newData.child('p').isNumber() && newData.child('p').val() >= 0 && newData.child('p').val() <= 11 && newData.child('p').val() % 1 === 0 && !newData.hasChild('t')) || (!newData.hasChild('p') && root.child('rooms').child($room).child('code').val().length === 4 && newData.child('t').isString() && newData.child('t').val().length >= 1 && newData.child('t').val().length <= 80 && !newData.child('t').val().matches(/.*(https?:|www[.]|[a-z0-9][.](com|net|org|io|gg|me|ly|co|tv|app|xyz|link|be|us|uk|ph|info|site)([^a-z]|$)).*/i) && !newData.child('t').val().matches(/.*[^ @]+@[^ @]+[.][a-z][a-z].*/i) && !newData.child('t').val().matches(/.*(^|[ ])@[a-z0-9_.][a-z0-9_.].*/i) && !newData.child('t').val().matches(/.*([0-9][ .()-]*){7}.*/i)))",
+            "u": {
+              ".validate": true
+            },
+            "n": {
+              ".validate": true
+            },
+            "p": {
+              ".validate": true
+            },
+            "t": {
+              ".validate": true
+            },
+            "$other": {
+              ".validate": false
+            }
           }
         }
       }

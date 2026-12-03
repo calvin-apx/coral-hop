@@ -7,7 +7,8 @@
  *  - Join with code: enter a friend's code.
  * A room outlives a fight: when it ends, players come back to the same room,
  * with the same people and chat, and can go again.
- * In the room players see each other and can send preset phrases. When two
+ * In the room players see each other and can send preset phrases (and, in a
+ * friend room, short typed messages: see chat-rules.js). When two
  * or more are in, or when the host picks computer rivals, the host (whoever
  * opened the room) freezes the line-up and sets a shared start time and reef seed. During
  * the fight every player publishes their own position, score and alive flag
@@ -25,17 +26,12 @@
   const FRESH = 8000;     // a public room whose host has been quiet this long is ignored
   const COUNTDOWN = 3500; // line-up frozen → fight starts
   // Empty seats in any fight are filled with computer rivals.
-  // Chat is preset phrases only: a message is a phrase's number, and every phone
-  // shows its own copy of the words. Nothing typed is ever sent. The database
-  // rules (database.rules.json) refuse any chat message that is not a phrase
-  // number, so an altered copy of the game can't send words of its own either,
-  // and every reader ignores anything else as well.
-  // Keep the order: a message is the index into this list (builds are kept apart by VER).
-  const PHRASES = ['Hi', 'Good luck', 'Have fun', 'Ready?', 'Wait for me', "Let's go", 'Good game', 'Nice swim', 'Wow', 'So close', 'Again?', 'Bye'];
-  const CHAT_GAP = 1500; // at most one message per this many ms
-  /** A chat message as stored: { u: sender id, n: sender nickname, p: phrase number }, and nothing else. */
-  const isPhrase = (m) => !!m && Number.isInteger(m.p) && m.p >= 0 && m.p < PHRASES.length &&
-    typeof m.u === 'string' && typeof m.n === 'string' && Object.keys(m).every((k) => k === 'u' || k === 'n' || k === 'p');
+  // Chat rules live in chat-rules.js (window.JellyChat), which the database rules
+  // are built from too. Preset phrases work in every room and are sent as their
+  // number; typed messages only in friend rooms. Every reader checks each
+  // message again with the same test, so nothing else is ever shown.
+  const { PHRASES, NAME_MAX, cleanText, allowed } = window.JellyChat;
+  const CHAT_GAP = 1000; // at most one message per this many ms
   const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // no I or O: easy to read aloud
   const VER = window.JELLY_VERSION || 0; // players on different builds are kept apart
   const room$ = (id) => 'rooms/' + id;
@@ -43,6 +39,21 @@
 
   let be = null;   // backend
   let room = null; // the room we are in (lobby or fight)
+
+  // A player id is the account id plus a code for this copy of the game. The
+  // same account signed in on two phones, or open in two tabs, shares one
+  // account id; with the account id alone both copies took one seat, so the
+  // second to join renamed the first and their messages looked like one
+  // player's. The code is kept for the tab's life, so a reload keeps the seat.
+  function seatCode() {
+    let c = '';
+    try { c = sessionStorage.getItem('jd_seat') || ''; } catch (e) {}
+    if (!/^[a-z0-9]{6}$/.test(c)) {
+      c = Math.random().toString(36).slice(2, 8).padEnd(6, '0');
+      try { sessionStorage.setItem('jd_seat', c); } catch (e) {}
+    }
+    return c;
+  }
 
   // ---------- Firebase backend ----------
   async function firebaseBackend() {
@@ -55,7 +66,7 @@
     let offset = 0;
     db.ref('.info/serverTimeOffset').on('value', (s) => { offset = s.val() || 0; });
     return {
-      uid: user.uid,
+      uid: user.uid + '-' + seatCode(),
       now: () => Date.now() + offset,
       set: (p, v) => db.ref(p).set(v),
       remove: (p) => db.ref(p).remove(),
@@ -93,8 +104,9 @@
     return {
       uid, now: () => Date.now(),
       set(p, v) {
-        // the same check the database rules make: a chat message must be a phrase, sent as yourself
-        if (/^rooms\/[^/]+\/chat\/[^/]+$/.test(p) && v != null && !(isPhrase(v) && v.u === uid && v.n.length <= 16)) return Promise.reject(new Error('PERMISSION_DENIED'));
+        // the same check the database rules make: sent as yourself, a phrase, or typed in a friend room
+        const m = /^rooms\/([^/]+)\/chat\/[^/]+$/.exec(p);
+        if (m && v != null && !(v.u === uid && allowed(v, String(get(read(), 'rooms/' + m[1] + '/code') || '').length === 4))) return Promise.reject(new Error('PERMISSION_DENIED'));
         write((t) => put(t, p, v));
         return Promise.resolve();
       },
@@ -136,7 +148,7 @@
   function join(how, mode, cap, me, h) {
     cancel();
     const now = be.now();
-    const r = room = { id: null, mode, cap, h, offs: [], host: false, hostId: null, code: null, started: false, players: {} };
+    const r = room = { id: null, mode, cap, h, offs: [], shown: new Set(), host: false, hostId: null, code: null, started: false, players: {} };
     r.me = { name: me.name, pet: me.pet, j: now, ready: false, here: true, ver: VER }; // here: in the lobby, not off in a fight
     be.sweep('rooms', now - 3600000); // tidy rooms left over from old fights
     let step;
@@ -185,10 +197,14 @@
         });
       };
       r.offs.push(be.on(base + '/p', r.onPlayers));
-      // A phrase arrives as its number. Anything else is ignored.
+      // A phrase arrives as its number; typed words only count in a friend room.
+      // Anything else is ignored. Our own messages were shown when sent.
       r.offs.push(be.onChild(base + '/chat', (key, m) => {
-        if (room !== r || !isPhrase(m)) return;
-        h.chat({ id: m.u, name: m.n.slice(0, 16), p: m.p, text: PHRASES[m.p], mine: m.u === be.uid });
+        if (room !== r || r.shown.has(key) || !allowed(m, !!r.code)) return;
+        const text = 'p' in m ? PHRASES[m.p] : cleanText(m.t).text;
+        if (!text) return;
+        r.shown.add(key);
+        h.chat({ id: m.u, name: m.n, text, typed: !('p' in m), mine: m.u === be.uid });
       }));
       r.offs.push(be.on(base + '/kick/' + be.uid, (v) => { if (v && room === r && !r.host) none(r, 'kicked'); }));
       r.offs.push(be.on(base + '/start', (info) => { if (info && room === r && !r.started) started(r, info); }));
@@ -311,16 +327,33 @@
 
   function setReady(on) { if (room && room.mine && !room.started) be.set(room.mine + '/ready', !!on); }
 
-  /** Say one of the preset phrases, by its number. True when sent, false if too soon or not a phrase. */
+  // Send a chat message. The sender sees it at once, even alone in the room;
+  // if the database turns it down it fails quietly, with a note in the console.
   let lastSaid = 0;
-  function say(n) {
-    if (!room || !room.mine || !Number.isInteger(n) || !PHRASES[n]) return false;
-    const now = be.now();
+  function post(body, text) {
+    const r = room, now = be.now();
     if (now - lastSaid < CHAT_GAP) return false; // no spamming
     lastSaid = now;
     const key = now.toString(36) + Math.random().toString(36).slice(2, 6);
-    Promise.resolve(be.set(room$(room.id) + '/chat/' + key, { u: be.uid, n: String(room.me.name).slice(0, 16), p: n })).catch(() => {});
+    const m = Object.assign({ u: be.uid, n: String(r.me.name).slice(0, NAME_MAX) }, body);
+    r.shown.add(key);
+    r.h.chat({ id: m.u, name: m.n, text, typed: !('p' in m), mine: true });
+    Promise.resolve(be.set(room$(r.id) + '/chat/' + key, m))
+      .catch((e) => console.warn('Chat message not sent:', (e && e.message) || e, m));
     return true;
+  }
+  /** Say one of the preset phrases, by its number. True when sent, false if too soon or not a phrase. */
+  function say(n) {
+    if (!room || !room.mine || !Number.isInteger(n) || !PHRASES[n]) return false;
+    return post({ p: n }, PHRASES[n]);
+  }
+  /** Friend rooms only: send typed words. True when sent; false if empty, too soon or turned down. */
+  function sayText(raw) {
+    if (!room || !room.mine || !room.code) return false;
+    const c = cleanText(raw);
+    if (c.blocked) { console.warn('Chat message not sent: it has ' + (c.blocked === 'long' ? 'too many letters' : 'a ' + c.blocked)); return false; }
+    if (!c.text) return false;
+    return post({ t: c.text }, c.text);
   }
 
   /** Publish states keyed by player id. */
@@ -343,6 +376,7 @@
     get uid() { return be && be.uid; },
     now: () => (be ? be.now() : Date.now()),
     get inRoom() { return !!(room && room.mine); },
-    PHRASES, join, cancel, leave: cancel, backToLobby, setReady, say, send, start, kick,
+    PHRASES, TEXT_MAX: window.JellyChat.TEXT_MAX, get friendRoom() { return !!(room && room.code); },
+    join, cancel, leave: cancel, backToLobby, setReady, say, sayText, send, start, kick,
   };
 })();

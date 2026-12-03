@@ -115,9 +115,11 @@
     const pet = s.owned[id], r = rule(pet.stage, species(id));
     return r ? { score: r.score, runs: r.runs, passes: pet.passes } : null; // null: fully evolved
   }
+  // The growth line, in the Nursery's words ("Tuft growth: 3 of 4"). The result
+  // card and the Nursery both read progress(), so they always agree.
   function progressText(id) {
     const p = progress(id);
-    return p ? `Next form: score ${p.score}+ · ${p.passes}/${p.runs} runs` : `${species(id).top || 'Royal'} · fully evolved`;
+    return p ? `${nameOf(id, s.owned[id].stage)} growth: ${p.passes} of ${p.runs}` : `Fully grown · ${species(id).top || 'Royal'} form`;
   }
 
   /** Called by the game when a run ends. */
@@ -126,6 +128,7 @@
     const id = s.selected, pet = s.owned[id], r = rule(pet.stage, species(id));
     let evolved = null;
     const passed = !!r && score >= r.score;
+    let text = '';
     if (passed) {
       pet.passes++;
       if (pet.passes >= r.runs) {
@@ -135,10 +138,13 @@
         // Hats and eyewear stay on.
         if (pet.style) { delete pet.style.hue; delete pet.style.pattern; }
         evolved = { id, from: pet.stage - 1, to: pet.stage };
+        text = `${nameOf(id, pet.stage - 1)} growth: ${r.runs} of ${r.runs}`; // the count that made it grow
       }
     }
     save(); renderButton();
-    return { evolved, passed, text: progressText(id) };
+    // The Nursery opens on the pet that just swam, so its count is the one the result card showed.
+    if (opened) { viewing = id; peek = null; }
+    return { evolved, passed, text: text || progressText(id) };
   }
 
   function unowned() { return C.SPECIES.filter((sp) => !s.owned[sp.id]).map((sp) => sp.id); }

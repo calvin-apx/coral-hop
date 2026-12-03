@@ -268,6 +268,7 @@
     const mine = room = {};
     const inLobby = () => room === mine && net && net.phase === 'lobby';
     const enter = (how) => {
+      mine.how = how; // how this duel started, for Play again
       const m = MODES[mode], pet = window.Pets.current();
       Online.join(how, mode, m.rivals + m.allies + 1, { name: playerName(), pet: { id: pet.sp.id, stage: pet.stage, style: Object.assign({}, pet.style) } }, {
         lobby(info) {
@@ -312,6 +313,7 @@
       start: (bots) => Online.start(bots),
       kick: (id) => Online.kick(id),
       say: (n) => Online.say(n),
+      sayText: (t) => Online.sayText(t),
       name: playerName,
       rename: newNickname,
       pet: () => window.Pets.current(),
@@ -468,7 +470,7 @@
       if (window.Celebrate) window.Celebrate.play(); // confetti for a fight win
       if (window.Lobby) window.Lobby.haptic('success');
       fights[mode]++;
-      if (score < BONUS_MIN_SCORE) res.note = 'Score ' + BONUS_MIN_SCORE + '+ in a fight to earn the win bonus';
+      if (score < BONUS_MIN_SCORE) res.note = 'Score ' + BONUS_MIN_SCORE + '+ in a ' + (mode === 'duel' ? 'duel' : 'swim') + ' to earn the win bonus';
       else if (paidToday() >= BONUS_PER_DAY) res.note = 'Daily win bonuses used up · back tomorrow';
       else {
         res.bonus = MODES[mode].bonus;
@@ -559,7 +561,7 @@
 
   // ---------- input ----------
   function press() {
-    if (/\b(auth|pets|evo|map|style|lobby|egg)-open\b/.test(document.body.className)) return;
+    if (/\b((auth|pets|evo|map|style|lobby|egg)-open|duel-result|duel-menu)\b/.test(document.body.className)) return;
     audio();
     if (net && net.phase !== 'live') return; // in the lobby, or counting down
     if (state === READY) {
@@ -609,7 +611,7 @@
   }
   canvas.addEventListener('pointerdown', (e) => { e.preventDefault(); press(); });
   window.addEventListener('keydown', (e) => {
-    if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return; // typing in chat
+    if (e.target && /^(INPUT|TEXTAREA|BUTTON)$/.test(e.target.tagName)) return; // typing in chat, or a button's own Space or Enter
     if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'Enter') { e.preventDefault(); if (!e.repeat) press(); }
   });
   document.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -887,23 +889,34 @@
     ctx.fillText(str, x, y + 0.5, pt(110));
   }
   const TAG_UP = () => (mode === 'duel' ? pt(46) : 40); // name tags sit just above the pet
+  // While a duel counts down, the two pets wait side by side with a gap; once it
+  // starts, the rival slides back to its place just behind you.
+  const SIDE_GAP = () => pt(96);
+  function sideBy() {
+    if (mode !== 'duel' || !net) return 0;
+    if (net.phase === 'count') return 1;
+    if (net.phase !== 'live') return 0;
+    const k = (Online.now() - net.startAt) / 600;
+    return k >= 1 ? 0 : 1 - k * k;
+  }
   function drawBots() {
     if (!match) return;
+    const side = sideBy(), counting = state === READY && net && net.phase === 'count';
     for (const b of match.bots) {
       if (b.x < -50) continue;
       if (!b.sc || b.scK !== view.k) { b.sc = fightScale(b.sp, b.stage, b.style); b.scK = view.k; }
       ctx.save();
-      ctx.translate(b.x, b.y);
-      // rivals are ghosted, so your own pet always reads first
-      ctx.globalAlpha = b.alive ? 0.55 : 0.3;
+      ctx.translate(side ? b.x + (JELLY_X + SIDE_GAP() - b.x) * side : b.x, b.y);
+      // rivals are ghosted, so your own pet always reads first (not while waiting to start)
+      ctx.globalAlpha = counting ? 1 : b.alive ? 0.55 : 0.3;
       ctx.save();
       ctx.rotate(b.alive ? b.tilt : Math.PI * 0.9 * Math.min(1, (time - b.deadAt) * 2));
       window.Creatures.draw(ctx, b.sp, b.stage, time + b.phase, { squash: b.squash, tilt: b.tilt, dead: !b.alive, scale: b.sc, style: b.style });
       ctx.restore();
       ctx.globalAlpha = 1;
-      // in a duel the rival swims just behind you, so its tag goes underneath: the two never overlap
-      const tagY = mode === 'duel' ? TAG_UP() : -TAG_UP() - ((b.style || {}).hat ? pt(8) : 0);
-      if (b.alive && (mode !== 'death' || b.human)) nameTag(b.name, 0, tagY, b.ally ? '#dff7ef' : null);
+      // the name tag sits centred right above the pet and goes where it goes
+      const tagY = -TAG_UP() - ((b.style || {}).hat ? pt(8) : 0);
+      if (b.alive && (mode !== 'death' || b.human)) nameTag(b.name, 0, tagY, b.ally ? '#dff7ef' : '#ffffff');
       ctx.restore();
     }
     // "You" only while counting down; once the swim starts your pet is the one that isn't ghosted
@@ -1099,11 +1112,15 @@
     window.Creatures.draw(ctx, sp, stage, time, { scale: window.Creatures.fitZoom(sp, stage, { fill: 0.5, style }) * r * 1.7 / 46, style });
     ctx.restore();
   }
-  // In a duel: one white capsule at the top, like a solo swim's. You on the left,
-  // a grey "vs", your rival on the right. Its size is fixed, so nothing moves as scores grow.
+  // In a duel: the pause button on the left and one white capsule beside it, like a
+  // solo swim's. You on the left, a grey "vs", your rival on the right. Its size is
+  // fixed, so nothing moves as scores grow. Both sit a little below the top safe area.
+  const DUEL_TOP = () => (Math.max(safeTop, 12) + 14) / view.k;
   function drawDuelRun() {
     const b = match.bots[0], pet = window.Pets.current();
-    const w = Math.min(pt(320), W - pt(32)), h = pt(56), x = W / 2 - w / 2, y = (safeTop + 10) / view.k, cy = y + h / 2;
+    const left = pt(16 + 36 + 10), right = W - pt(16); // clear of the pause button
+    const w = Math.min(pt(320), right - left), h = pt(56), x = left + (right - left - w) / 2, y = DUEL_TOP(), cy = y + h / 2;
+    placePause(true, pt(16 + 18), cy);
     ctx.fillStyle = 'rgba(255,255,255,0.9)'; roundRect(x, y, w, h, pt(18)); ctx.fill();
     const r = pt(18), out = !b.alive || b.gone;
     avatar(pet.sp, pet.stage, pet.style, x + pt(10) + r, cy, r);
@@ -1117,11 +1134,11 @@
     ctx.textAlign = 'left'; ctx.fillText(String(score), x + pt(18) + r * 2, cy + pt(8));
     ctx.fillStyle = out ? MUTED : NAVY;
     ctx.textAlign = 'right'; ctx.fillText(String(b.score), x + w - pt(18) - r * 2, cy + pt(8));
-    plain('vs', W / 2, cy + 1, pt(14), '#8e8aa6', 500);
+    plain('vs', x + w / 2, cy + 1, pt(14), '#8e8aa6', 500);
     if (toast && time - toast.at < 2.6) { // a milestone banner under the capsule, which floats up and fades
       const k = (time - toast.at) / 2.6;
       ctx.globalAlpha = k < 0.8 ? 1 : (1 - k) / 0.2;
-      pill(toast.text, W / 2, y + h + pt(28) - k * 14, 16, GOOD);
+      pill(toast.text, x + w / 2, y + h + pt(28) - k * 14, 16, GOOD);
       ctx.globalAlpha = 1;
     }
   }
@@ -1132,14 +1149,83 @@
     const title = mode === 'duel' && match && match.bots[0] ? 'You vs ' + match.bots[0].name : MODES[mode].label;
     plain(title, cx, top + pt(22), pt(24), NAVY, 600);
     plain('Highest score wins.', cx, top + pt(52), pt(15), NAVY, 400);
+    if (net.cpu) { // only when a computer rival swims: plain text right under what wins
+      const who = (net.real ? net.real + ' player' + (net.real === 1 ? '' : 's') + ' and ' : '') + net.cpu + ' computer rival' + (net.cpu === 1 ? '' : 's');
+      plain('Against ' + who, cx, top + pt(74), pt(15), NAVY, 400);
+    }
     const n = Math.max(1, Math.ceil((net.startAt - Online.now()) / 1000));
-    const dy = Math.min(FIGHT_Y - pt(120), top + pt(140));
+    const dy = Math.min(FIGHT_Y - pt(120), top + pt(150));
     ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(cx, dy, pt(44), 0, TAU); ctx.fill();
     plain(String(n), cx, dy + 2, pt(52), ACCENT, 700);
-    if (net.cpu) {
-      const who = (net.real ? net.real + ' player' + (net.real === 1 ? '' : 's') + ' and ' : '') + net.cpu + ' computer rival' + (net.cpu === 1 ? '' : 's');
-      plain('Against ' + who, cx, FIGHT_Y + pt(110), pt(14), NAVY, 500);
+  }
+
+  // ---------- a duel's result card (index.html #duel-result) ----------
+  // Both players side by side, what was won, and two ways on. The back arrow and
+  // the pearl pill hide while it shows.
+  let duelShown = false;
+  function showDuelResult(show) {
+    if (show === duelShown) return;
+    duelShown = show;
+    document.body.classList.toggle('duel-result', show);
+    if (!show) return;
+    const res = match.result, b = match.bots[0], pet = window.Pets.current(), C = window.Creatures;
+    $('dr-title').textContent = res.win ? 'You won' : res.draw ? "It's a tie" : b.name + ' won this one';
+    C.renderTo($('dr-me-pet'), pet.sp, pet.stage, { size: 64, fit: true, pad: 0.12, mark: false, style: pet.style || null });
+    C.renderTo($('dr-them-pet'), b.sp, b.stage, { size: 64, fit: true, pad: 0.12, mark: false, style: b.style || null });
+    $('dr-me-score').textContent = score;
+    $('dr-them-score').textContent = b.score;
+    $('dr-them-name').textContent = b.name;
+    $('dr-me-score').classList.toggle('win', !!res.win);
+    $('dr-them-score').classList.toggle('win', !res.win && !res.draw);
+    const won = runPearls + swimPay() + (res.bonus || 0) + runReward;
+    $('dr-pearls').style.display = won > 0 ? '' : 'none';
+    $('dr-pearls-text').textContent = won + (won === 1 ? ' pearl won' : ' pearls won');
+    // duel runs count toward growth (Pets.recordRun), in the Nursery's words
+    $('dr-grow').textContent = runResult ? runResult.text : '';
+    $('dr-grow').style.display = runResult ? '' : 'none';
+    const n = fights.duel || 0;
+    $('dr-wins').textContent = n + (n === 1 ? ' win' : ' wins') + ' at Duel Rock';
+    setTimeout(() => { if (duelShown) $('dr-again').focus({ preventScroll: true }); }, 0);
+  }
+  // Play again: a friend room goes back to the same room (the host starts the
+  // rematch once the friend is back too); a quick match looks for a new public
+  // room; a duel with a computer rival on this phone starts straight away.
+  function playAgain() {
+    const how = room && room.how;
+    if (match.online && how && how.kind !== 'public' && Online.inRoom) { returnToLobby(); return; }
+    if (match.online) {
+      reset(); openLobby();
+      if (how && how.kind === 'public') window.Lobby.quick();
+      return;
     }
+    reset(); begin();
+  }
+
+  // ---------- a duel's pause button (index.html #duel-pause) ----------
+  // Online the duel can't stop for one player, so the card only offers to leave;
+  // against a computer rival on this phone it really pauses.
+  let paused = false, lastPause = '';
+  function placePause(show, x, y) {
+    const key = show ? Math.round(x) + ',' + Math.round(y) : '';
+    if (key === lastPause) return;
+    lastPause = key;
+    document.body.classList.toggle('duel-on', !!show);
+    if (!show) { closeDuelMenu(); return; }
+    const btn = $('duel-pause');
+    btn.style.left = (view.x + x * view.k - 22) + 'px';
+    btn.style.top = (view.y + y * view.k - 22) + 'px';
+  }
+  function openDuelMenu() {
+    if (state !== PLAY || !match) return;
+    paused = !match.online;
+    $('dm-title').textContent = match.online ? 'Leave the duel?' : 'Paused';
+    $('dm-text').textContent = match.online ? 'The duel keeps going while this is open.' : '';
+    document.body.classList.add('duel-menu');
+    $('dm-keep').focus({ preventScroll: true });
+  }
+  function closeDuelMenu() {
+    paused = false;
+    document.body.classList.remove('duel-menu');
   }
 
   // The result card's two real buttons, laid over the canvas card (index.html #result-actions).
@@ -1158,7 +1244,8 @@
 
   function drawHUD() {
     const cx = W / 2;
-    if (state !== DEAD) placeActions(false);
+    if (state !== DEAD) { placeActions(false); showDuelResult(false); }
+    if (!(state === PLAY && mode === 'duel' && match && !intro)) placePause(false);
     if (state === PLAY && intro) {
       // nothing over the water while the pet takes its place
     } else if (state === PLAY && !match) {
@@ -1212,13 +1299,19 @@
         // how to play, only while the player is new
         if (best < 10) text('Tap to rise · slip through the coral', cx, cy + (chips.length ? 34 : 0), 12, 'rgba(45,42,69,0.78)', 600);
       }
+    } else if (mode === 'duel' && match) {
+      // a duel's result is its own card (index.html #duel-result); until the rival
+      // finishes, just a line saying so
+      placeActions(false);
+      showDuelResult(!!match.result && resultReady());
+      if (!match.result) plain('Waiting for ' + match.bots[0].name + ' to finish', cx, cardTop + 20, 17, NAVY, 500);
     } else {
       const t = Math.min(1, (time - deadAt) * 2.5);
       const py = cardTop + (1 - t) * (1 - t) * -200;
       let title = 'Washed up!', detail = newBest ? 'New best!' : '', bonus = 0, waiting = false, note = '';
       if (match) {
         const res = match.result, ord = (n) => n + (['th', 'st', 'nd', 'rd'][n % 10 > 3 || (n % 100 > 10 && n % 100 < 14) ? 0 : n % 10]);
-        if (!res) { waiting = true; title = 'Still fighting…'; }
+        if (!res) { waiting = true; title = 'Still swimming…'; }
         else if (res.win) title = mode === 'team' ? 'Your team wins!' : 'Victory!';
         else if (res.draw) title = 'A draw!';
         else title = mode === 'death' ? ord(res.place) + ' place' : 'Defeated';
@@ -1308,7 +1401,7 @@
         update(step);
         net.simT += step; need -= step;
       }
-    } else update(Math.min(0.033, real));
+    } else if (!paused) update(Math.min(0.033, real));
     publish();
     draw();
     requestAnimationFrame(frame);
@@ -1324,6 +1417,13 @@
   // The result card's buttons. "Map" leaves an online room too (reset does that).
   $('res-again').addEventListener('click', () => { if (resultReady()) { audio(); again(true); } });
   $('res-map').addEventListener('click', () => { if (resultReady()) { reset(); window.ReefMap.open(); } });
+  $('dr-again').addEventListener('click', () => { if (resultReady() && duelShown) { audio(); playAgain(); } });
+  $('dr-map').addEventListener('click', () => { if (resultReady() && duelShown) { reset(); window.ReefMap.open(); } });
+  // the pause button's taps never reach the game as a swim tap
+  $('duel-pause').addEventListener('pointerdown', (e) => e.stopPropagation());
+  $('duel-pause').addEventListener('click', openDuelMenu);
+  $('dm-keep').addEventListener('click', closeDuelMenu);
+  $('dm-leave').addEventListener('click', () => { closeDuelMenu(); reset(); window.ReefMap.open(); });
   window.Game = { setMode, lobby, newNickname, get nickname() { return playerName(); }, get mode() { return mode; }, get fights() { return fights; } };
 
   // Once we know real-player fights are on, clear the computer rivals off the start screen.
