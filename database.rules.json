@@ -12,7 +12,16 @@
       ".read": "auth != null",
       ".indexOn": ["ts"],
       "$room": {
-        ".write": "auth != null"
+        ".write": "auth != null",
+        "chat": {
+          "$msg": {
+            ".validate": "newData.hasChildren(['u', 'n', 'p']) && newData.child('u').val() === auth.uid && newData.child('n').isString() && newData.child('n').val().length <= 16 && newData.child('p').isNumber() && newData.child('p').val() >= 0 && newData.child('p').val() <= 11 && newData.child('p').val() % 1 === 0",
+            "u": { ".validate": true },
+            "n": { ".validate": true },
+            "p": { ".validate": true },
+            "$other": { ".validate": false }
+          }
+        }
       }
     }
   }

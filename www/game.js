@@ -194,17 +194,26 @@
   // the animals are the game's own pets (the 30 famous aquarium animals)
   const NICK_B = ['Jelly', 'Clownfish', 'Tang', 'Goby', 'Blenny', 'Mandarin', 'Chromis', 'Wrasse', 'Firefish', 'Foxface', 'Lionfish', 'Angelfish', 'Seahorse', 'Shrimp', 'Crab', 'Cardinal'];
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
+  // The nickname is read from storage once and then kept in memory, so the name
+  // the lobby shows is always the one sent to the room. (Before, every call read
+  // storage again: with storage blocked each call rolled a brand-new name, and
+  // a second tab tapping "New name" changed this tab's name behind its back.)
+  let nick = '';
   function newNickname() {
-    const name = pick(NICK_A) + ' ' + pick(NICK_B);
+    let name;
+    do name = pick(NICK_A) + ' ' + pick(NICK_B); while (name === nick); // a new name is always a different one
+    nick = name;
     try { localStorage.setItem('jd_nick', name); } catch (e) {}
     return name;
   }
   function playerName() {
+    if (nick) return nick;
     let name = '';
     try { name = localStorage.getItem('jd_nick') || ''; } catch (e) {}
     // a nickname from before the pets changed (e.g. 'Cosy Squid') gets a new one
     if (name && !NICK_B.includes(name.split(' ').pop())) name = '';
-    return name || newNickname();
+    if (name) { nick = name; return name; }
+    return newNickname();
   }
   // A computer rival for an online fight (the host's phone swims it).
   function makeBot(taken) {
@@ -238,14 +247,22 @@
     return { bots, over: false, result: null, endedAt: 0, spectate: 0, dist: 0, online: true, rng: seeded(info.seed) };
   }
   const LOBBY_MESSAGES = {
-    nocode: 'No open room has that code. Check it with your friend.',
-    full: 'That room is full or has already started.',
+    nocode: 'No room with that code. Check the letters.',
+    full: 'That room is full.',
     version: 'You and your friend have different versions of the game. Both reload the page, then try again.',
     host: 'The host left the room.',
     kicked: 'The host removed you from the room.',
     error: 'Could not connect. Check your internet and try again.',
   };
   let room = null; // the room we are in, from getting in until leaving it (it outlives a fight)
+  // What the lobby sheet says for this mode.
+  function lobbyOpts() {
+    const M = MODES[mode], cap = M.rivals + M.allies + 1;
+    return {
+      title: M.label, cap, noun: mode === 'duel' ? 'duel' : 'swim',
+      caption: mode === 'duel' ? 'Highest score wins.' : 'Up to ' + cap + ' players. Highest score wins.',
+    };
+  }
   function openLobby() {
     net = { phase: 'lobby' };
     const mine = room = {};
@@ -257,8 +274,9 @@
           if (!inLobby()) return;
           if (info.mode !== mode && MODES[info.mode]) { // a friend's code can lead to another kind of fight
             mode = info.mode; saveFights(); match = newMatch(); renderFightMenu();
+            window.Lobby.open(lobbyOpts(), mine.buttons, true);
           }
-          window.Lobby.room(info, MODES[mode].label);
+          window.Lobby.room(info);
         },
         chat(msg) { if (room === mine) window.Lobby.chat(msg); }, // kept even mid-fight, to read on coming back
         start(info) {
@@ -273,8 +291,8 @@
           if (room !== mine) return;
           if (why === 'retry') { enter(how); return; }
           net = { phase: 'lobby' };
-          window.Lobby.open(MODES[mode].label, mine.buttons);
-          window.Lobby.pick(LOBBY_MESSAGES[why] || LOBBY_MESSAGES.error);
+          if (!document.body.classList.contains('lobby-open')) window.Lobby.open(lobbyOpts(), mine.buttons);
+          window.Lobby.pick(LOBBY_MESSAGES[why] || LOBBY_MESSAGES.error, why);
         },
         bot: makeBot, // computer rivals for empty seats (asked for by the host's phone only)
         state(id, v) {
@@ -291,22 +309,29 @@
       quick: () => enter({ kind: 'public' }),
       create: () => enter({ kind: 'create' }),
       join: (code) => enter({ kind: 'code', code }),
-      ready: (on) => Online.setReady(on),
-      start: () => Online.start(),
+      start: (bots) => Online.start(bots),
       kick: (id) => Online.kick(id),
       say: (n) => Online.say(n),
       name: playerName,
       rename: newNickname,
-      leave() { Online.cancel(); room = null; net = null; window.Lobby.close(); },
+      pet: () => window.Pets.current(),
+      leave() { Online.cancel(); if (room === mine) net = { phase: 'lobby' }; }, // out of the room, still in the lobby
+      exit() { reset(); window.ReefMap.open(); }, // Cancel: back to the map (reset leaves the room and closes the sheet)
     };
-    window.Lobby.open(MODES[mode].label, mine.buttons);
+    window.Lobby.open(lobbyOpts(), mine.buttons);
+  }
+  // From the map: a mode with real players goes straight to its lobby.
+  function lobby() {
+    if (!match) return;
+    const m = mode;
+    Online.ready.then((on) => { if (on && mode === m && state === READY && !net && match) openLobby(); });
   }
   // After a fight with real players: back to the same room, same people, same chat.
   function returnToLobby() {
     const mine = room;
     reset(true);
     net = { phase: 'lobby' };
-    window.Lobby.open(MODES[mode].label, mine.buttons, true);
+    window.Lobby.open(lobbyOpts(), mine.buttons, true);
     if (!Online.backToLobby()) { window.Lobby.pick(LOBBY_MESSAGES.host); }
   }
   function publish() {
@@ -441,6 +466,7 @@
     res.bonus = 0;
     if (res.win) {
       if (window.Celebrate) window.Celebrate.play(); // confetti for a fight win
+      if (window.Lobby) window.Lobby.haptic('success');
       fights[mode]++;
       if (score < BONUS_MIN_SCORE) res.note = 'Score ' + BONUS_MIN_SCORE + '+ in a fight to earn the win bonus';
       else if (paidToday() >= BONUS_PER_DAY) res.note = 'Daily win bonuses used up · back tomorrow';
@@ -845,34 +871,45 @@
     }
   }
 
+  // How big a pet is drawn in a fight. In a duel both pets are about 64pt across,
+  // like a solo swim; in the crowded modes they keep the smaller FIGHT_SCALE.
+  // Only the drawing grows: hit areas and physics are the same.
+  function fightScale(sp, stage, style) {
+    if (mode !== 'duel') return FIGHT_SCALE;
+    return window.Creatures.fitZoom(sp, stage, { fill: 0.5, style }) * pt(64) / 46;
+  }
+  // A white capsule with a name in it, centred on x, y (12pt navy).
+  function nameTag(str, x, y, bg, color) {
+    ctx.font = `600 ${pt(12)}px ${FONT}`;
+    const w = Math.min(ctx.measureText(str).width, pt(110)) + pt(16), h = pt(20);
+    ctx.fillStyle = bg || 'rgba(255,255,255,0.92)'; roundRect(x - w / 2, y - h / 2, w, h, h / 2); ctx.fill();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = color || NAVY;
+    ctx.fillText(str, x, y + 0.5, pt(110));
+  }
+  const TAG_UP = () => (mode === 'duel' ? pt(46) : 40); // name tags sit just above the pet
   function drawBots() {
     if (!match) return;
-    // In a fight every pet, yours included, is drawn at FIGHT_SCALE.
-    const size = FIGHT_SCALE, up = Math.round((FIGHT_SCALE - 0.8) * 35); // name tags sit higher on bigger pets
     for (const b of match.bots) {
       if (b.x < -50) continue;
+      if (!b.sc || b.scK !== view.k) { b.sc = fightScale(b.sp, b.stage, b.style); b.scK = view.k; }
       ctx.save();
       ctx.translate(b.x, b.y);
-      ctx.globalAlpha = b.alive ? 0.85 : 0.5;
-      if (b.alive) {
-        ctx.fillStyle = b.ally ? '#7fe3ff' : '#ff8a70';
-        ctx.beginPath(); ctx.moveTo(-5, -33 - up); ctx.lineTo(5, -33 - up); ctx.lineTo(0, -26 - up); ctx.closePath(); ctx.fill();
-        if (mode !== 'death' || b.human) {
-          ctx.font = '700 10px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
-          ctx.fillText(b.name, 0, -37 - up);
-          if (b.cpu) { ctx.font = '700 8px ' + FONT; ctx.fillText('CPU', 0, -48 - up); } // online, say which rivals are the computer
-        }
-      }
+      // rivals are ghosted, so your own pet always reads first
+      ctx.globalAlpha = b.alive ? 0.55 : 0.3;
+      ctx.save();
       ctx.rotate(b.alive ? b.tilt : Math.PI * 0.9 * Math.min(1, (time - b.deadAt) * 2));
-      window.Creatures.draw(ctx, b.sp, b.stage, time + b.phase, { squash: b.squash, tilt: b.tilt, dead: !b.alive, scale: size, style: b.style });
+      window.Creatures.draw(ctx, b.sp, b.stage, time + b.phase, { squash: b.squash, tilt: b.tilt, dead: !b.alive, scale: b.sc, style: b.style });
+      ctx.restore();
+      ctx.globalAlpha = 1;
+      // in a duel the rival swims just behind you, so its tag goes underneath: the two never overlap
+      const tagY = mode === 'duel' ? TAG_UP() : -TAG_UP() - ((b.style || {}).hat ? pt(8) : 0);
+      if (b.alive && (mode !== 'death' || b.human)) nameTag(b.name, 0, tagY, b.ally ? '#dff7ef' : null);
       ctx.restore();
     }
-    if (state === READY) {
-      const up = (window.Pets.current().style || {}).hat ? 12 : 0; // clear a hat
-      ctx.fillStyle = ACCENT;
-      ctx.beginPath(); ctx.moveTo(JELLY_X - 5, jelly.y - 41 - up); ctx.lineTo(JELLY_X + 5, jelly.y - 41 - up); ctx.lineTo(JELLY_X, jelly.y - 34 - up); ctx.closePath(); ctx.fill();
-      roundRect(JELLY_X - 19, jelly.y - 59 - up, 38, 19, 9.5); ctx.fill();
-      plain('YOU', JELLY_X, jelly.y - 49 - up, 11, '#ffffff', 800);
+    // "You" only while counting down; once the swim starts your pet is the one that isn't ghosted
+    if (state === READY && net && net.phase === 'count') {
+      const up = TAG_UP() + ((window.Pets.current().style || {}).hat ? pt(8) : 0);
+      nameTag('You', JELLY_X, jelly.y - up, ACCENT, '#ffffff');
     }
   }
 
@@ -906,7 +943,7 @@
       one(f.x + (JELLY_X - f.x) * e, f.y + (jelly.y - f.y) * e, f.s + (to - f.s) * e, 1);
       return;
     }
-    one(JELLY_X, jelly.y, match ? FIGHT_SCALE : runScale(), 1);
+    one(JELLY_X, jelly.y, match ? (mode === 'duel' ? runScale() : FIGHT_SCALE) : runScale(), 1);
   }
 
   function drawSparks() {
@@ -1052,6 +1089,59 @@
     }
   }
 
+  // A pet's face in a small circle (the duel capsule's avatars).
+  function avatar(sp, stage, style, x, y, r, alpha) {
+    ctx.save();
+    ctx.globalAlpha = alpha == null ? 1 : alpha;
+    ctx.fillStyle = '#e3f3ff'; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.clip();
+    ctx.translate(x, y + r * 0.08);
+    window.Creatures.draw(ctx, sp, stage, time, { scale: window.Creatures.fitZoom(sp, stage, { fill: 0.5, style }) * r * 1.7 / 46, style });
+    ctx.restore();
+  }
+  // In a duel: one white capsule at the top, like a solo swim's. You on the left,
+  // a grey "vs", your rival on the right. Its size is fixed, so nothing moves as scores grow.
+  function drawDuelRun() {
+    const b = match.bots[0], pet = window.Pets.current();
+    const w = Math.min(pt(320), W - pt(32)), h = pt(56), x = W / 2 - w / 2, y = (safeTop + 10) / view.k, cy = y + h / 2;
+    ctx.fillStyle = 'rgba(255,255,255,0.9)'; roundRect(x, y, w, h, pt(18)); ctx.fill();
+    const r = pt(18), out = !b.alive || b.gone;
+    avatar(pet.sp, pet.stage, pet.style, x + pt(10) + r, cy, r);
+    avatar(b.sp, b.stage, b.style, x + w - pt(10) - r, cy, r, out ? 0.45 : 1);
+    const room = w / 2 - pt(10) - r * 2 - pt(8) - pt(16); // text width each side, clear of the "vs"
+    ctx.textBaseline = 'middle';
+    ctx.font = `500 ${pt(12)}px ${FONT}`; ctx.fillStyle = MUTED;
+    ctx.textAlign = 'left'; ctx.fillText('You', x + pt(18) + r * 2, cy - pt(11), room);
+    ctx.textAlign = 'right'; ctx.fillText(b.name, x + w - pt(18) - r * 2, cy - pt(11), room);
+    ctx.font = `600 ${pt(24)}px ${FONT}`; ctx.fillStyle = NAVY;
+    ctx.textAlign = 'left'; ctx.fillText(String(score), x + pt(18) + r * 2, cy + pt(8));
+    ctx.fillStyle = out ? MUTED : NAVY;
+    ctx.textAlign = 'right'; ctx.fillText(String(b.score), x + w - pt(18) - r * 2, cy + pt(8));
+    plain('vs', W / 2, cy + 1, pt(14), '#8e8aa6', 500);
+    if (toast && time - toast.at < 2.6) { // a milestone banner under the capsule, which floats up and fades
+      const k = (time - toast.at) / 2.6;
+      ctx.globalAlpha = k < 0.8 ? 1 : (1 - k) / 0.2;
+      pill(toast.text, W / 2, y + h + pt(28) - k * 14, 16, GOOD);
+      ctx.globalAlpha = 1;
+    }
+  }
+  // Counting down to an online start: the number, who you're up against and what
+  // wins. The two pets wait in the water below with their name tags.
+  function drawCountdown() {
+    const cx = W / 2, top = (safeTop + 16) / view.k;
+    const title = mode === 'duel' && match && match.bots[0] ? 'You vs ' + match.bots[0].name : MODES[mode].label;
+    plain(title, cx, top + pt(22), pt(24), NAVY, 600);
+    plain('Highest score wins.', cx, top + pt(52), pt(15), NAVY, 400);
+    const n = Math.max(1, Math.ceil((net.startAt - Online.now()) / 1000));
+    const dy = Math.min(FIGHT_Y - pt(120), top + pt(140));
+    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(cx, dy, pt(44), 0, TAU); ctx.fill();
+    plain(String(n), cx, dy + 2, pt(52), ACCENT, 700);
+    if (net.cpu) {
+      const who = (net.real ? net.real + ' player' + (net.real === 1 ? '' : 's') + ' and ' : '') + net.cpu + ' computer rival' + (net.cpu === 1 ? '' : 's');
+      plain('Against ' + who, cx, FIGHT_Y + pt(110), pt(14), NAVY, 500);
+    }
+  }
+
   // The result card's two real buttons, laid over the canvas card (index.html #result-actions).
   function placeActions(show, x, y, w, h, primary) {
     const key = show ? [x, y, w, h, primary].join() : '';
@@ -1073,6 +1163,8 @@
       // nothing over the water while the pet takes its place
     } else if (state === PLAY && !match) {
       drawSoloRun();
+    } else if (state === PLAY && mode === 'duel') {
+      drawDuelRun();
     } else if (state === PLAY) {
       text(String(score), cx, 74, 54, INK);
       if (match) {
@@ -1090,6 +1182,8 @@
       }
     } else if (state === READY && !match) {
       drawSoloStart();
+    } else if (state === READY && net && net.phase === 'count') {
+      drawCountdown();
     } else if (state === READY) {
       // No big title here: the map header already names the game. Just what
       // kind of swim this is, the pet, and one clear call to action.
@@ -1230,7 +1324,7 @@
   // The result card's buttons. "Map" leaves an online room too (reset does that).
   $('res-again').addEventListener('click', () => { if (resultReady()) { audio(); again(true); } });
   $('res-map').addEventListener('click', () => { if (resultReady()) { reset(); window.ReefMap.open(); } });
-  window.Game = { setMode, get mode() { return mode; }, get fights() { return fights; } };
+  window.Game = { setMode, lobby, get mode() { return mode; }, get fights() { return fights; } };
 
   // Once we know real-player fights are on, clear the computer rivals off the start screen.
   Online.ready.then((on) => { if (on && state === READY && !net) reset(); renderFightMenu(); });

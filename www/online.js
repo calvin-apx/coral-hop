@@ -7,9 +7,9 @@
  *  - Join with code: enter a friend's code.
  * A room outlives a fight: when it ends, players come back to the same room,
  * with the same people and chat, and can go again.
- * In the room players see each other, chat, and mark themselves ready. When
- * two or more are in and everyone is ready, the room's host (whoever opened
- * it) freezes the line-up and sets a shared start time and reef seed. During
+ * In the room players see each other and can send preset phrases. When two
+ * or more are in, or when the host picks computer rivals, the host (whoever
+ * opened the room) freezes the line-up and sets a shared start time and reef seed. During
  * the fight every player publishes their own position, score and alive flag
  * a few times a second.
  *
@@ -24,42 +24,18 @@
   const BEAT = 2500;      // how often a public room's host says "still open"
   const FRESH = 8000;     // a public room whose host has been quiet this long is ignored
   const COUNTDOWN = 3500; // line-up frozen → fight starts
-  // Someone alone in a room who is ready gets computer rivals after this long,
-  // so a fight never waits forever. Empty seats in any fight are filled with them too.
-  // Chat: players can type their own short messages or tap a friendly phrase.
-  // A phrase is sent as its number and every phone shows its own copy of the words.
-  // Typed messages are checked by the sender and again by every reader (so an
-  // altered copy of the game can't skip it): rude words are starred out, and
-  // anything that shares contact details (phone numbers, emails, links, social
-  // apps) is not sent at all. Players can also mute anyone in the room.
-  const PHRASES = ['Hi!', 'Good luck!', 'Have fun!', 'Ready?', 'Wait for me!', 'Let\'s go!', 'GG!', 'Nice swim!', 'Wow!', 'So close!', 'Again?', 'Bye!'];
+  // Empty seats in any fight are filled with computer rivals.
+  // Chat is preset phrases only: a message is a phrase's number, and every phone
+  // shows its own copy of the words. Nothing typed is ever sent. The database
+  // rules (database.rules.json) refuse any chat message that is not a phrase
+  // number, so an altered copy of the game can't send words of its own either,
+  // and every reader ignores anything else as well.
+  // Keep the order: a message is the index into this list (builds are kept apart by VER).
+  const PHRASES = ['Hi', 'Good luck', 'Have fun', 'Ready?', 'Wait for me', "Let's go", 'Good game', 'Nice swim', 'Wow', 'So close', 'Again?', 'Bye'];
   const CHAT_GAP = 1500; // at most one message per this many ms
-  const CHAT_MAX = 60;   // letters in a typed message
-  // Rude words, separated by commas. A word ending in * also catches longer words
-  // that start with it; a space inside an entry matches any gap between words.
-  const RUDE = ('fuck*,shit*,bitch*,bastard*,asshole*,ass,arse*,dick,dicks,dickhead*,cock,cocks,cunt*,pussy*,whore*,slut*,fag,fags,faggot*,' +
-    'nigger*,nigga*,retard*,wank*,twat*,prick*,bollock*,piss*,crap*,damn*,douche*,motherf*,sex,sexy,porn*,nude*,naked*,boob*,tits,' +
-    'penis*,vagina*,rape*,kys,stfu,wtf,milf*,hoe,hoes,thot*,kill yourself,kill urself,go die').split(',');
-  const RUDE_RE = new RegExp(String.raw`\b(?:` + RUDE.map((w) => w.replace(/\*/g, '[a-z]*').replace(/ /g, String.raw`\s+`)).join('|') + String.raw`)\b`, 'g');
-  const LEET = { 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't', '@': 'a', '$': 's', '!': 'i' };
-  const CONTACT = [
-    /(?:\d[\s.\-()]*){6,}/,                                  // phone numbers (six or more digits)
-    /[^\s@]+@[^\s@]+\.[a-z]{2,}/i, /@[a-z0-9_.]{2,}/i,       // emails and @handles
-    /https?:|www\.|\.(?:com|net|org|io|gg|me|ly|co|tv|app|xyz|link|be|us|uk|ph|info|site)\b/i, // links
-    /\b(?:discord|insta(?:gram)?|snap(?:chat)?|tiktok|whats ?app|telegram|facebook|fb|messenger|kik|wechat|viber|roblox|youtube|twitter|phone number|my number|address|where do you live|how old|ur age|your age)\b/i,
-  ];
-  /** Tidy a typed message: { text } to show, or { blocked: true } if it shares contact details. */
-  function cleanChat(raw) {
-    const s = String(raw || '').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202e]/g, '').replace(/\s+/g, ' ').trim().slice(0, CHAT_MAX);
-    if (!s) return { text: '' };
-    if (CONTACT.some((re) => re.test(s))) return { blocked: true };
-    // Look for rude words in a copy with look-alike symbols swapped for letters
-    // (same length, so the stars land on the right letters of the original).
-    const plain = s.toLowerCase().replace(/[013457@$!]/g, (c) => LEET[c]);
-    let out = s;
-    plain.replace(RUDE_RE, (w, at) => { out = out.slice(0, at) + '*'.repeat(w.length) + out.slice(at + w.length); return w; });
-    return { text: out };
-  }
+  /** A chat message as stored: { u: sender id, n: sender nickname, p: phrase number }, and nothing else. */
+  const isPhrase = (m) => !!m && Number.isInteger(m.p) && m.p >= 0 && m.p < PHRASES.length &&
+    typeof m.u === 'string' && typeof m.n === 'string' && Object.keys(m).every((k) => k === 'u' || k === 'n' || k === 'p');
   const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // no I or O: easy to read aloud
   const VER = window.JELLY_VERSION || 0; // players on different builds are kept apart
   const room$ = (id) => 'rooms/' + id;
@@ -116,7 +92,12 @@
     ch.onmessage = fire;
     return {
       uid, now: () => Date.now(),
-      set: (p, v) => write((t) => put(t, p, v)),
+      set(p, v) {
+        // the same check the database rules make: a chat message must be a phrase, sent as yourself
+        if (/^rooms\/[^/]+\/chat\/[^/]+$/.test(p) && v != null && !(isPhrase(v) && v.u === uid && v.n.length <= 16)) return Promise.reject(new Error('PERMISSION_DENIED'));
+        write((t) => put(t, p, v));
+        return Promise.resolve();
+      },
       update: (p, v) => write((t) => { for (const k in v) put(t, p + '/' + k, v[k]); }),
       remove: (p) => write((t) => put(t, p, null)),
       get: (p) => Promise.resolve(val(get(read(), p))),
@@ -198,19 +179,16 @@
         if (r.launched) return;
         const ids = Object.keys(r.players).sort((a, b) => r.players[a].j - r.players[b].j);
         h.lobby({
-          code: r.code, mode: r.mode, cap: r.cap, host: r.host, bots: !!h.bot && !r.code,
-          canStart: r.host && !!lineUp(r),
-          players: ids.map((id) => ({ id, name: r.players[id].name, ready: !!r.players[id].ready, me: id === be.uid, host: id === r.hostId, away: r.players[id].here === false, old: (r.players[id].ver || 0) !== VER })),
+          code: r.code, mode: r.mode, cap: r.cap, host: r.host, bots: !!h.bot,
+          canStart: r.host && !!lineUp(r, false),
+          players: ids.map((id) => ({ id, name: r.players[id].name, pet: r.players[id].pet, me: id === be.uid, host: id === r.hostId, away: r.players[id].here === false, old: (r.players[id].ver || 0) !== VER })),
         });
       };
       r.offs.push(be.on(base + '/p', r.onPlayers));
-      // A phrase arrives as its number; typed text is checked again here before it is shown.
+      // A phrase arrives as its number. Anything else is ignored.
       r.offs.push(be.onChild(base + '/chat', (key, m) => {
-        if (!m || room !== r) return;
-        let text = null;
-        if (Number.isInteger(m.p) && PHRASES[m.p]) text = PHRASES[m.p];
-        else if (typeof m.t === 'string') { const c = cleanChat(m.t); if (!c.blocked && c.text) text = c.text; }
-        if (text) h.chat({ id: String(m.u || ''), name: String(m.n || '').slice(0, 16), text, mine: m.u === be.uid });
+        if (room !== r || !isPhrase(m)) return;
+        h.chat({ id: m.u, name: m.n.slice(0, 16), p: m.p, text: PHRASES[m.p], mine: m.u === be.uid });
       }));
       r.offs.push(be.on(base + '/kick/' + be.uid, (v) => { if (v && room === r && !r.host) none(r, 'kicked'); }));
       r.offs.push(be.on(base + '/start', (info) => { if (info && room === r && !r.started) started(r, info); }));
@@ -233,25 +211,23 @@
     });
   }
 
-  // Who would swim if the host started now, or null if the fight can't start yet:
-  // everyone in the lobby (besides the host, whose Start button is their "ready")
-  // must be ready. Players still away in the last fight, or on another build
-  // (an old copy can still get in with a code), are left out.
-  function lineUp(r) {
+  // Who would swim if the host started now, or null if it can't start yet.
+  // Players still away in the last fight, or on another build (an old copy can
+  // still get in with a code), are left out. Alone, the host can only start by
+  // choosing computer rivals (bots: true); nobody is asked to say they're ready.
+  function lineUp(r, bots) {
     const ids = Object.keys(r.players).filter((id) => (r.players[id].ver || 0) === VER && r.players[id].here !== false)
       .sort((a, b) => r.players[a].j - r.players[b].j).slice(0, r.cap);
     if (!ids.includes(be.uid)) return null;
-    if (!ids.every((id) => id === be.uid || r.players[id].ready)) return null;
-    // Alone: only a public room fills up with computer rivals (in a friend room, a friend may still be typing the code).
-    if (ids.length < 2 && !(r.h.bot && !r.code)) return null;
+    if (ids.length < 2 && !(bots && r.h.bot)) return null;
     return ids;
   }
 
-  /** Host only: start the fight, if everyone is ready. False if it can't start. */
-  function start() {
+  /** Host only: start. bots: true to start alone against computer rivals. False if it can't start. */
+  function start(bots) {
     const r = room;
     if (!r || !r.host || !r.mine || r.started || r.launched) return false;
-    return launch(r);
+    return launch(r, !!bots);
   }
 
   /** Host only: take a player out of the lobby. They can't come back with the code. */
@@ -265,8 +241,8 @@
   }
 
   // Host only: freeze the line-up and set the start.
-  function launch(r) {
-    const ids = lineUp(r);
+  function launch(r, bots) {
+    const ids = lineUp(r, bots);
     if (!ids) return false;
     r.launched = true;
     clearInterval(r.beat);
@@ -335,24 +311,15 @@
 
   function setReady(on) { if (room && room.mine && !room.started) be.set(room.mine + '/ready', !!on); }
 
-  /** Say something: a phrase by its number, or typed text. Returns true when
-   * sent, 'blocked' if the text shares contact details, false if too soon or empty. */
+  /** Say one of the preset phrases, by its number. True when sent, false if too soon or not a phrase. */
   let lastSaid = 0;
-  function say(what) {
-    if (!room || !room.mine) return false;
-    let msg;
-    if (typeof what === 'string') {
-      const c = cleanChat(what);
-      if (c.blocked) return 'blocked';
-      if (!c.text) return false;
-      msg = { t: c.text };
-    } else if (Number.isInteger(what) && PHRASES[what]) msg = { p: what };
-    else return false;
+  function say(n) {
+    if (!room || !room.mine || !Number.isInteger(n) || !PHRASES[n]) return false;
     const now = be.now();
     if (now - lastSaid < CHAT_GAP) return false; // no spamming
     lastSaid = now;
     const key = now.toString(36) + Math.random().toString(36).slice(2, 6);
-    be.set(room$(room.id) + '/chat/' + key, Object.assign({ u: be.uid, n: room.me.name }, msg));
+    Promise.resolve(be.set(room$(room.id) + '/chat/' + key, { u: be.uid, n: String(room.me.name).slice(0, 16), p: n })).catch(() => {});
     return true;
   }
 
@@ -376,6 +343,6 @@
     get uid() { return be && be.uid; },
     now: () => (be ? be.now() : Date.now()),
     get inRoom() { return !!(room && room.mine); },
-    PHRASES, CHAT_MAX, cleanChat, join, cancel, leave: cancel, backToLobby, setReady, say, send, start, kick,
+    PHRASES, join, cancel, leave: cancel, backToLobby, setReady, say, send, start, kick,
   };
 })();

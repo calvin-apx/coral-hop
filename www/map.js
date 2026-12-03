@@ -127,6 +127,7 @@
     if (!GAME[go]) return;
     window.Game.setMode(go);
     close();
+    window.Game.lobby(); // a mode with real players opens its lobby straight away
   }
 
   // ---------- tab bar: Map, Nursery, Shop, Profile ----------

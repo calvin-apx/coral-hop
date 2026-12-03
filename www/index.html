@@ -181,45 +181,9 @@
     #map *, #map *::before, #map *::after { animation: none !important; transition: none !important; }
   }
 
-  /* ---------- lobby and chat ---------- */
+  /* ---------- lobby ---------- */
   body.lobby-open #lobby { display: flex; }
   body.lobby-open #fight-btn, body.lobby-open #pets-btn, body.lobby-open #account { opacity: 0; pointer-events: none; }
-  #lobby #lobby-panel { text-align: left; }
-  .lobby-hint { font-size: 13px; color: #c9f4ff; margin: 8px 0 14px; }
-  #lobby-pick .btn { margin-bottom: 10px; }
-  .lobby-join, #lobby-form { display: flex; gap: 8px; }
-  .lobby-join input, #lobby-form input {
-    flex: 1; min-width: 0; height: 46px; box-sizing: border-box; padding: 0 12px;
-    border: 1.5px solid rgba(255,255,255,0.3); border-radius: 12px;
-    background: rgba(0,0,0,0.25); color: #fff; font: 700 16px inherit; font-family: inherit;
-  }
-  .lobby-join input::placeholder, #lobby-form input::placeholder { color: #8fc3d6; font-weight: 600; }
-  #lobby-code { text-transform: uppercase; letter-spacing: 0.2em; text-align: center; }
-  .mini { flex: none; height: 46px; padding: 0 16px; border: 0; border-radius: 12px; background: rgba(255,255,255,0.16); color: #fff; font: 700 14px inherit; font-family: inherit; cursor: pointer; }
-  .mini:disabled, #lobby-pick .btn:disabled { opacity: 0.5; }
-  #lobby-msg { min-height: 18px; margin-top: 10px; font-size: 13px; color: #ffe9a8; }
-  #lobby-code-line { margin: 6px 0 10px; font-size: 13px; color: #ffe9a8; }
-  #lobby-code-line b { font-size: 22px; letter-spacing: 0.2em; color: #fff; }
-  #lobby-code-line .lobby-copy { height: 32px; padding: 0 12px; margin: 0 8px; font-size: 13px; vertical-align: 3px; }
-  #lobby-code-line small { display: block; margin-top: 2px; font-size: 12px; }
-  #lobby-players { list-style: none; margin: 0 0 8px; padding: 0; }
-  #lobby-players li { display: flex; justify-content: space-between; gap: 8px; padding: 9px 12px; margin-bottom: 5px; border-radius: 10px; background: rgba(0,0,0,0.25); font-size: 14px; font-weight: 700; }
-  #lobby-players li span { color: #8fc3d6; font-weight: 600; white-space: nowrap; }
-  #lobby-players li.ready span { color: #9dffb0; }
-  #lobby-status { font-size: 13px; color: #c9f4ff; margin: 6px 0 10px; }
-  #lobby-start:disabled { opacity: 0.45; cursor: default; }
-  #lobby-players li span { display: inline-flex; align-items: center; gap: 8px; }
-  #lobby-players li { align-items: center; }
-  #lobby .lobby-kick { padding: 5px 12px; font-size: 12px; font-weight: 600; background: transparent; color: var(--muted, #8fc3d6); border: 1.5px solid currentColor; border-radius: 999px; box-shadow: none; height: auto; min-height: 0; line-height: 1.3; }
-  #lobby .lobby-mute { padding: 5px 10px; font-size: 12px; font-weight: 600; background: transparent; color: var(--muted, #8fc3d6); border: 1.5px solid currentColor; border-radius: 999px; box-shadow: none; height: auto; min-height: 0; line-height: 1.3; }
-  #lobby .lobby-mute.on { background: var(--muted, #8fc3d6); color: #fff; }
-  #lobby-form { margin-top: 10px; }
-  .lobby-safe { margin: 6px 0 0; font-size: 11px; opacity: 0.75; }
-  .lobby-safe.warn { opacity: 1; color: #c2410c; font-weight: 700; }
-  #lobby-chat { height: 170px; overflow-y: auto; margin: 12px 0 8px; padding: 8px 10px; border-radius: 12px; background: rgba(0,0,0,0.28); font-size: 13px; line-height: 1.45; }
-  #lobby-chat p { margin: 0 0 3px; overflow-wrap: anywhere; }
-  #lobby-chat b { color: #ffd0f4; }
-  #lobby-chat p.mine b { color: #9dffb0; }
 
   /* ---------- collection screen ---------- */
   #pets, #evo, #style, #lobby, #egg { position: fixed; inset: 0; z-index: 8; display: none; justify-content: center; background: rgba(2, 21, 33, 0.8); }
@@ -446,25 +410,78 @@
   .chip { border: 0; background: var(--card); color: var(--ink); font-weight: 600; box-shadow: 0 1px 0 var(--line); }
   .chip.on { background: var(--accent); color: #fff; }
 
-  /* lobby and chat */
-  .lobby-join input, #lobby-form input { border: 1px solid var(--line); background: var(--card); color: var(--ink); font-weight: 500; }
-  .lobby-join input::placeholder, #lobby-form input::placeholder { color: var(--muted); font-weight: 500; }
-  #lobby-msg { color: var(--warn-ink); }
-  #lobby-code-line { color: var(--muted); }
-  #lobby-code-line b { color: var(--ink); }
-  #lobby-players li { border-radius: 12px; background: var(--card); color: var(--ink); font-weight: 600; }
-  #lobby-players li span { color: var(--muted); font-weight: 500; }
-  #lobby-players li.ready span { color: var(--good-ink); }
-  #lobby-players li.ready { background: var(--mint-soft); }
-  #lobby-me { margin: 0 0 14px; font-size: 14px; color: var(--muted); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  #lobby-me b { color: var(--ink); }
-  #lobby-phrases { display: flex; flex-wrap: wrap; gap: 6px; }
-  #lobby-phrases button { min-height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: 20px; background: var(--card); color: var(--ink); font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
-  #lobby-phrases button:active { background: var(--line); }
-  #lobby-phrases.wait button { opacity: 0.5; }
-  #lobby-chat { border-radius: 14px; background: var(--card); color: var(--ink); }
-  #lobby-chat b { color: var(--accent); }
-  #lobby-chat p.mine b { color: var(--good-ink); }
+  /* lobby and room sheets (iOS clean: grouped cards, one filled button at a time) */
+  #lobby #lobby-panel { text-align: left; }
+  #lobby .hidden { display: none !important; }
+  .lb-cap { margin: 0 0 18px; font-size: 15px; color: var(--muted); }
+  .lb-sec { margin: 22px 4px 8px; font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--muted); }
+  .lb-card { border-radius: 14px; background: var(--card); overflow: hidden; }
+  .lb-me { display: flex; align-items: center; gap: 12px; padding: 12px 8px 12px 14px; }
+  .lb-me .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .lb-me small { font-size: 13px; color: var(--muted); }
+  .lb-me b { font-size: 17px; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lb-av { flex: none; width: 44px; height: 44px; border-radius: 50%; background: var(--sky-soft); }
+  .lb-text { display: inline-flex; align-items: center; gap: 5px; flex: none; min-height: 44px; padding: 0 8px; border: 0; background: none;
+    color: var(--accent-ink); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; border-radius: 10px; }
+  .lb-text svg { width: 17px; height: 17px; }
+  .lb-fill, .lb-tint { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 50px; margin: 0; padding: 0 16px; border: 0;
+    border-radius: 14px; font: inherit; font-size: 17px; font-weight: 600; cursor: pointer; }
+  .lb-fill { background: var(--accent); color: #fff; }
+  .lb-tint { background: #ebe7fd; color: var(--accent-ink); }
+  .lb-fill:active, .lb-tint:active { filter: brightness(0.94); }
+  .lb-fill[aria-busy="true"] { cursor: progress; }
+  .lb-foot { margin: 8px 4px 0; font-size: 13px; line-height: 1.4; color: var(--muted); }
+  .lb-row { position: relative; box-sizing: border-box; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 50px; padding: 0 14px; border: 0; background: none;
+    font: inherit; font-size: 17px; color: var(--ink); text-align: left; cursor: pointer; }
+  button.lb-row:active { background: #f1eefb; }
+  .lb-row + .lb-row::before { content: ''; position: absolute; top: 0; left: 50px; right: 0; height: 1px; background: var(--line); }
+  .lb-row .ico { flex: none; width: 24px; height: 24px; color: var(--accent-ink); }
+  .lb-row .grow { flex: 1; min-width: 0; }
+  .lb-row .chev { flex: none; width: 16px; height: 16px; color: #a39dbd; }
+  #lobby-msg, #lobby-code-msg { min-height: 20px; margin: 14px 4px 0; font-size: 15px; color: var(--ink); }
+  #lobby-code-msg { text-align: center; }
+  #lobby-msg.err, #lobby-code-msg.err { color: var(--bad-ink); }
+
+  /* the room code, as four letter boxes (typed in, or shown) */
+  .lb-boxes { display: flex; justify-content: center; gap: 10px; }
+  .lb-boxes input, .lb-boxes span { box-sizing: border-box; width: 58px; height: 66px; margin: 0; padding: 0; border: 1.5px solid var(--line); border-radius: 14px;
+    background: var(--card); color: var(--ink); font: inherit; font-size: 30px; font-weight: 600; text-align: center; text-transform: uppercase; caret-color: var(--accent); }
+  .lb-boxes input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(106, 90, 226, 0.18); }
+  .lb-boxes span { display: grid; place-items: center; width: 50px; height: 56px; border: 0; background: var(--fill); font-size: 26px; }
+  .lb-code { padding: 12px 14px 14px; }
+  .lb-code-top { display: flex; align-items: center; justify-content: space-between; margin: -6px -6px 6px 0; font-size: 15px; color: var(--muted); }
+  .lb-code .lb-boxes { margin-bottom: 14px; }
+
+  /* players: a row per seat */
+  .lb-seat { min-height: 64px; cursor: default; }
+  .lb-seat .lb-av { width: 40px; height: 40px; }
+  .lb-seat .grow { display: flex; flex-direction: column; gap: 1px; }
+  .lb-seat b { font-size: 17px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lb-seat small { font-size: 13px; color: var(--muted); }
+  .lb-seat small.host { color: var(--good-ink); font-weight: 600; }
+  .lb-seat .say { align-self: flex-start; margin-top: 3px; padding: 3px 10px; border-radius: 12px 12px 12px 4px; background: #ebe7fd; color: var(--accent-ink);
+    font-size: 14px; font-weight: 600; animation: lb-say 0.25s ease-out; }
+  @keyframes lb-say { from { opacity: 0; transform: translateY(4px); } }
+  .lb-seat.empty b { font-weight: 400; color: var(--muted); }
+  .lb-wait { flex: none; display: grid; place-items: center; box-sizing: border-box; width: 40px; height: 40px; border: 2px dashed #b7aee0; border-radius: 50%; }
+  .lb-wait i { width: 16px; height: 16px; border: 2px solid #d9d3f3; border-top-color: var(--accent); border-radius: 50%; animation: lb-spin 0.9s linear infinite; }
+  @keyframes lb-spin { to { transform: rotate(360deg); } }
+  .lb-av.pop { animation: lb-pop 0.45s cubic-bezier(.2, 1.6, .4, 1); }
+  @keyframes lb-pop { from { transform: scale(0.3); } }
+  .lb-seat .lb-text { font-size: 15px; font-weight: 500; color: var(--muted); }
+  #lobby-start, #lobby-bots { margin-top: 16px; }
+  #lobby-status { margin-top: 14px; text-align: center; font-size: 15px; }
+
+  /* preset phrases: one row of capsules that scrolls sideways */
+  .lb-phrases { display: flex; gap: 8px; margin: 0 -16px; padding: 2px 16px 6px; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; }
+  .lb-phrases::-webkit-scrollbar { display: none; }
+  .lb-phrases button { flex: none; min-height: 40px; padding: 0 16px; border: 0; border-radius: 20px; background: var(--card); color: var(--ink);
+    font: inherit; font-size: 15px; font-weight: 500; white-space: nowrap; cursor: pointer; box-shadow: inset 0 0 0 1px var(--line); }
+  .lb-phrases button:active { background: #ebe7fd; }
+  @media (prefers-reduced-motion: reduce) {
+    #lobby *, #lobby *::before, #lobby *::after { animation: none !important; transition: none !important; }
+    .lb-wait i { border-color: #d9d3f3; border-top-color: var(--accent); }
+  }
 
   /* pop-ups: first egg and evolution, shown as a white card */
   /* the first egg comes before anything else: on its own, on the app's pastel background, with the map out of sight until it hatches */
@@ -741,31 +758,47 @@
 
 <div id="lobby" role="dialog" aria-modal="true" aria-labelledby="lobby-title">
   <div id="lobby-panel">
-    <div class="pets-head"><h1 id="lobby-title">Fight</h1><button id="lobby-leave" type="button">Leave</button></div>
+    <div class="pets-head"><h1 id="lobby-title">1 vs 1</h1><button id="lobby-leave" type="button">Cancel</button></div>
     <div id="lobby-pick">
-      <p class="lobby-hint">Jump into a public room, or make a room for you and your friends. If nobody turns up, computer rivals join in.</p>
-      <p id="lobby-me">You are <b id="lobby-nick"></b> <button class="mini" id="lobby-rename" type="button">New name</button></p>
-      <button class="btn use" id="lobby-quick" type="button">Quick match</button>
-      <button class="btn egg" id="lobby-create" type="button">Create a friend room</button>
-      <div class="lobby-join">
-        <input id="lobby-code" maxlength="4" placeholder="CODE" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Room code">
-        <button class="mini" id="lobby-join" type="button">Join with code</button>
+      <p class="lb-cap" id="lobby-cap">Highest score wins.</p>
+      <div class="lb-card lb-me">
+        <canvas class="lb-av" id="lobby-me-pet" width="44" height="44" aria-hidden="true"></canvas>
+        <div class="grow"><small>You are</small><b id="lobby-nick"></b></div>
+        <button class="lb-text" id="lobby-rename" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8m0-4v4h4M4 13a8 8 0 0 0 14.3 4.9L20 16m0 4v-4h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>New name</button>
       </div>
-      <div id="lobby-msg" role="status"></div>
+      <h2 class="lb-sec">Play now</h2>
+      <button class="lb-fill" id="lobby-quick" type="button">Quick match</button>
+      <p class="lb-foot" id="lobby-quick-cap">Joins a public room. A computer rival steps in if nobody turns up.</p>
+      <h2 class="lb-sec">With a friend</h2>
+      <div class="lb-card">
+        <button class="lb-row" id="lobby-create" type="button"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><span class="grow">Create a room</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <button class="lb-row" id="lobby-join" type="button"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7 12h.01M10.5 12h.01M14 12h.01M17.5 12h.01" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg><span class="grow">Join with a code</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      </div>
+      <p id="lobby-msg" role="status"></p>
+    </div>
+    <div id="lobby-codeview" class="hidden">
+      <p class="lb-cap">Type the 4 letters your friend sent you.</p>
+      <div class="lb-boxes" id="lobby-boxes" role="group" aria-label="Room code">
+        <input autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="next" aria-label="Letter 1">
+        <input autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="next" aria-label="Letter 2">
+        <input autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="next" aria-label="Letter 3">
+        <input autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-label="Letter 4">
+      </div>
+      <p id="lobby-code-msg" role="status"></p>
     </div>
     <div id="lobby-room" class="hidden">
-      <p id="lobby-code-line"></p>
-      <ul id="lobby-players"></ul>
-      <p id="lobby-status" role="status"></p>
-      <button class="btn use" id="lobby-ready" type="button">I'm ready</button>
-      <button class="btn use hidden" id="lobby-start" type="button" disabled>Start the fight</button>
-      <div id="lobby-chat" aria-live="polite" aria-label="Chat"></div>
-      <div id="lobby-phrases" role="group" aria-label="Say something"></div>
-      <form id="lobby-form" autocomplete="off">
-        <input id="lobby-say" maxlength="60" placeholder="Type a message…" enterkeyhint="send" spellcheck="true" aria-label="Type a message">
-        <button class="mini" id="lobby-send" type="submit">Send</button>
-      </form>
-      <p class="lobby-safe" id="lobby-safe">Be kind. Never share your real name, phone number, address or other apps.</p>
+      <div class="lb-card lb-code" id="lobby-codecard">
+        <div class="lb-code-top"><span>Room code</span><button class="lb-text" id="lobby-copy" type="button" aria-label="Copy the room code">Copy</button></div>
+        <div class="lb-boxes" id="lobby-code-show" aria-label="Room code"></div>
+        <button class="lb-fill" id="lobby-share" type="button"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 3v12M7.5 7.5L12 3l4.5 4.5M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Share code</button>
+      </div>
+      <h2 class="lb-sec" id="lobby-count">Players</h2>
+      <div class="lb-card" id="lobby-players"></div>
+      <button class="lb-fill hidden" id="lobby-start" type="button">Start the duel</button>
+      <button class="lb-tint hidden" id="lobby-bots" type="button">Play a computer rival instead</button>
+      <p class="lb-foot" id="lobby-status" role="status"></p>
+      <h2 class="lb-sec">Say something</h2>
+      <div class="lb-phrases" id="lobby-phrases" role="group" aria-label="Say something"></div>
     </div>
   </div>
 </div>
