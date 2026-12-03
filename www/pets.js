@@ -22,7 +22,7 @@
   // Eggs get dearer with every pet you already own: 30, 50, 70 ... 590 for the last one.
   // One-time rewards for obstacles passed in a single swim. Each pays once per
   // player, ever: reaching 50 again (or 90, short of 100) pays nothing.
-  const MILESTONES = [[50, 20], [100, 40], [150, 60], [200, 80], [250, 100], [300, 150]];
+  const MILESTONES = [[50, 5], [100, 10], [150, 15], [200, 20], [250, 25], [300, 30]];
   function milestone(n) {
     const m = MILESTONES.find(([at]) => at === n);
     s.milestones = s.milestones || {};
