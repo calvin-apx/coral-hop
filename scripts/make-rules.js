@@ -14,8 +14,8 @@ function rules() {
   const notIn = Object.values(chat.BLOCK).map((re) => '!' + t + '.matches(/.*' + re + '.*/i)').join(' && ');
   const phrase = "newData.child('p').isNumber() && newData.child('p').val() >= 0 && newData.child('p').val() <= " + (chat.PHRASES.length - 1) +
     " && newData.child('p').val() % 1 === 0 && !newData.hasChild('t')";
-  // Typed only in a friend room (one with a four-letter code).
-  const typed = "!newData.hasChild('p') && root.child('rooms').child($room).child('code').val().length === 4 && newData.child('t').isString() && " +
+  // Typed messages are allowed in every room, public or friend.
+  const typed = "!newData.hasChild('p') && newData.child('t').isString() && " +
     t + '.length >= 1 && ' + t + '.length <= ' + chat.TEXT_MAX + ' && ' + notIn;
   // A player id is the account id, a dash and a code for that copy of the game,
   // so the same account on two phones (or two tabs) gets two seats.

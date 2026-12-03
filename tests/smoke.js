@@ -360,7 +360,8 @@ function check(cond, what) { if (!cond) throw new Error(what); }
     check(r.same && rules.includes("val() <= " + (chat.PHRASES.length - 1) + ' '), 'the game and the database rules should read one phrase list');
     for (const bad of ['call 0917 123 4567', 'see www.reef.com', 'me@mail.com', 'x'.repeat(81)]) check(chat.cleanText(bad).blocked, 'should block: ' + bad);
     check(chat.cleanText('see you at the rock').text === 'see you at the rock', 'plain words go through');
-    check(!chat.allowed({ u: 'a', n: 'b', t: 'hi' }, false) && chat.allowed({ u: 'a', n: 'b', t: 'hi' }, true), 'typed only in friend rooms');
+    check(chat.allowed({ u: 'a', n: 'b', t: 'hi' }, false) && chat.allowed({ u: 'a', n: 'b', t: 'hi' }, true), 'typed in every room');
+    check(!rules.includes("code').val().length === 4"), 'the database rules should allow typing in public rooms too');
     return r.max + ' letters';
   });
 
@@ -444,7 +445,7 @@ function check(cond, what) { if (!cond) throw new Error(what); }
     return 'room ' + r.code + ', A ' + (r.ra.win ? 'won' : 'lost');
   });
 
-  await step('online (local stand-in): a public room has phrases but nowhere to type', async () => {
+  await step('online (local stand-in): a public room has phrases and typing, but no code', async () => {
     await run(`localStorage.removeItem('jd_localnet'); localStorage.jd_mode = 'duel';`);
     await go(base + '/__two.html');
     const r = await run(`
@@ -453,12 +454,14 @@ function check(cond, what) { if (!cond) throw new Error(what); }
       A.ReefMap.close(); A.__jelly.press();
       A.document.getElementById('lobby-quick').click();
       await __until(() => A.document.getElementById('lobby-title').textContent === 'Public room');
-      const typing = !A.document.getElementById('lobby-typebox').classList.contains('hidden') || !A.document.getElementById('lobby-codecard').classList.contains('hidden')
-        || A.document.getElementById('lobby-chat').offsetHeight < 140 || A.document.getElementById('lobby-phrases').offsetHeight < 30;
-      const sent = A.Online.sayText('hello');
+      const typing = !A.document.getElementById('lobby-typebox').classList.contains('hidden');
+      const code = !A.document.getElementById('lobby-codecard').classList.contains('hidden');
+      const roomy = A.document.getElementById('lobby-chat').offsetHeight >= 100 && A.document.getElementById('lobby-phrases').offsetHeight >= 30;
+      const sent = !!A.Online.sayText('hello');
+      await __until(() => /hello/.test(A.document.getElementById('lobby-chat').textContent), 3000);
       const panel = A.document.getElementById('lobby-panel').getBoundingClientRect();
-      return { typing, sent, bottom: Math.round(panel.bottom), h: A.innerHeight, top: Math.round(panel.top) };`);
-    check(!r.typing && !r.sent, 'a public room: message box and phrases, no code row, field or Send');
+      return { typing, code, roomy, sent, bottom: Math.round(panel.bottom), h: A.innerHeight, top: Math.round(panel.top) };`);
+    check(r.typing && r.sent && !r.code && r.roomy, 'a public room: phrases and a text field that sends, no code row: ' + JSON.stringify(r));
     check(r.bottom === r.h && r.top >= 0, 'the sheet should sit on the bottom edge: ' + JSON.stringify(r));
   });
 

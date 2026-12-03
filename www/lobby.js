@@ -262,9 +262,8 @@
     else if (!i.host && n >= 2) status = 'Waiting for the host to start';
     $('lobby-status').textContent = status;
     $('lobby-status').classList.toggle('hidden', !status);
-    // typing only in a friend room (one with a code); public rooms keep to the phrases
-    $('lobby-typebox').classList.toggle('hidden', !i.code);
-    if (!i.code) $('lobby-text').value = '';
+    // typing in every room, public and friend (the owner's choice)
+    $('lobby-typebox').classList.remove('hidden');
   }
 
   // ---------- the message box ----------

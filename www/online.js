@@ -351,7 +351,7 @@
   }
   /** Friend rooms only: send typed words. True when sent; false if empty, too soon or turned down. */
   function sayText(raw) {
-    if (!room || !room.mine || !room.code) return false;
+    if (!room || !room.mine) return false; // typing works in every room
     const c = cleanText(raw);
     if (c.blocked) { console.warn('Chat message not sent: it has ' + (c.blocked === 'long' ? 'too many letters' : 'a ' + c.blocked)); return false; }
     if (!c.text) return false;
