@@ -102,7 +102,7 @@
     seaangel: 'Sea angel', krill: 'Krill', scallop: 'Scallop', copepod: 'Copepod', bobtail: 'Bobtail squid',
     seahare: 'Sea hare', conch: 'Conch', clam: 'Clam', yeti: 'Yeti crab', spidercrab: 'Spider crab',
     squid: 'Squid', octopus: 'Octopus', slug: 'Sea slug', vampire: 'Vampire squid', isopod: 'Isopod',
-    crab: 'Emerald crab', lobster: 'Lobster', snail: 'Sea snail', hermit: 'Blue leg hermit crab', fiddler: 'Fiddler crab',
+    crab: 'Red reef crab', lobster: 'Lobster', snail: 'Sea snail', hermit: 'Blue leg hermit crab', fiddler: 'Fiddler crab',
     nautilus: 'Nautilus', barnacle: 'Barnacle', limpet: 'Limpet', cowrie: 'Cowrie', shrimp: 'Shrimp', clownfish: 'Clownfish', bluetang: 'Blue tang', gramma: 'Royal gramma', banggai: 'Banggai cardinalfish', firefish: 'Firefish', blenny: 'Blenny', goby: 'Yellow watchman goby', mandarin: 'Mandarin fish', angel: 'Emperor angelfish', seahorse: 'Seahorse', yellowtang: 'Yellow tang', chromis: 'Blue-green chromis', pajama: 'Pajama cardinalfish', tailspot: 'Tailspot blenny', sixline: 'Six line wrasse', flasher: 'Flasher wrasse', flame: 'Flame angelfish', beauty: 'Coral beauty', foxface: 'Foxface', lionfish: 'Lionfish', cleaner: 'Cleaner shrimp', fireshrimp: 'Fire shrimp', peppermint: 'Peppermint shrimp', anemone: 'Sexy anemone shrimp', pistol: 'Tiger pistol shrimp', harlequin: 'Harlequin shrimp', upsidedown: 'Upside-down jellyfish', blubber: 'Blue blubber jellyfish', nettle: 'Pacific sea nettle',
   };
 
@@ -2954,14 +2954,14 @@
       return [-5.5 * s, -14 * s];
     },
 
-    // Emerald mithrax crab, flat style, front view: a round emerald-green crab
-    // with two eyes on short stalks and jointed legs. Baby: a small green crab
-    // with little green claws. Juvenile: claws with pale spoon-shaped tips.
-    // Adult: darker green bumps over its shell. Royal: a crown.
+    // Red reef crab, flat style, front view: a round red crab (once the emerald
+    // crab) with two eyes on short stalks and chunky legs. Baby: a small red crab
+    // with little red claws. Juvenile: claws with pale spoon-shaped tips.
+    // Adult: darker red bumps over its shell. Royal: a crown.
     crab(ctx, f, P, t, o) {
       const T = Math.max(0, Math.min(3, f.tier != null ? f.tier : f.grow));
       const W = [9, 11, 13, 13.8][T], H = [7, 8.5, 9.5, 10][T];
-      const GRN = '#5cc77f', GRND = '#3e9e62', LEG = '#4bb571', TIP = '#fff0d2', WH = '#ffffff', INK = '#2b2440';
+      const GRN = '#f26b5b', GRND = '#c94a3e', LEG = '#e05a4b', TIP = '#fff0d2', WH = '#ffffff', INK = '#2b2440';
       const bob = Math.sin(t * 3) * 0.6, snip = Math.sin(t * 5) * 0.12;
       ctx.save(); ctx.translate(0, bob);
 
