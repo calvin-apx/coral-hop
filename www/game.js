@@ -93,7 +93,7 @@
   const READY = 0, PLAY = 1, DEAD = 2;
   let state = READY;
   let time = 0;
-  let jelly, reefs, pearls, bubbles, sparks, score, scroll, deadAt, newBest, flash, runPearls, runResult;
+  let jelly, reefs, pearls, bubbles, sparks, score, scroll, deadAt, newBest, shake, runPearls, runResult;
   let cleared = 0, runReward = 0, toast = null; // obstacles passed this swim, milestone pearls won, the banner
   let reefCount = 0, won = false, evoPending = false;
 
@@ -275,7 +275,6 @@
   }
   function botDie(b) {
     b.alive = false; b.deadAt = time; b.dd = b.remote && b.d != null ? b.d : match.dist;
-    burst(b.x, b.y, b.ally ? '#9fe8ff' : '#ffb59f', 8);
   }
 
   function updateBots(dt, moving) {
@@ -408,7 +407,6 @@
     if (net) net.sentAt = -9;
     document.body.classList.remove('playing');
     sfx.pearl(); buzz(30);
-    burst(JELLY_X, jelly.y, '#ffe98a', 24);
     endRun();
   }
   function setMode(m) { mode = m; saveFights(); reset(); renderFightMenu(); }
@@ -431,7 +429,7 @@
     scroll = 0;
     newBest = false;
     if (window.Celebrate) window.Celebrate.stop();
-    flash = 0;
+    shake = 0;
     runPearls = 0;
     runResult = null;
     cleared = 0; runReward = 0; toast = null;
@@ -533,10 +531,9 @@
     deadAt = time;
     if (match) match.myD = match.dist;
     if (net) net.sentAt = -9; // tell the others right away
-    flash = 1;
+    shake = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1; // a short, gentle shake instead of a white flash
     sfx.hit();
     buzz(60);
-    burst(JELLY_X, jelly.y, '#ffd6f5', 18);
     endRun();
     checkMatch();
   }
@@ -568,7 +565,7 @@
 
   function update(dt) {
     time += dt;
-    flash = Math.max(0, flash - dt * 4);
+    shake = Math.max(0, shake - dt * 3.5);
 
     for (let i = bubbles.length - 1; i >= 0; i--) {
       const b = bubbles[i];
@@ -938,6 +935,14 @@
 
   function draw() {
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    ctx.save();
+    if (shake > 0) {
+      // zoom in a touch while shaking so the edges never show
+      const k = shake * shake, z = 1 + 0.03 * k;
+      ctx.translate(W / 2 + Math.sin(time * 70) * 4 * k, H / 2 + Math.cos(time * 55) * 3 * k);
+      ctx.scale(z, z);
+      ctx.translate(-W / 2, -H / 2);
+    }
     drawBackground();
     drawBubbles();
     drawPearls();
@@ -946,10 +951,7 @@
     drawBots();
     drawJelly();
     drawSparks();
-    if (flash > 0) {
-      ctx.fillStyle = `rgba(255,255,255,${flash * 0.6})`;
-      ctx.fillRect(0, 0, W, H);
-    }
+    ctx.restore();
     drawHUD();
   }
 
