@@ -71,7 +71,7 @@
     box.style.top = vv.offsetTop + 'px'; box.style.height = vv.height + 'px';
     tallest = Math.max(tallest, vv.height, window.innerHeight);
     // Typing with the keyboard up: the field sits right above the keyboard with the
-    // message box above it. The phrases and safety line step aside until the keyboard
+    // message box above it. The safety line steps aside until the keyboard
     // goes, and the code row may scroll off the top.
     const typing = document.activeElement === $('lobby-text') && vv.height < tallest - 120;
     box.classList.toggle('typing', typing);
@@ -347,14 +347,8 @@
     else if (view === 'code') { if (busy) h.leave(); pick(''); }
     else { h.leave(); pick(''); }
   });
-  // Preset phrases (Online.PHRASES), one tap each.
-  const phrases = $('lobby-phrases');
-  (window.Online && window.Online.PHRASES || []).forEach((words, n) => {
-    const b = document.createElement('button');
-    b.type = 'button'; b.textContent = words;
-    b.addEventListener('click', () => { if (h) h.say(n); }); // too soon after the last one: Online skips it
-    phrases.append(b);
-  });
+  // No preset phrase buttons (the owner took them out): players type. A phrase sent
+  // from an older copy of the game still shows in the box as its words.
   // Typing (friend rooms). Send and Return both send, and the keyboard stays up.
   const SAFE = $('lobby-safe').textContent;
   function safeLine(err) {
