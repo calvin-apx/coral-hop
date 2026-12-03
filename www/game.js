@@ -53,7 +53,7 @@
   const MAX_FALL = 480;
   const GAP_START = 175;
   const GAP_MIN = 135;
-  const SPACING = 215;
+  const SPACING = 260; // from one coral to the next: about 200 of open water between them (was 215, which felt cramped)
   const MAX_CLIMB = 160, MAX_DROP = 210; // most a gap may sit above / below the previous one
   const REEF_W = 62;
   const SPEED_START = 135;
