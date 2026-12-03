@@ -29,9 +29,20 @@
     const bar = document.getElementById('topbar');
     const below = bar ? (bar.getBoundingClientRect().bottom + 12) * H / cssH : 0;
     cardTop = Math.round(Math.min(200, Math.max(130, below)));
+    barBottom = bar ? bar.getBoundingClientRect().bottom : 56;
+    // The home indicator's strip, read from the CSS safe-area inset.
+    if (!probe) {
+      probe = document.createElement('div');
+      probe.style.cssText = 'position:fixed;left:0;top:0;width:0;visibility:hidden;pointer-events:none;padding-bottom:env(safe-area-inset-bottom,0px)';
+      document.body.appendChild(probe);
+    }
+    safeBottom = parseFloat(getComputedStyle(probe).paddingBottom) || 0;
     lastActions = '';
   }
-  let cardTop = 150, view = { x: 0, y: 0, k: 1 }, lastActions = '';
+  let cardTop = 150, view = { x: 0, y: 0, k: 1 }, lastActions = '', probe = null, barBottom = 56, safeBottom = 0;
+  // Screen points (CSS px) to play-field units, for sizes given in points.
+  const pt = (n) => n / view.k;
+  const calm = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   window.addEventListener('resize', resize);
   resize();
 
@@ -99,6 +110,11 @@
   const PAY_EVERY = 5;
   const swimPay = () => Math.floor(cleared / PAY_EVERY);
   let reefCount = 0, won = false, evoPending = false;
+  // A solo swim opens with the pet shrinking from the centre of the start screen
+  // to its play spot (INTRO seconds) before the first coral comes.
+  const INTRO = 0.5;
+  let intro = null; // { at, from: { x, y, s } } while that plays
+  let goal = null, goalAt = 0, bestAt = 0; // this swim's next pearl reward [obstacles, pearls], when it was won, when the best was passed
 
   // ---------- fights ----------
   // Everyone swims the same reef at once. Rivals are computer-controlled for
@@ -468,6 +484,7 @@
     runPearls = 0;
     runResult = null;
     cleared = 0; runReward = 0; toast = null;
+    intro = null; goal = null; goalAt = 0; bestAt = 0;
     reefCount = 0;
     won = false;
     state = READY;
@@ -521,7 +538,7 @@
     if (state === READY) {
       if (match && Online.enabled) openLobby(); else begin();
     } else if (state === PLAY) {
-      pulse();
+      if (!intro) pulse();
     } else if (resultReady()) {
       again(false);
     }
@@ -541,6 +558,17 @@
     state = PLAY;
     document.body.classList.add('playing');
     if (match) for (const b of match.bots) b.seen = time;
+    if (!match) {
+      // Solo: the big pet on the start screen shrinks to its play spot first.
+      const L = soloLayout();
+      intro = { at: time, from: { x: W / 2, y: L.petY, s: L.petS } };
+      goal = window.Pets.nextMilestone();
+      buzz(10); // a light tap where the phone supports it
+      return;
+    }
+    go();
+  }
+  function go() {
     spawnReef(match && match.online ? FIRST_REEF : W + 80);
     pulse();
   }
@@ -620,13 +648,19 @@
     jelly.squash = Math.max(0, jelly.squash - dt * 4);
 
     if (state === READY) {
-      jelly.y = (match ? FIGHT_Y : H * 0.45) + Math.sin(time * 2.2) * 9;
+      jelly.y = match ? FIGHT_Y + Math.sin(time * 2.2) * 9 : H * 0.45;
       scroll += SPEED_START * dt;
       if (match) updateBots(dt, false);
       if (net && net.phase === 'count' && Online.now() >= net.startAt) {
         net.phase = 'live'; net.simT = 0;
         begin();
       }
+      return;
+    }
+
+    if (intro) {
+      scroll += SPEED_START * dt;
+      if (time - intro.at >= INTRO) { intro = null; go(); }
       return;
     }
 
@@ -672,7 +706,11 @@
         f.passed = true; score++; sfx.score();
         cleared++;
         const got = window.Pets.milestone(cleared);
-        if (got) { runReward += got; toast = { text: cleared + ' obstacles!  +' + got + ' pearls', at: time }; setTimeout(sfx.pearl, 120); buzz(40); }
+        if (got) {
+          runReward += got; setTimeout(sfx.pearl, 120); buzz(40);
+          if (match) toast = { text: cleared + ' obstacles!  +' + got + ' pearls', at: time };
+          else goalAt = time;
+        }
       }
       const nx = Math.max(f.x, Math.min(JELLY_X, f.x + REEF_W));
       if (Math.abs(nx - JELLY_X) < r) {
@@ -690,6 +728,7 @@
     }
     if (jy + r > FLOOR) { jelly.y = FLOOR - r; die(); return; }
     if (jy - r < 0) { jelly.y = r; jelly.vy = 0; }
+    if (!match && best > 0 && score > best && !bestAt) bestAt = time;
     checkMatch();
   }
 
@@ -825,11 +864,27 @@
   function drawJelly() {
     const dead = state === DEAD && !won;
     const pet = window.Pets.current();
-    ctx.save();
-    ctx.translate(JELLY_X, jelly.y);
-    ctx.rotate(dead ? Math.PI * 0.9 * Math.min(1, (time - deadAt) * 2) : jelly.tilt);
-    window.Creatures.draw(ctx, pet.sp, pet.stage, time, { squash: jelly.squash, tilt: jelly.tilt, dead, scale: match ? FIGHT_SCALE : 1, style: pet.style });
-    ctx.restore();
+    const one = (x, y, sc, alpha) => {
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(x, y);
+      ctx.rotate(dead ? Math.PI * 0.9 * Math.min(1, (time - deadAt) * 2) : jelly.tilt);
+      window.Creatures.draw(ctx, pet.sp, pet.stage, time, { squash: jelly.squash, tilt: jelly.tilt, dead, scale: sc, style: pet.style });
+      ctx.restore();
+    };
+    if (!match && state === READY) { // the start screen: big and centred, with a slow bob
+      const L = soloLayout();
+      one(W / 2, L.petY + (calm() ? 0 : Math.sin(time * 1.6) * 5), L.petS, 1);
+      return;
+    }
+    if (intro) {
+      const k = Math.min(1, (time - intro.at) / INTRO), f = intro.from;
+      if (calm()) { one(f.x, f.y, f.s, 1 - k); one(JELLY_X, jelly.y, 1, k); return; } // a cross-fade, nothing moves
+      const e = 1 - Math.pow(1 - k, 3); // ease out
+      one(f.x + (JELLY_X - f.x) * e, f.y + (jelly.y - f.y) * e, f.s + (1 - f.s) * e, 1);
+      return;
+    }
+    one(JELLY_X, jelly.y, match ? FIGHT_SCALE : 1, 1);
   }
 
   function drawSparks() {
@@ -884,6 +939,97 @@
     ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(x - 2, y - 2, 2.2, 0, TAU); ctx.fill();
   }
 
+  // ---------- the solo start screen (iOS clean) ----------
+  const NAVY = '#0f1e3d'; // labels on the water: 4.7:1 or better on every band of it
+  // White words on the water. The light reef water is too pale for plain white,
+  // so each letter gets a soft navy edge, which keeps it at WCAG AA (about 5.7:1).
+  function white(str, x, y, size, weight) {
+    ctx.font = `${weight || 600} ${size}px ${FONT}`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.save();
+    ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(15,30,61,0.6)'; ctx.lineWidth = Math.max(2, size * 0.2);
+    ctx.shadowColor = 'rgba(15,30,61,0.45)'; ctx.shadowBlur = size * 0.5;
+    ctx.strokeText(str, x, y);
+    ctx.restore();
+    ctx.fillStyle = '#ffffff'; ctx.fillText(str, x, y);
+  }
+  // A plain navy label with a small icon at its left; returns its width (measure with draw = false).
+  function label(str, x, y, icon, draw) {
+    ctx.font = `600 ${pt(15)}px ${FONT}`;
+    const w = ctx.measureText(str).width + pt(22);
+    if (draw === false) return w;
+    icon(x + pt(8), y);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = NAVY; ctx.fillText(str, x + pt(22), y + 1);
+    return w;
+  }
+  function sproutIcon(x, y) {
+    ctx.strokeStyle = '#1b7a60'; ctx.lineWidth = 1.8; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(x, y + 7); ctx.lineTo(x, y - 2); ctx.stroke();
+    ctx.fillStyle = '#1f9a6e';
+    ctx.beginPath(); ctx.ellipse(x - 4, y - 3, 4.5, 2.4, -0.6, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(x + 4, y - 5, 4.5, 2.4, 0.6, 0, TAU); ctx.fill();
+  }
+  // Where everything on the start screen goes, in play-field units: the title under
+  // the top bar; the button, how-to line and goals above the sand and the home
+  // indicator; the pet and its name centred in between.
+  function soloLayout() {
+    const titleY = (barBottom + 30) / view.k, subY = titleY + pt(26);
+    const goalY = Math.min(FLOOR - 16, (innerHeight - safeBottom - 22) / view.k);
+    const howY = goalY - pt(30), btnH = pt(52), btnY = howY - pt(22) - btnH / 2;
+    const top = subY + pt(14), bottom = btnY - btnH / 2;
+    const petH = pt(130), group = petH + pt(32);
+    const petY = (top + bottom) / 2 - group / 2 + petH / 2;
+    const pet = window.Pets.current();
+    // measured at half size, so the zoom limit for tiny baby drawings never caps it
+    const petS = window.Creatures.fitZoom(pet.sp, pet.stage, { fill: 0.5, style: pet.style }) * petH / 46;
+    return { titleY, subY, goalY, howY, btnY, btnH, petY, petS, nameY: petY + petH / 2 + pt(18) };
+  }
+  function drawSoloStart() {
+    const cx = W / 2, L = soloLayout();
+    white('Solo swim', cx, L.titleY, pt(26), 500);
+    white('A reef adventure', cx, L.subY, pt(14), 500);
+    white(window.Pets.nameOf(window.Pets.selected), cx, L.nameY, pt(17), 600);
+    // the one filled button, with a slow pulse
+    const k = calm() ? 1 : 1 + Math.sin(time * 2.4) * 0.018;
+    const bw = (W - pt(80)) * k, bh = L.btnH * k;
+    ctx.fillStyle = ACCENT; roundRect(cx - bw / 2, L.btnY - bh / 2, bw, bh, bh / 2); ctx.fill();
+    plain('Tap to swim', cx, L.btnY + 1, pt(17), '#ffffff', 600);
+    white('Tap to swim up. Dodge the coral.', cx, L.howY, pt(13), 500);
+    const g = window.Pets.growth(), items = [];
+    if (g) items.push(['Growth ' + g.passes + ' of ' + g.runs, sproutIcon]);
+    if (best > 0) items.push(['Best ' + best, trophyIcon]);
+    const gap = pt(22);
+    let x = cx - (items.reduce((a, [t, i]) => a + label(t, 0, 0, i, false), 0) + gap * (items.length - 1)) / 2;
+    for (const [t, i] of items) x += label(t, x, L.goalY, i) + gap;
+  }
+  // Under the score in a solo swim: a thin bar toward this swim's pearl reward,
+  // then "5 pearls won" once it is reached, and "New best" once.
+  function drawSoloRun() {
+    const cx = W / 2;
+    if (goal) {
+      const y = 112;
+      if (goalAt) {
+        ctx.font = `600 ${pt(15)}px ${FONT}`;
+        const str = goal[1] + ' pearls won', w = ctx.measureText(str).width;
+        pearlIcon(cx - w / 2 - 6, y);
+        plain(str, cx + 6, y, pt(15), NAVY, 600);
+      } else {
+        const bw = 110, f = Math.min(1, cleared / goal[0]);
+        pearlIcon(cx - bw / 2 - 14, y);
+        ctx.fillStyle = 'rgba(15,30,61,0.18)'; roundRect(cx - bw / 2, y - 3, bw, 6, 3); ctx.fill();
+        if (f > 0) { ctx.fillStyle = '#ffffff'; roundRect(cx - bw / 2, y - 3, Math.max(6, bw * f), 6, 3); ctx.fill(); }
+        ctx.font = `600 ${pt(13)}px ${FONT}`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = NAVY;
+        ctx.fillText(String(goal[0]), cx + bw / 2 + 8, y + 1);
+      }
+    }
+    if (bestAt && time - bestAt < 2.2) {
+      const k = (time - bestAt) / 2.2;
+      ctx.globalAlpha = k < 0.75 ? 1 : (1 - k) / 0.25;
+      plain('New best', cx, goal ? 140 : 116, pt(17), NAVY, 700);
+      ctx.globalAlpha = 1;
+    }
+  }
+
   // The result card's two real buttons, laid over the canvas card (index.html #result-actions).
   function placeActions(show, x, y, w, h, primary) {
     const key = show ? [x, y, w, h, primary].join() : '';
@@ -901,8 +1047,11 @@
   function drawHUD() {
     const cx = W / 2;
     if (state !== DEAD) placeActions(false);
-    if (state === PLAY) {
+    if (state === PLAY && intro) {
+      // nothing over the water while the pet takes its place
+    } else if (state === PLAY) {
       text(String(score), cx, 74, 54, INK);
+      if (!match) drawSoloRun();
       if (match) {
         let line;
         if (mode === 'team') { const t = teamTotals(); line = 'Your team ' + t.us + '  ·  Rivals ' + t.them; }
@@ -916,6 +1065,8 @@
         pill(toast.text, cx, (match ? 160 : 140) - k * 14, 16, GOOD);
         ctx.globalAlpha = 1;
       }
+    } else if (state === READY && !match) {
+      drawSoloStart();
     } else if (state === READY) {
       // No big title here: the map header already names the game. Just what
       // kind of swim this is, the pet, and one clear call to action.
@@ -1050,7 +1201,6 @@
   // The reef map (map.js) is where a way to play is chosen.
   const $ = (id) => document.getElementById(id);
   function renderFightMenu() {
-    $('fight-label').textContent = 'Map';
     if (window.ReefMap) window.ReefMap.render();
   }
   $('fight-btn').addEventListener('click', () => window.ReefMap.open());

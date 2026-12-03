@@ -533,6 +533,9 @@
 
   window.Pets = {
     current, currentOf, recordRun, showEvolution, rule, open, close,
+    growth: () => progress(s.selected), // the companion's growth, as the Nursery shows it (null: fully grown)
+    nameOf: (id) => nameOf(id, s.owned[id].stage),
+    get selected() { return s.selected; },
     refresh() { if (document.body.classList.contains('pets-open')) { renderMine(); renderCollection(); setPearls(false); } }, milestone, nextMilestone, MILESTONES,
     addPearls(n) { s.pearls += n; save(); renderButton(); },
     touch() { save(); renderButton(); }, // after the Style Shop changes the save
