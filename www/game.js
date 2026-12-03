@@ -107,9 +107,16 @@
   let time = 0;
   let jelly, reefs, pearls, bubbles, sparks, score, scroll, deadAt, newBest, shake, runPearls, runResult;
   let cleared = 0, runReward = 0, toast = null; // obstacles passed this swim, milestone pearls won, the banner
-  // Every PAY_EVERY obstacles passed in a swim pays a pearl, on top of pearls picked up.
-  const PAY_EVERY = 5;
-  const swimPay = () => Math.floor(cleared / PAY_EVERY);
+  // Where this swim's pearls came from, for the result card: picked up, a coral reward
+  // (Pets.milestone, once each), a fight win. Passing coral pays nothing by itself.
+  // The parts always add up to the total shown.
+  function pearlParts(bonus) {
+    const out = [];
+    if (runPearls) out.push(runPearls + ' picked up');
+    if (runReward) out.push(runReward + ' reward');
+    if (bonus) out.push(bonus + ' win bonus');
+    return out;
+  }
   let reefCount = 0, won = false, evoPending = false;
   // A solo swim opens with the pet shrinking from the centre of the start screen
   // to its play spot (INTRO seconds) before the first coral comes.
@@ -604,7 +611,7 @@
   function endRun() {
     if (score > best) { best = score; newBest = true; saveBest(); }
     if (newBest && !match && window.Celebrate) window.Celebrate.play(); // a solo new best gets confetti
-    runResult = window.Pets.recordRun(score, runPearls + swimPay());
+    runResult = window.Pets.recordRun(score, runPearls);
     try { localStorage.setItem('jd_ran', '1'); } catch (e) {} // sign-in is offered after the first run (auth.js)
     if (runResult.evolved) {
       // The reveal waits a moment so the crash can be seen. Until it shows, a
@@ -1143,6 +1150,7 @@
       if (detail) { rows.push(['detail', y]); y += 24; }
       if (runResult) {
         rows.push(['pearls', y]); y += 24;
+        if (pearlParts(bonus).length > 1) { rows.push(['parts', y]); y += 20; }
         rows.push(['progress', y]); y += 22;
         if (note) { rows.push(['note', y]); y += 20; }
       }
@@ -1162,13 +1170,14 @@
       for (const [kind, ry] of rows) {
         if (kind === 'detail') plain(detail, cx, py + ry, 14, won || newBest ? GOOD : INK, 600);
         else if (kind === 'pearls') {
-          const all = runPearls + swimPay() + bonus + runReward;
-          const str = '+' + all + ' pearl' + (all === 1 ? '' : 's') + (runReward ? ' (reward +' + runReward + ')' : '') + (bonus ? ' (win +' + bonus + ')' : '');
+          const all = runPearls + bonus + runReward;
+          const str = '+' + all + ' pearl' + (all === 1 ? '' : 's') + ' earned';
           ctx.font = `600 14px ${FONT}`;
           const w = ctx.measureText(str).width;
           pearlIcon(cx - w / 2 - 5, py + ry);
           plain(str, cx + 6, py + ry, 14, INK, 600);
-        } else if (kind === 'progress') plain(runResult.evolved ? 'Something is happening…' : runResult.text, cx, py + ry, 13, runResult.passed ? GOOD : MUTED, 500);
+        } else if (kind === 'parts') plain(pearlParts(bonus).join('  ·  '), cx, py + ry, 12, MUTED, 500);
+        else if (kind === 'progress') plain(runResult.evolved ? 'Something is happening…' : runResult.text, cx, py + ry, 13, runResult.passed ? GOOD : MUTED, 500);
         else plain(note, cx, py + ry, 12, MUTED, 500);
       }
       // the buttons appear once the card has landed and the fight is decided

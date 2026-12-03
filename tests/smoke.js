@@ -223,9 +223,15 @@ function check(cond, what) { if (!cond) throw new Error(what); }
 
   await step('Pet Nursery: hatch and switch pets', async () => {
     const r = await run(`Pets.addPearls(100); Pets.open(); document.getElementById('pet-hatch').click();
+      // the egg screen cracks open by itself, then "Say hello" goes back to the Nursery
+      await __until(() => !document.getElementById('egg-ok').classList.contains('hidden'), 8000);
+      const title = document.getElementById('egg-title').textContent;
+      document.getElementById('egg-ok').click();
       document.getElementById('pet-use').click(); const sel = Pets.state.selected; Pets.close();
-      return { owned: Object.keys(Pets.state.owned).length, sel };`);
+      return { owned: Object.keys(Pets.state.owned).length, sel, title, body: document.body.className };`);
     check(r.owned === 2, 'hatching should add a second pet');
+    check(/^It's /.test(r.title) && !/egg-open/.test(r.body), 'the egg screen should reveal the pet and close');
+    return r.title;
   });
 
   await step('evolution pop-up', async () => {

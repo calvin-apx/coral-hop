@@ -377,26 +377,31 @@
     document.body.classList.remove('pets-open');
     cancelAnimationFrame(raf);
   }
-  // Hatch from the egg card. The pet is hatched (and saved) on the tap; then the egg wobbles,
-  // and the new pet appears as a silhouette that fills with colour.
+  // Hatch from the egg card. The pet is hatched (and saved) on the tap, so it is never lost;
+  // then the same full-screen egg as a new player's first one cracks open to show who it is.
+  let eggNew = null; // the pet bought from the egg card, waiting on the egg screen (null: a first egg)
   function hatchFromCard() {
     const short = eggCost() - s.pearls;
     if (short > 0) { msg('Play games to earn more pearls'); return; }
     const id = hatch();
     if (id === null) return;
-    const egg = $('egg-ico'), slow = !reduceMotion(), btn = $('pet-hatch');
     setPearls(true); renderButton(); msg('');
-    egg.classList.toggle('crack', slow); btn.disabled = true;
-    setTimeout(() => {
-      egg.classList.remove('crack'); btn.disabled = false;
-      viewing = id; peek = null; tab = 'mine';
-      renderTabs(); renderMine(); renderCollection();
-      $('pets-scroll').scrollTo({ top: 0, behavior: slow ? 'smooth' : 'auto' });
-      const big = $('pet-big');
-      if (slow) { revealAt = performance.now() + 700; setTimeout(() => { big.classList.remove('pop'); void big.offsetWidth; big.classList.add('pop'); }, 700); }
-      const label = animalName(species(id));
-      msg(`You hatched ${nameOf(id, 0)}, ${/^[aeiou]/.test(label) ? 'an' : 'a'} ${label}`);
-    }, slow ? 650 : 0);
+    eggNew = id;
+    resetEgg('A mystery egg!', 'Who is inside?', 'Say hello');
+    document.body.classList.add('egg-open');
+    startEggVideo();
+    setTimeout(() => $('egg-hatch').click(), reduceMotion() ? 0 : 700); // a moment of rocking, then it cracks
+  }
+  // After the egg screen closes: the Nursery shows the new pet, which pops in.
+  function showNewPet(id) {
+    const slow = !reduceMotion();
+    viewing = id; peek = null; tab = 'mine'; closeSub();
+    renderTabs(); renderMine(); renderCollection();
+    $('pets-scroll').scrollTo({ top: 0, behavior: 'auto' });
+    const big = $('pet-big');
+    if (slow) { big.classList.remove('pop'); void big.offsetWidth; big.classList.add('pop'); }
+    const label = animalName(species(id));
+    msg(`You hatched ${nameOf(id, 0)}, ${/^[aeiou]/.test(label) ? 'an' : 'a'} ${label}`);
   }
 
   // ---------- evolution reveal ----------
@@ -469,10 +474,13 @@
     eggVideo = true;
     $('egg-shell').classList.add('hidden');
     $('egg-stage').classList.remove('hidden'); $('egg-stage').classList.add('playing');
-    idle.addEventListener('error', eggFallback);
-    $('egg-burst').addEventListener('error', eggFallback);
-    idle.src = 'video/egg-idle.mp4';
-    $('egg-burst').src = 'video/egg-hatch.mp4';
+    if (!idle.getAttribute('src')) { // loaded once; later eggs reuse it
+      idle.addEventListener('error', eggFallback);
+      $('egg-burst').addEventListener('error', eggFallback);
+      idle.src = 'video/egg-idle.mp4';
+      $('egg-burst').src = 'video/egg-hatch.mp4';
+    }
+    idle.currentTime = 0;
     const p = idle.play();
     if (p && p.catch) p.catch(eggFallback); // e.g. autoplay blocked in Low Power Mode
   }
@@ -496,20 +504,36 @@
     setTimeout(go, 4000); // never leave the player waiting on a stuck video
   }
 
+  // Put the egg screen back to a whole egg, for a pet bought from the egg card.
+  function resetEgg(title, sub, okText) {
+    cancelAnimationFrame(eggRaf);
+    const shell = $('egg-shell'), cv = $('egg-canvas');
+    shell.classList.remove('cracking', 'hidden');
+    $('egg-burst').classList.add('hidden'); $('egg-idle').classList.remove('hidden');
+    cv.classList.add('hidden'); cv.classList.remove('pop');
+    $('egg-hatch').disabled = false; $('egg-hatch').classList.add('hidden'); // it cracks by itself
+    $('egg-ok').classList.add('hidden'); $('egg-ok').textContent = okText;
+    $('egg-title').textContent = title; $('egg-sub').textContent = sub;
+  }
+
   $('egg-hatch').addEventListener('click', () => {
     const btn = $('egg-hatch'), shell = $('egg-shell');
     btn.disabled = true;
     shell.classList.add('cracking');
     $('egg-title').textContent = 'It\'s hatching…';
     $('egg-sub').textContent = '';
+    const bought = eggNew; // a pet already bought from the egg card, or null for a first egg
     const reveal = () => {
-      const id = Math.floor(Math.random() * C.SPECIES.length);
-      const kept = s; // pearls and bought items survive a reset
-      s = { selected: id, pearls: kept.pearls || 0, owned: { [id]: { stage: 0, passes: 0 } }, gen: SAVE_GEN, ids: IDS };
-      if (kept.items) s.items = kept.items;
-      if (kept.milestones) s.milestones = kept.milestones;
-      needsFirstEgg = false;
-      save(); renderButton();
+      let id = bought;
+      if (id === null) {
+        id = Math.floor(Math.random() * C.SPECIES.length);
+        const kept = s; // pearls and bought items survive a reset
+        s = { selected: id, pearls: kept.pearls || 0, owned: { [id]: { stage: 0, passes: 0 } }, gen: SAVE_GEN, ids: IDS };
+        if (kept.items) s.items = kept.items;
+        if (kept.milestones) s.milestones = kept.milestones;
+        needsFirstEgg = false;
+        save(); renderButton();
+      }
       if (window.ReefMap) window.ReefMap.render();
       const cv = $('egg-canvas');
       shell.classList.add('hidden'); $('egg-stage').classList.remove('hidden');
@@ -517,7 +541,7 @@
       btn.classList.add('hidden'); $('egg-ok').classList.remove('hidden');
       $('egg-title').textContent = 'It\'s ' + nameOf(id, 0) + '!';
       const label = species(id).label.toLowerCase(), info = (window.PetInfo || {})[species(id).type];
-      $('egg-sub').textContent = (/^[aeiou]/.test(label) ? 'An ' : 'A ') + label + ' · your very first pet.' + (info ? ' Fun fact: ' + info.facts[0] : ' Swim well together and it will evolve.');
+      $('egg-sub').textContent = (/^[aeiou]/.test(label) ? 'An ' : 'A ') + label + (bought === null ? ' · your very first pet.' : ' · new in your nursery.') + (info ? ' Fun fact: ' + info.facts[0] : ' Swim well together and it will evolve.');
       const tick = (now) => { C.renderTo(cv, species(id), 0, { size: 180, t: now / 1000, zoom: C.fitZoom(species(id), 0, { fill: 0.56 }) }); eggRaf = requestAnimationFrame(tick); };
       eggRaf = requestAnimationFrame(tick);
     };
@@ -527,6 +551,7 @@
     cancelAnimationFrame(eggRaf);
     $('egg-idle').pause(); $('egg-burst').pause();
     document.body.classList.remove('egg-open');
+    if (eggNew !== null) { const id = eggNew; eggNew = null; showNewPet(id); }
   });
   $('egg').addEventListener('pointerdown', (e) => e.stopPropagation());
 
