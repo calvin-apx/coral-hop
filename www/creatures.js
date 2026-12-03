@@ -206,11 +206,21 @@
 
   // ---------- shared parts ----------
   let lastFace = null; // where the last face was drawn, so eyewear can sit on it
+  let lastHead = null; // where a hat sits on the head: [x, y, scale, angle]
+  let baseM = null; // the transform draw() puts hats and eyewear in
+  // Map a point from wherever the body is drawing into draw()'s accessory frame.
+  function mapPt(ctx, x, y) {
+    if (!baseM || !ctx.getTransform) return [x, y, 1, 0];
+    const m = baseM.inverse().multiply(ctx.getTransform()), q = m.transformPoint(new DOMPoint(x, y));
+    return [q.x, q.y, Math.hypot(m.a, m.b), Math.atan2(m.b, m.a)];
+  }
+  function faceAt(ctx, fc) { const q = mapPt(ctx, fc[0], fc[1]); return [q[0], q[1], fc[2], fc[3] * q[2], fc[4]]; }
+  function headAt(ctx, x, y, rot, sc) { const q = mapPt(ctx, x, y); lastHead = [q[0], q[1], sc * q[2], rot + q[3]]; }
   let curF = null; // the form being drawn, so the face can read its features
   // side: the pet is seen in profile, so it shows one eye, with the mouth and
   // blush moved toward the front of the face (pets face right).
   function face(ctx, x, y, g, o, t, P, sc, side) {
-    lastFace = [x, y, side ? 0 : g, sc || 1, !!side];
+    lastFace = faceAt(ctx, [x, y, side ? 0 : g, sc || 1, !!side]);
     const F = curF || {};
     const xs = side ? [0] : [-g, g], k = side ? 1.3 : 1; // a lone eye is drawn a little bigger
     ctx.save();
@@ -442,9 +452,9 @@
     if (st.hat) { out.crest = null; out.crest2 = null; }
     return out;
   }
-  function hat(ctx, kind, x, y, sc) {
+  function hat(ctx, kind, x, y, sc, rot) {
     ctx.save();
-    ctx.translate(x, y); ctx.scale(sc || 1, sc || 1);
+    ctx.translate(x, y); if (rot) ctx.rotate(rot); ctx.scale(sc || 1, sc || 1);
     ctx.lineJoin = 'round';
     if (kind === 'bow') {
       ctx.fillStyle = '#ff5fa2'; ctx.strokeStyle = '#c93677'; ctx.lineWidth = 1;
@@ -485,6 +495,9 @@
       ctx.strokeStyle = '#ffd95e'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(-13, 0.5); ctx.quadraticCurveTo(0, -5.5, 13, 0.5); ctx.stroke();
       ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, -8.5, 2.6, 0, TAU); ctx.fill(); ctx.fillRect(-1.6, -6.6, 3.2, 1.8);
     } else if (kind === 'chef') {
+      ctx.fillStyle = '#c9c1e3'; // a soft lilac edge, so the white hat shows on white
+      for (const q of [[-5.5, -13, 6.4], [0, -15.5, 7.4], [5.5, -13, 6.4]]) { ctx.beginPath(); ctx.arc(q[0], q[1], q[2], 0, TAU); ctx.fill(); }
+      ctx.beginPath(); ctx.rect(-8.7, -11, 17.4, 12.2); ctx.fill();
       ctx.fillStyle = '#fff';
       for (const q of [[-5.5, -13, 5.2], [0, -15.5, 6.2], [5.5, -13, 5.2]]) { ctx.beginPath(); ctx.arc(q[0], q[1], q[2], 0, TAU); ctx.fill(); }
       ctx.beginPath(); ctx.rect(-7.5, -11, 15, 11); ctx.fill();
@@ -521,8 +534,20 @@
     }
     ctx.restore();
   }
+  // Pets whose crown sits well clear of their eyes keep it under eyewear.
+  const CROWN_CLEAR = { jelly: 1, blubber: 1, nettle: 1 };
+  // Headphones on a pet seen side-on: one cup over the ear behind the eye, the band over the head.
+  function sidePhones(ctx, fc, hd) {
+    const sc = hd[2], cx = fc[0] - 10 * sc, cy = fc[1] - 1 * sc;
+    ctx.save(); ctx.lineCap = 'round';
+    ctx.strokeStyle = '#2b2440'; ctx.lineWidth = 2.6 * sc;
+    ctx.beginPath(); ctx.moveTo(cx, cy - 3.5 * sc); ctx.quadraticCurveTo(cx + 1 * sc, hd[1] - 5 * sc, hd[0] + 2 * sc, hd[1] - 1 * sc); ctx.stroke();
+    ctx.fillStyle = '#ff5fa2'; ctx.beginPath(); ctx.ellipse(cx, cy, 3.4 * sc, 4.6 * sc, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#2b2440'; ctx.beginPath(); ctx.ellipse(cx - 1 * sc, cy, 1.4 * sc, 2.9 * sc, 0, 0, TAU); ctx.fill();
+    ctx.restore();
+  }
   function eyewear(ctx, kind, fc) {
-    const g = fc[2], side = fc[4], xs = side ? [0] : [-g, g], k = side ? 1.3 : 1; // one lens on a profile
+    const g = fc[2], side = fc[4], xs = side ? [0] : [-g, g], k = side ? 1.05 : 1; // one lens on a profile
     ctx.save();
     ctx.translate(fc[0], fc[1]); ctx.scale(fc[3], fc[3]);
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
@@ -565,7 +590,7 @@
     } else if (kind === 'patch') {
       const ex = xs[0];
       ctx.strokeStyle = '#1b1b2b'; ctx.lineWidth = 1.3;
-      ctx.beginPath(); ctx.moveTo(ex - 9, -6); ctx.lineTo(ex + (side ? 7 : g * 2 + 7), -1.5); ctx.stroke(); // the strap
+      ctx.beginPath(); if (side) { ctx.moveTo(ex - 9, -6); ctx.lineTo(ex + 7, -1.5); } else { ctx.moveTo(ex - 8.5, -3.5); ctx.lineTo(ex + 3, -1); } ctx.stroke(); // the strap, round the side of the head
       ctx.fillStyle = '#1b1b2b'; ctx.beginPath(); ctx.ellipse(ex, 0.3, 4.9 * k, 4.3 * k, 0, 0, TAU); ctx.fill();
     } else if (kind === 'goggles') {
       const w = (side ? 5.6 : g + 5.6) * (side ? k : 1), h = 5.2 * k;
@@ -707,7 +732,7 @@
     }
     ctx.restore();
     const top = rim - H * 0.98 * pulse;
-    if (T === 3 && !(o.style && o.style.hat)) { // a small plain crown on top of the bell (a hat replaces it)
+    if (T === 3 && !o.noCrown) { // a small plain crown on top of the bell (a hat replaces it)
       ctx.save(); ctx.translate(0, top + 1.5); ctx.fillStyle = '#ffc83d';
       ctx.beginPath(); ctx.moveTo(-5.5, 1); ctx.lineTo(-6.2, -6); ctx.lineTo(-2.8, -2.8); ctx.lineTo(0, -7.4); ctx.lineTo(2.8, -2.8); ctx.lineTo(6.2, -6); ctx.lineTo(5.5, 1); ctx.closePath(); ctx.fill();
       ctx.restore();
@@ -723,7 +748,7 @@
       ctx.beginPath(); ctx.arc(0, ey + 2.2, 1.9, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
     }
     ctx.fillStyle = 'rgba(255,90,140,0.4)'; for (const ex of [-g - 3.6, g + 3.6]) E(ctx, ex, ey + 3.2, 2, 1.4); // cheeks
-    lastFace = [0, ey, g, 1, false];
+    lastFace = faceAt(ctx, [0, ey, g, 1, false]);
     return [0, top - 1];
   }
 
@@ -794,7 +819,8 @@
       ctx.save(); ctx.translate(-L * 0.08, Hh * 0.32); ctx.rotate(0.5 + Math.sin(t * 7) * 0.25);
       E(ctx, -3, 0, [3.5, 4.2, 5, 5.6][T], [2.2, 2.6, 3, 3.3][T]); ctx.restore();
 
-      if (royal) { // a small plain crown, sitting on its head
+      headAt(ctx, L * 0.5, -Hh * 0.84, 0.42, [0.8, 0.9, 1, 1.08][T]); // where a hat sits
+      if (royal && !o.noCrown) { // a small plain crown, sitting on its head
         ctx.save(); ctx.translate(L * 0.5, -Hh * 0.84); ctx.rotate(0.42);
         ctx.fillStyle = '#ffc83d';
         ctx.beginPath(); ctx.moveTo(-5.5, 1); ctx.lineTo(-6.2, -6); ctx.lineTo(-2.8, -2.8); ctx.lineTo(0, -7.4); ctx.lineTo(2.8, -2.8); ctx.lineTo(6.2, -6); ctx.lineTo(5.5, 1); ctx.closePath(); ctx.fill();
@@ -811,7 +837,7 @@
         ctx.beginPath(); ctx.arc(ex + er + 1.8, ey + er + 0.6, 1.8, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
       }
       ctx.fillStyle = 'rgba(255,110,140,0.5)'; E(ctx, ex - 1.2, ey + er + 2.8, 1.8, 1.3); // cheek
-      lastFace = [ex, ey, 0, 1, true];
+      lastFace = faceAt(ctx, [ex, ey, 0, 1, true]);
 
       return [L * 0.1, -Hh - 1];
     },
@@ -864,7 +890,8 @@
       ctx.save(); ctx.translate(L * 0.2, Hh * 0.42); ctx.rotate(0.55 + Math.sin(t * 7) * 0.25);
       E(ctx, -3, 0, [3.4, 4.2, 5, 5.4][T], [2.1, 2.6, 3, 3.2][T]); ctx.restore();
 
-      if (T === 3 && !(o.style && o.style.hat)) { // a small plain crown (a hat replaces it)
+      headAt(ctx, L * 0.42, -Hh * 0.9, 0.38, [0.8, 0.9, 1, 1.08][T]); // where a hat sits
+      if (T === 3 && !o.noCrown) { // a small plain crown (a hat replaces it)
         ctx.save(); ctx.translate(L * 0.42, -Hh * 0.9); ctx.rotate(0.38);
         ctx.fillStyle = '#ffc83d';
         ctx.beginPath(); ctx.moveTo(-5.5, 1); ctx.lineTo(-6.2, -6); ctx.lineTo(-2.8, -2.8); ctx.lineTo(0, -7.4); ctx.lineTo(2.8, -2.8); ctx.lineTo(6.2, -6); ctx.lineTo(5.5, 1); ctx.closePath(); ctx.fill();
@@ -881,7 +908,7 @@
         ctx.beginPath(); ctx.arc(L * 0.9, Hh * 0.12, 1.7, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
       }
       ctx.fillStyle = 'rgba(255,110,140,0.5)'; E(ctx, ex - 1.5, ey + er + 3, 1.8, 1.3); // cheek
-      lastFace = [ex, ey, 0, 1, true];
+      lastFace = faceAt(ctx, [ex, ey, 0, 1, true]);
       return [L * 0.1, -Hh - 1];
     },
 
@@ -938,7 +965,8 @@
       ctx.save(); ctx.translate(L * 0.15, Hh * 0.3); ctx.rotate(0.5 + Math.sin(t * 7) * 0.25);
       E(ctx, -3, 0, [3.2, 3.8, 4.5, 4.9][T], [2, 2.3, 2.7, 2.9][T]); ctx.restore();
 
-      if (T === 3 && !(o.style && o.style.hat)) { // a small plain crown (a hat replaces it)
+      headAt(ctx, L * 0.55, -Hh * 0.92, 0.4, [0.8, 0.9, 1, 1.08][T]); // where a hat sits
+      if (T === 3 && !o.noCrown) { // a small plain crown (a hat replaces it)
         ctx.save(); ctx.translate(L * 0.55, -Hh * 0.92); ctx.rotate(0.4);
         ctx.fillStyle = '#ffc83d';
         ctx.beginPath(); ctx.moveTo(-5.5, 1); ctx.lineTo(-6.2, -6); ctx.lineTo(-2.8, -2.8); ctx.lineTo(0, -7.4); ctx.lineTo(2.8, -2.8); ctx.lineTo(6.2, -6); ctx.lineTo(5.5, 1); ctx.closePath(); ctx.fill();
@@ -955,7 +983,7 @@
         ctx.beginPath(); ctx.arc(ex + er + 1.8, ey + er + 0.8, 1.7, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
       }
       ctx.fillStyle = 'rgba(255,140,190,0.6)'; E(ctx, ex - 1.4, ey + er + 2.8, 1.8, 1.3); // cheek
-      lastFace = [ex, ey, 0, 1, true];
+      lastFace = faceAt(ctx, [ex, ey, 0, 1, true]);
       return [L * 0.15, -Hh - 1];
     },
 
@@ -1014,7 +1042,8 @@
       ctx.save(); ctx.translate(L * 0.0, Hh * 0.25); ctx.rotate(0.5 + Math.sin(t * 7) * 0.25);
       E(ctx, -3, 0, [3.4, 4, 4.8, 5.2][T], [2.1, 2.5, 2.9, 3.1][T]); ctx.restore();
 
-      if (T === 3 && !(o.style && o.style.hat)) { // a small plain crown (a hat replaces it)
+      headAt(ctx, L * 0.6, -Hh * 0.82, 0.45, [0.8, 0.9, 1, 1.08][T]); // where a hat sits
+      if (T === 3 && !o.noCrown) { // a small plain crown (a hat replaces it)
         ctx.save(); ctx.translate(L * 0.6, -Hh * 0.82); ctx.rotate(0.45);
         ctx.fillStyle = '#ffc83d';
         ctx.beginPath(); ctx.moveTo(-5.5, 1); ctx.lineTo(-6.2, -6); ctx.lineTo(-2.8, -2.8); ctx.lineTo(0, -7.4); ctx.lineTo(2.8, -2.8); ctx.lineTo(6.2, -6); ctx.lineTo(5.5, 1); ctx.closePath(); ctx.fill();
@@ -1032,7 +1061,7 @@
       ctx.strokeStyle = INK; ctx.lineWidth = 1.3; ctx.lineCap = 'round';
       if (!o.dead) { ctx.beginPath(); ctx.arc(L * 0.86, Hh * 0.18, 1.7, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke(); }
       ctx.fillStyle = 'rgba(255,110,140,0.5)'; E(ctx, L * 0.8, Hh * 0.42, 1.8, 1.3); // cheek, in front of the bar
-      lastFace = [ex, ey, 0, 1, true];
+      lastFace = faceAt(ctx, [ex, ey, 0, 1, true]);
       return [L * 0.15, -Hh - 1];
     },
 
@@ -1083,7 +1112,8 @@
       ctx.save(); ctx.translate(L * 0.22, Hh * 0.3); ctx.rotate(0.5 + Math.sin(t * 7) * 0.25);
       E(ctx, -3, 0, [3, 3.5, 4.1, 4.4][T], [1.8, 2.1, 2.4, 2.6][T]); ctx.restore();
 
-      if (T === 3 && !(o.style && o.style.hat)) { // a small plain crown, just in front of the spike (a hat replaces it)
+      headAt(ctx, L * 0.62, -Hh * 0.88, 0.45, [0.8, 0.9, 1, 1.08][T]); // where a hat sits
+      if (T === 3 && !o.noCrown) { // a small plain crown, just in front of the spike (a hat replaces it)
         ctx.save(); ctx.translate(L * 0.62, -Hh * 0.88); ctx.rotate(0.45);
         ctx.fillStyle = '#ffc83d';
         ctx.beginPath(); ctx.moveTo(-5, 1); ctx.lineTo(-5.6, -5.5); ctx.lineTo(-2.5, -2.5); ctx.lineTo(0, -6.8); ctx.lineTo(2.5, -2.5); ctx.lineTo(5.6, -5.5); ctx.lineTo(5, 1); ctx.closePath(); ctx.fill();
@@ -1100,7 +1130,7 @@
         ctx.beginPath(); ctx.arc(ex + er + 1.7, ey + er + 0.6, 1.5, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
       }
       ctx.fillStyle = 'rgba(255,110,140,0.5)'; E(ctx, ex - 1.2, ey + er + 2.4, 1.6, 1.2); // cheek
-      lastFace = [ex, ey, 0, 1, true];
+      lastFace = faceAt(ctx, [ex, ey, 0, 1, true]);
       return [L * 0.55, -Hh - 1];
     },
 
@@ -1152,7 +1182,8 @@
           ctx.restore();
         }
       }
-      if (T === 3 && !(o.style && o.style.hat)) { // a small plain crown behind the tufts (a hat replaces it)
+      headAt(ctx, hx - R * 0.55, -Hh * 0.05 - R * 0.82, -0.15, [0.8, 0.9, 1, 1.08][T]); // where a hat sits
+      if (T === 3 && !o.noCrown) { // a small plain crown behind the tufts (a hat replaces it)
         ctx.save(); ctx.translate(hx - R * 0.55, -Hh * 0.05 - R * 0.82); ctx.rotate(-0.15);
         ctx.fillStyle = '#ffc83d';
         ctx.beginPath(); ctx.moveTo(-5, 1); ctx.lineTo(-5.6, -5.5); ctx.lineTo(-2.5, -2.5); ctx.lineTo(0, -6.8); ctx.lineTo(2.5, -2.5); ctx.lineTo(5.6, -5.5); ctx.lineTo(5, 1); ctx.closePath(); ctx.fill();
@@ -1170,7 +1201,7 @@
         ctx.beginPath(); ctx.arc(hx + R * 0.62, -Hh * 0.05 + R * 0.25, 2.3, 0.15 * Math.PI, 0.8 * Math.PI); ctx.stroke();
       }
       ctx.fillStyle = 'rgba(255,110,140,0.5)'; E(ctx, ex - 1.5, ey + er + 3.2, 1.8, 1.3); // cheek
-      lastFace = [ex, ey, 0, 1, true];
+      lastFace = faceAt(ctx, [ex, ey, 0, 1, true]);
       return [hx - R * 0.2, -Hh * 0.05 - R - (T >= 1 ? 3 : 0)];
     },
 
@@ -1226,7 +1257,8 @@
       ctx.save(); ctx.translate(L * 0.05, Hh * 0.3); ctx.rotate(0.6 + Math.sin(t * 7) * 0.25);
       E(ctx, -3, 0, [3.2, 3.8, 4.4, 4.7][T], [2, 2.3, 2.6, 2.8][T]); ctx.restore();
 
-      if (T === 3 && !(o.style && o.style.hat)) { // a small plain crown on the big head (a hat replaces it)
+      headAt(ctx, hx + R * 0.15, hy - R * 0.95, 0.2, [0.8, 0.9, 1, 1.08][T]); // where a hat sits
+      if (T === 3 && !o.noCrown) { // a small plain crown on the big head (a hat replaces it)
         ctx.save(); ctx.translate(hx + R * 0.15, hy - R * 0.95); ctx.rotate(0.2);
         ctx.fillStyle = '#ffc83d';
         ctx.beginPath(); ctx.moveTo(-5, 1); ctx.lineTo(-5.6, -5.5); ctx.lineTo(-2.5, -2.5); ctx.lineTo(0, -6.8); ctx.lineTo(2.5, -2.5); ctx.lineTo(5.6, -5.5); ctx.lineTo(5, 1); ctx.closePath(); ctx.fill();
@@ -1244,7 +1276,7 @@
         ctx.beginPath(); ctx.arc(hx + R * 0.72, hy + R * 0.28, 1.6, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
       }
       ctx.fillStyle = 'rgba(255,120,160,0.6)'; E(ctx, ex - 1, ey + er + 3.4, 1.8, 1.3); // cheek
-      lastFace = [ex, ey, 0, 1, true];
+      lastFace = faceAt(ctx, [ex, ey, 0, 1, true]);
       return [hx, hy - R - 0.5];
     },
 
@@ -1293,7 +1325,8 @@
       ctx.save(); ctx.translate(L * 0.18, Hh * 0.35); ctx.rotate(0.55 + Math.sin(t * 7) * 0.25);
       E(ctx, -3, 0, [3.2, 3.8, 4.4, 4.7][T], [2, 2.3, 2.6, 2.8][T]); ctx.restore();
 
-      if (T === 3 && !(o.style && o.style.hat)) { // a small plain crown (a hat replaces it)
+      headAt(ctx, L * 0.42, -Hh * 0.9, 0.35, [0.8, 0.9, 1, 1.08][T]); // where a hat sits
+      if (T === 3 && !o.noCrown) { // a small plain crown (a hat replaces it)
         ctx.save(); ctx.translate(L * 0.42, -Hh * 0.9); ctx.rotate(0.35);
         ctx.fillStyle = '#ffc83d';
         ctx.beginPath(); ctx.moveTo(-5.5, 1); ctx.lineTo(-6.2, -6); ctx.lineTo(-2.8, -2.8); ctx.lineTo(0, -7.4); ctx.lineTo(2.8, -2.8); ctx.lineTo(6.2, -6); ctx.lineTo(5.5, 1); ctx.closePath(); ctx.fill();
@@ -1311,7 +1344,7 @@
         ctx.beginPath(); ctx.arc(L * 0.88, Hh * 0.2, 1.7, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
       }
       ctx.fillStyle = 'rgba(255,110,150,0.55)'; E(ctx, L * 0.78, Hh * 0.42, 1.7, 1.2); // cheek
-      lastFace = [ex, ey, 0, 1, true];
+      lastFace = faceAt(ctx, [ex, ey, 0, 1, true]);
       return [L * 0.1, -Hh - 1];
     },
 
@@ -1355,7 +1388,8 @@
       ctx.beginPath(); ctx.moveTo(6, -14.3); ctx.lineTo(12.2, -13.2); ctx.stroke();
       ctx.fillStyle = DEEP; E(ctx, 0.5, -19.2, 2.2, 1.6, -0.3); // a small bump on top of the head
 
-      if (T === 3 && !(o.style && o.style.hat)) { // a small plain crown (a hat replaces it)
+      headAt(ctx, 0.5, -20, -0.1, [0.8, 0.9, 1, 1.08][T]); // where a hat sits
+      if (T === 3 && !o.noCrown) { // a small plain crown (a hat replaces it)
         ctx.save(); ctx.translate(0.5, -20); ctx.rotate(-0.1);
         ctx.fillStyle = '#ffc83d';
         ctx.beginPath(); ctx.moveTo(-5, 1); ctx.lineTo(-5.6, -5.5); ctx.lineTo(-2.5, -2.5); ctx.lineTo(0, -6.8); ctx.lineTo(2.5, -2.5); ctx.lineTo(5.6, -5.5); ctx.lineTo(5, 1); ctx.closePath(); ctx.fill();
@@ -1373,7 +1407,7 @@
       }
       ctx.fillStyle = 'rgba(255,90,130,0.45)'; E(ctx, 3.2, -11.6, 1.7, 1.2); // cheek
       ctx.restore();
-      lastFace = [ex * s, (ey - 2) * s, 0, s, true];
+      lastFace = faceAt(ctx, [ex * s, (ey - 2) * s, 0, s, true]);
       return [0.5 * s, (-20 - 2) * s];
     },
 
@@ -1413,7 +1447,8 @@
       ctx.save(); ctx.translate(L * 0.15, Hh * 0.3); ctx.rotate(0.55 + Math.sin(t * 7) * 0.25);
       E(ctx, -3, 0, [3.3, 4, 4.7, 5.1][T], [2, 2.5, 2.9, 3.1][T]); ctx.restore();
 
-      if (T === 3 && !(o.style && o.style.hat)) { // a small plain crown (a hat replaces it)
+      headAt(ctx, L * 0.42, -Hh * 0.92, 0.38, [0.8, 0.9, 1, 1.08][T]); // where a hat sits
+      if (T === 3 && !o.noCrown) { // a small plain crown (a hat replaces it)
         ctx.save(); ctx.translate(L * 0.42, -Hh * 0.92); ctx.rotate(0.38);
         ctx.fillStyle = '#ffb02e';
         ctx.beginPath(); ctx.moveTo(-5.5, 1); ctx.lineTo(-6.2, -6); ctx.lineTo(-2.8, -2.8); ctx.lineTo(0, -7.4); ctx.lineTo(2.8, -2.8); ctx.lineTo(6.2, -6); ctx.lineTo(5.5, 1); ctx.closePath(); ctx.fill();
@@ -1430,7 +1465,7 @@
         ctx.beginPath(); ctx.arc(L * 1.0, Hh * 0.3, 1.4, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
       }
       ctx.fillStyle = 'rgba(255,110,140,0.5)'; E(ctx, ex - 1, ey + er + 3, 1.8, 1.3); // cheek
-      lastFace = [ex, ey, 0, 1, true];
+      lastFace = faceAt(ctx, [ex, ey, 0, 1, true]);
       return [L * 0.1, -Hh - 1];
     },
 
@@ -1472,7 +1507,8 @@
       ctx.save(); ctx.translate(L * 0.25, Hh * 0.35); ctx.rotate(0.6 + Math.sin(t * 7) * 0.25);
       E(ctx, -3, 0, [3, 3.5, 4.1, 4.4][T], [1.8, 2.1, 2.4, 2.6][T]); ctx.restore();
 
-      if (T === 3 && !(o.style && o.style.hat)) { // a small plain crown (a hat replaces it)
+      headAt(ctx, L * 0.8, -Hh * 1.0, 0.45, [0.8, 0.9, 1, 1.08][T]); // where a hat sits
+      if (T === 3 && !o.noCrown) { // a small plain crown (a hat replaces it)
         ctx.save(); ctx.translate(L * 0.8, -Hh * 1.0); ctx.rotate(0.45);
         ctx.fillStyle = '#ffb02e';
         ctx.beginPath(); ctx.moveTo(-5, 1); ctx.lineTo(-5.6, -5.5); ctx.lineTo(-2.5, -2.5); ctx.lineTo(0, -6.8); ctx.lineTo(2.5, -2.5); ctx.lineTo(5.6, -5.5); ctx.lineTo(5, 1); ctx.closePath(); ctx.fill();
@@ -1489,7 +1525,7 @@
         ctx.beginPath(); ctx.arc(L * 0.9, Hh * 0.35, 1.5, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
       }
       ctx.fillStyle = 'rgba(255,110,140,0.5)'; E(ctx, ex - 1.5, ey + er + 3.2, 1.7, 1.2); // cheek
-      lastFace = [ex, ey, 0, 1, true];
+      lastFace = faceAt(ctx, [ex, ey, 0, 1, true]);
       return [L * 0.6, -Hh * 1.1 - 1];
     },
 
@@ -1533,7 +1569,8 @@
       ctx.save(); ctx.translate(L * 0.2, Hh * 0.25); ctx.rotate(0.55 + Math.sin(t * 7) * 0.25);
       E(ctx, -3, 0, [3.2, 3.8, 4.4, 4.8][T], [2, 2.4, 2.7, 2.9][T]); ctx.restore();
 
-      if (T === 3 && !(o.style && o.style.hat)) { // a small plain crown (a hat replaces it)
+      headAt(ctx, L * 0.45, -Hh * 0.9, 0.4, [0.8, 0.9, 1, 1.08][T]); // where a hat sits
+      if (T === 3 && !o.noCrown) { // a small plain crown (a hat replaces it)
         ctx.save(); ctx.translate(L * 0.45, -Hh * 0.9); ctx.rotate(0.4);
         ctx.fillStyle = '#ffc83d';
         ctx.beginPath(); ctx.moveTo(-5, 1); ctx.lineTo(-5.6, -5.5); ctx.lineTo(-2.5, -2.5); ctx.lineTo(0, -6.8); ctx.lineTo(2.5, -2.5); ctx.lineTo(5.6, -5.5); ctx.lineTo(5, 1); ctx.closePath(); ctx.fill();
@@ -1550,7 +1587,7 @@
         ctx.beginPath(); ctx.arc(L * 0.88, Hh * 0.22, 1.5, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
       }
       ctx.fillStyle = 'rgba(255,110,140,0.5)'; E(ctx, ex - 1, ey + er + 3, 1.7, 1.2); // cheek
-      lastFace = [ex, ey, 0, 1, true];
+      lastFace = faceAt(ctx, [ex, ey, 0, 1, true]);
       return [L * 0.35, -Hh - 1];
     },
 
@@ -1591,7 +1628,8 @@
       ctx.save(); ctx.translate(L * 0.52, Hh * 0.62); ctx.rotate(0.55 + Math.sin(t * 7) * 0.25);
       E(ctx, -3, 0, [3, 3.6, 4.2, 4.6][T], [1.9, 2.3, 2.6, 2.8][T]); ctx.restore();
 
-      if (T === 3 && !(o.style && o.style.hat)) { // a small plain crown (a hat replaces it)
+      headAt(ctx, L * 0.55, -Hh * 0.88, 0.45, [0.8, 0.9, 1, 1.08][T]); // where a hat sits
+      if (T === 3 && !o.noCrown) { // a small plain crown (a hat replaces it)
         ctx.save(); ctx.translate(L * 0.55, -Hh * 0.88); ctx.rotate(0.45);
         ctx.fillStyle = '#ffc83d';
         ctx.beginPath(); ctx.moveTo(-5, 1); ctx.lineTo(-5.6, -5.5); ctx.lineTo(-2.5, -2.5); ctx.lineTo(0, -6.8); ctx.lineTo(2.5, -2.5); ctx.lineTo(5.6, -5.5); ctx.lineTo(5, 1); ctx.closePath(); ctx.fill();
@@ -1608,7 +1646,7 @@
         ctx.beginPath(); ctx.arc(L * 0.88, Hh * 0.22, 1.5, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
       }
       ctx.fillStyle = 'rgba(255,110,140,0.5)'; E(ctx, ex - 0.5, ey + er + 3, 1.7, 1.2); // cheek
-      lastFace = [ex, ey, 0, 1, true];
+      lastFace = faceAt(ctx, [ex, ey, 0, 1, true]);
       return [L * 0.45, -Hh - 1];
     },
 
@@ -1658,7 +1696,8 @@
       ctx.save(); ctx.translate(L * 0.3, Hh * 0.35); ctx.rotate(0.6 + Math.sin(t * 7) * 0.25);
       E(ctx, -3, 0, [3, 3.5, 4.1, 4.4][T], [1.8, 2.1, 2.4, 2.6][T]); ctx.restore();
 
-      if (T === 3 && !(o.style && o.style.hat)) { // a small plain crown (a hat replaces it)
+      headAt(ctx, L * 0.72, -Hh * 0.98, 0.4, [0.8, 0.9, 1, 1.08][T]); // where a hat sits
+      if (T === 3 && !o.noCrown) { // a small plain crown (a hat replaces it)
         ctx.save(); ctx.translate(L * 0.72, -Hh * 0.98); ctx.rotate(0.4);
         ctx.fillStyle = '#ffc83d';
         ctx.beginPath(); ctx.moveTo(-5, 1); ctx.lineTo(-5.6, -5.5); ctx.lineTo(-2.5, -2.5); ctx.lineTo(0, -6.8); ctx.lineTo(2.5, -2.5); ctx.lineTo(5.6, -5.5); ctx.lineTo(5, 1); ctx.closePath(); ctx.fill();
@@ -1675,7 +1714,7 @@
         ctx.beginPath(); ctx.arc(L * 0.9, Hh * 0.32, 1.5, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
       }
       ctx.fillStyle = 'rgba(255,110,140,0.5)'; E(ctx, ex - 1.5, ey + er + 3, 1.7, 1.2); // cheek
-      lastFace = [ex, ey, 0, 1, true];
+      lastFace = faceAt(ctx, [ex, ey, 0, 1, true]);
       return [L * 0.55, -Hh * 1.05 - 1];
     },
 
@@ -1715,7 +1754,8 @@
       ctx.save(); ctx.translate(L * 0.3, Hh * 0.35); ctx.rotate(0.6 + Math.sin(t * 7) * 0.25);
       E(ctx, -3, 0, [3, 3.5, 4.1, 4.4][T], [1.8, 2.1, 2.4, 2.6][T]); ctx.restore();
 
-      if (T === 3 && !(o.style && o.style.hat)) { // a small plain crown (a hat replaces it)
+      headAt(ctx, L * 0.62, -Hh * 0.92, 0.42, [0.8, 0.9, 1, 1.08][T]); // where a hat sits
+      if (T === 3 && !o.noCrown) { // a small plain crown (a hat replaces it)
         ctx.save(); ctx.translate(L * 0.62, -Hh * 0.92); ctx.rotate(0.42);
         ctx.fillStyle = '#ffc83d';
         ctx.beginPath(); ctx.moveTo(-5, 1); ctx.lineTo(-5.6, -5.5); ctx.lineTo(-2.5, -2.5); ctx.lineTo(0, -6.8); ctx.lineTo(2.5, -2.5); ctx.lineTo(5.6, -5.5); ctx.lineTo(5, 1); ctx.closePath(); ctx.fill();
@@ -1733,7 +1773,7 @@
         ctx.beginPath(); ctx.arc(L * 0.9, Hh * 0.22, 1.5, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
       }
       ctx.fillStyle = 'rgba(255,130,170,0.6)'; E(ctx, ex - 0.5, ey + er + 3.2, 1.7, 1.2); // cheek
-      lastFace = [ex, ey, 0, 1, true];
+      lastFace = faceAt(ctx, [ex, ey, 0, 1, true]);
       return [L * 0.45, -Hh - 1];
     },
 
@@ -1775,7 +1815,8 @@
       ctx.save(); ctx.translate(L * 0.3, Hh * 0.2); ctx.rotate(0.6 + Math.sin(t * 7) * 0.25);
       E(ctx, -3, 0, [3, 3.5, 4.1, 4.4][T], [1.8, 2.1, 2.4, 2.6][T]); ctx.restore();
 
-      if (T === 3 && !(o.style && o.style.hat)) { // a small plain crown (a hat replaces it)
+      headAt(ctx, L * 0.66, -Hh * 0.9, 0.42, [0.8, 0.9, 1, 1.08][T]); // where a hat sits
+      if (T === 3 && !o.noCrown) { // a small plain crown (a hat replaces it)
         ctx.save(); ctx.translate(L * 0.66, -Hh * 0.9); ctx.rotate(0.42);
         ctx.fillStyle = '#ffc83d';
         ctx.beginPath(); ctx.moveTo(-5, 1); ctx.lineTo(-5.6, -5.5); ctx.lineTo(-2.5, -2.5); ctx.lineTo(0, -6.8); ctx.lineTo(2.5, -2.5); ctx.lineTo(5.6, -5.5); ctx.lineTo(5, 1); ctx.closePath(); ctx.fill();
@@ -1792,7 +1833,7 @@
         ctx.beginPath(); ctx.arc(L * 0.9, Hh * 0.2, 1.5, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
       }
       ctx.fillStyle = 'rgba(255,190,200,0.7)'; E(ctx, ex - 0.5, ey + er + 3, 1.7, 1.2); // cheek, a little paler so it shows on red
-      lastFace = [ex, ey, 0, 1, true];
+      lastFace = faceAt(ctx, [ex, ey, 0, 1, true]);
       return [L * 0.55, -Hh - 1];
     },
 
@@ -1830,7 +1871,8 @@
       ctx.save(); ctx.translate(L * 0.3, Hh * 0.3); ctx.rotate(0.55 + Math.sin(t * 7) * 0.25);
       E(ctx, -3, 0, [3, 3.6, 4.2, 4.6][T], [1.9, 2.3, 2.6, 2.8][T]); ctx.restore();
 
-      if (T === 3 && !(o.style && o.style.hat)) { // a small plain crown (a hat replaces it)
+      headAt(ctx, L * 0.5, -Hh * 0.9, 0.45, [0.8, 0.9, 1, 1.08][T]); // where a hat sits
+      if (T === 3 && !o.noCrown) { // a small plain crown (a hat replaces it)
         ctx.save(); ctx.translate(L * 0.5, -Hh * 0.9); ctx.rotate(0.45);
         ctx.fillStyle = '#ffc83d';
         ctx.beginPath(); ctx.moveTo(-5, 1); ctx.lineTo(-5.6, -5.5); ctx.lineTo(-2.5, -2.5); ctx.lineTo(0, -6.8); ctx.lineTo(2.5, -2.5); ctx.lineTo(5.6, -5.5); ctx.lineTo(5, 1); ctx.closePath(); ctx.fill();
@@ -1847,7 +1889,7 @@
         ctx.beginPath(); ctx.arc(L * 0.88, Hh * 0.2, 1.5, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
       }
       ctx.fillStyle = 'rgba(255,200,200,0.7)'; E(ctx, ex - 0.5, ey + er + 3, 1.7, 1.2); // cheek, paler so it shows on red
-      lastFace = [ex, ey, 0, 1, true];
+      lastFace = faceAt(ctx, [ex, ey, 0, 1, true]);
       return [L * 0.45, -Hh - 1];
     },
 
@@ -1889,7 +1931,8 @@
       ctx.save(); ctx.translate(L * 0.32, Hh * 0.32); ctx.rotate(0.55 + Math.sin(t * 7) * 0.25);
       E(ctx, -3, 0, [3, 3.6, 4.2, 4.6][T], [1.9, 2.3, 2.6, 2.8][T]); ctx.restore();
 
-      if (T === 3 && !(o.style && o.style.hat)) { // a small plain crown (a hat replaces it)
+      headAt(ctx, L * 0.5, -Hh * 0.9, 0.45, [0.8, 0.9, 1, 1.08][T]); // where a hat sits
+      if (T === 3 && !o.noCrown) { // a small plain crown (a hat replaces it)
         ctx.save(); ctx.translate(L * 0.5, -Hh * 0.9); ctx.rotate(0.45);
         ctx.fillStyle = '#ffc83d';
         ctx.beginPath(); ctx.moveTo(-5, 1); ctx.lineTo(-5.6, -5.5); ctx.lineTo(-2.5, -2.5); ctx.lineTo(0, -6.8); ctx.lineTo(2.5, -2.5); ctx.lineTo(5.6, -5.5); ctx.lineTo(5, 1); ctx.closePath(); ctx.fill();
@@ -1907,7 +1950,7 @@
         ctx.beginPath(); ctx.arc(L * 0.88, Hh * 0.2, 1.5, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
       }
       ctx.fillStyle = 'rgba(255,140,180,0.65)'; E(ctx, ex + 0.5, ey + er + 3.2, 1.7, 1.2); // cheek
-      lastFace = [ex, ey, 0, 1, true];
+      lastFace = faceAt(ctx, [ex, ey, 0, 1, true]);
       return [L * 0.45, -Hh - 1];
     },
 
@@ -1950,7 +1993,8 @@
       ctx.save(); ctx.translate(L * 0.2, Hh * 0.3); ctx.rotate(0.55 + Math.sin(t * 7) * 0.25);
       E(ctx, -3, 0, [3.2, 3.8, 4.4, 4.8][T], [2, 2.4, 2.7, 2.9][T]); ctx.restore();
 
-      if (T === 3 && !(o.style && o.style.hat)) { // a small plain crown (a hat replaces it)
+      headAt(ctx, L * 0.7, -Hh * 0.82, 0.5, [0.8, 0.9, 1, 1.08][T]); // where a hat sits
+      if (T === 3 && !o.noCrown) { // a small plain crown (a hat replaces it)
         ctx.save(); ctx.translate(L * 0.7, -Hh * 0.82); ctx.rotate(0.5);
         ctx.fillStyle = '#ffc83d';
         ctx.beginPath(); ctx.moveTo(-5, 1); ctx.lineTo(-5.6, -5.5); ctx.lineTo(-2.5, -2.5); ctx.lineTo(0, -6.8); ctx.lineTo(2.5, -2.5); ctx.lineTo(5.6, -5.5); ctx.lineTo(5, 1); ctx.closePath(); ctx.fill();
@@ -1968,7 +2012,7 @@
         ctx.beginPath(); ctx.arc(L * 0.98, Hh * 0.33, 1.4, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
       }
       ctx.fillStyle = 'rgba(255,110,140,0.5)'; E(ctx, L * 0.74, Hh * 0.35, 1.7, 1.2); // cheek
-      lastFace = [ex, ey, 0, 1, true];
+      lastFace = faceAt(ctx, [ex, ey, 0, 1, true]);
       return [L * 0.62, -Hh * 0.95 - 1];
     },
 
@@ -2016,7 +2060,8 @@
         ctx.fillStyle = REDL; ctx.save(); ctx.translate(L * 0.25, Hh * 0.3); ctx.rotate(0.55 + Math.sin(t * 7) * 0.25); E(ctx, -3, 0, 3.2, 2); ctx.restore();
       }
 
-      if (T === 3 && !(o.style && o.style.hat)) { // a small plain crown (a hat replaces it)
+      headAt(ctx, L * 0.68, -Hh * 0.82, 0.5, [0.8, 0.9, 1, 1.08][T]); // where a hat sits
+      if (T === 3 && !o.noCrown) { // a small plain crown (a hat replaces it)
         ctx.save(); ctx.translate(L * 0.68, -Hh * 0.82); ctx.rotate(0.5);
         ctx.fillStyle = '#ffc83d';
         ctx.beginPath(); ctx.moveTo(-5, 1); ctx.lineTo(-5.6, -5.5); ctx.lineTo(-2.5, -2.5); ctx.lineTo(0, -6.8); ctx.lineTo(2.5, -2.5); ctx.lineTo(5.6, -5.5); ctx.lineTo(5, 1); ctx.closePath(); ctx.fill();
@@ -2033,7 +2078,7 @@
         ctx.beginPath(); ctx.arc(L * 0.9, Hh * 0.22, 1.5, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
       }
       ctx.fillStyle = 'rgba(255,110,140,0.5)'; E(ctx, ex + 0.5, ey + er + 3, 1.7, 1.2); // cheek
-      lastFace = [ex, ey, 0, 1, true];
+      lastFace = faceAt(ctx, [ex, ey, 0, 1, true]);
       return [L * 0.62, -Hh * 0.95 - 1];
     },
 
@@ -2076,7 +2121,8 @@
       ctx.fillStyle = BODD; // a tiny cleaning claw at the front
       ctx.save(); ctx.translate(L * 0.62, Hh * 0.85); ctx.rotate(0.5 + kick * 0.1); E(ctx, 2.2, 0, 2.6, 1.3); ctx.restore();
 
-      if (T === 3 && !(o.style && o.style.hat)) { // a small plain crown (a hat replaces it)
+      headAt(ctx, L * 0.5, -Hh * 1.05, 0.3, [0.8, 0.9, 1, 1.08][T]); // where a hat sits
+      if (T === 3 && !o.noCrown) { // a small plain crown (a hat replaces it)
         ctx.save(); ctx.translate(L * 0.5, -Hh * 1.05); ctx.rotate(0.3);
         ctx.fillStyle = '#ffc83d';
         ctx.beginPath(); ctx.moveTo(-5, 1); ctx.lineTo(-5.6, -5.5); ctx.lineTo(-2.5, -2.5); ctx.lineTo(0, -6.8); ctx.lineTo(2.5, -2.5); ctx.lineTo(5.6, -5.5); ctx.lineTo(5, 1); ctx.closePath(); ctx.fill();
@@ -2094,7 +2140,7 @@
         ctx.beginPath(); ctx.arc(L * 0.86, Hh * 0.12, 1.3, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
       }
       ctx.fillStyle = 'rgba(255,110,140,0.5)'; E(ctx, ex - 1.5, ey + er + 2.8, 1.6, 1.1); // cheek
-      lastFace = [ex, ey, 0, 1, true];
+      lastFace = faceAt(ctx, [ex, ey, 0, 1, true]);
       return [L * 0.5, -Hh * 1.0 - 1];
     },
 
@@ -2142,7 +2188,8 @@
       if (T >= 1) { ctx.fillStyle = WH; E(ctx, 4.2, 0, 0.9, 0.9); }
       ctx.restore();
 
-      if (T === 3 && !(o.style && o.style.hat)) { // a small plain crown (a hat replaces it)
+      headAt(ctx, L * 0.5, -Hh * 1.05, 0.3, [0.8, 0.9, 1, 1.08][T]); // where a hat sits
+      if (T === 3 && !o.noCrown) { // a small plain crown (a hat replaces it)
         ctx.save(); ctx.translate(L * 0.5, -Hh * 1.05); ctx.rotate(0.3);
         ctx.fillStyle = '#ffc83d';
         ctx.beginPath(); ctx.moveTo(-5, 1); ctx.lineTo(-5.6, -5.5); ctx.lineTo(-2.5, -2.5); ctx.lineTo(0, -6.8); ctx.lineTo(2.5, -2.5); ctx.lineTo(5.6, -5.5); ctx.lineTo(5, 1); ctx.closePath(); ctx.fill();
@@ -2162,7 +2209,7 @@
         ctx.beginPath(); ctx.arc(L * 0.86, Hh * 0.12, 1.3, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
       }
       ctx.fillStyle = 'rgba(255,170,190,0.55)'; E(ctx, ex - 1.5, ey + er + 2.8, 1.6, 1.1); // cheek
-      lastFace = [ex, ey, 0, 1, true];
+      lastFace = faceAt(ctx, [ex, ey, 0, 1, true]);
       return [L * 0.5, -Hh * 1.0 - 1];
     },
 
@@ -2215,7 +2262,8 @@
       if (T >= 1) { ctx.fillStyle = RED; E(ctx, 4.2, 0, 0.9, 0.9); }
       ctx.restore();
 
-      if (T === 3 && !(o.style && o.style.hat)) { // a small plain crown (a hat replaces it)
+      headAt(ctx, L * 0.5, -Hh * 1.05, 0.3, [0.8, 0.9, 1, 1.08][T]); // where a hat sits
+      if (T === 3 && !o.noCrown) { // a small plain crown (a hat replaces it)
         ctx.save(); ctx.translate(L * 0.5, -Hh * 1.05); ctx.rotate(0.3);
         ctx.fillStyle = '#ffc83d';
         ctx.beginPath(); ctx.moveTo(-5, 1); ctx.lineTo(-5.6, -5.5); ctx.lineTo(-2.5, -2.5); ctx.lineTo(0, -6.8); ctx.lineTo(2.5, -2.5); ctx.lineTo(5.6, -5.5); ctx.lineTo(5, 1); ctx.closePath(); ctx.fill();
@@ -2235,7 +2283,7 @@
         ctx.beginPath(); ctx.arc(L * 0.86, Hh * 0.12, 1.3, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
       }
       ctx.fillStyle = 'rgba(255,110,140,0.5)'; E(ctx, ex - 1.5, ey + er + 2.8, 1.6, 1.1); // cheek
-      lastFace = [ex, ey, 0, 1, true];
+      lastFace = faceAt(ctx, [ex, ey, 0, 1, true]);
       return [L * 0.5, -Hh * 1.0 - 1];
     },
 
@@ -2273,7 +2321,8 @@
       ctx.strokeStyle = BODD; ctx.lineWidth = 1; // short feelers
       for (const k of [0, 1]) { ctx.beginPath(); ctx.moveTo(L * 0.8, -Hh * 0.3); ctx.quadraticCurveTo(L * 1.2, -Hh * (0.9 + k * 0.4), L * (1.35 + k * 0.08), -Hh * (1.25 + k * 0.45) + wig * 6); ctx.stroke(); }
 
-      if (T === 3 && !(o.style && o.style.hat)) { // a small plain crown (a hat replaces it)
+      headAt(ctx, L * 0.58, -Hh * 0.78, 0.3, [0.8, 0.9, 1, 1.08][T]); // where a hat sits
+      if (T === 3 && !o.noCrown) { // a small plain crown (a hat replaces it)
         ctx.save(); ctx.translate(L * 0.58, -Hh * 0.78); ctx.rotate(0.3);
         ctx.fillStyle = '#ffc83d';
         ctx.beginPath(); ctx.moveTo(-5, 1); ctx.lineTo(-5.6, -5.5); ctx.lineTo(-2.5, -2.5); ctx.lineTo(0, -6.8); ctx.lineTo(2.5, -2.5); ctx.lineTo(5.6, -5.5); ctx.lineTo(5, 1); ctx.closePath(); ctx.fill();
@@ -2291,7 +2340,7 @@
         ctx.beginPath(); ctx.arc(L * 0.86, Hh * 0.3, 1.2, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
       }
       ctx.fillStyle = 'rgba(255,110,140,0.5)'; E(ctx, ex - 1.2, ey + er + 2.6, 1.5, 1.05); // cheek
-      lastFace = [ex, ey, 0, 1, true];
+      lastFace = faceAt(ctx, [ex, ey, 0, 1, true]);
       return [L * 0.58, -Hh * 0.72 - 1];
     },
 
@@ -2338,7 +2387,8 @@
       ctx.fillStyle = CLAW; E(ctx, 0, 0, cr * 0.85, cr * 0.6); // the round palm
       ctx.restore();
 
-      if (T === 3 && !(o.style && o.style.hat)) { // a small plain crown (a hat replaces it)
+      headAt(ctx, L * 0.5, -Hh * 1.05, 0.3, [0.8, 0.9, 1, 1.08][T]); // where a hat sits
+      if (T === 3 && !o.noCrown) { // a small plain crown (a hat replaces it)
         ctx.save(); ctx.translate(L * 0.5, -Hh * 1.05); ctx.rotate(0.3);
         ctx.fillStyle = '#ffc83d';
         ctx.beginPath(); ctx.moveTo(-5, 1); ctx.lineTo(-5.6, -5.5); ctx.lineTo(-2.5, -2.5); ctx.lineTo(0, -6.8); ctx.lineTo(2.5, -2.5); ctx.lineTo(5.6, -5.5); ctx.lineTo(5, 1); ctx.closePath(); ctx.fill();
@@ -2356,7 +2406,7 @@
         ctx.beginPath(); ctx.arc(L * 0.86, -Hh * 0.02, 1.2, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
       }
       ctx.fillStyle = 'rgba(255,110,140,0.5)'; E(ctx, ex - 1.5, ey + er + 2.6, 1.5, 1.05); // cheek
-      lastFace = [ex, ey, 0, 1, true];
+      lastFace = faceAt(ctx, [ex, ey, 0, 1, true]);
       return [L * 0.5, -Hh * 1.0 - 1];
     },
 
@@ -2402,7 +2452,7 @@
         ctx.restore();
       }
 
-      if (T === 3 && !(o.style && o.style.hat)) { // a small plain crown between the eye stalks (a hat replaces it)
+      if (T === 3 && !o.noCrown) { // a small plain crown between the eye stalks (a hat replaces it)
         ctx.save(); ctx.translate(0, -H * 0.9); ctx.fillStyle = '#ffc83d';
         ctx.beginPath(); ctx.moveTo(-5, 1); ctx.lineTo(-5.6, -5.5); ctx.lineTo(-2.5, -2.5); ctx.lineTo(0, -6.8); ctx.lineTo(2.5, -2.5); ctx.lineTo(5.6, -5.5); ctx.lineTo(5, 1); ctx.closePath(); ctx.fill();
         ctx.restore();
@@ -2420,7 +2470,7 @@
       }
       ctx.fillStyle = 'rgba(255,110,140,0.45)'; for (const sd of [-1, 1]) E(ctx, sd * W * 0.38, -H * 0.12, 1.8, 1.2); // cheeks
       ctx.restore();
-      lastFace = [0, ey + bob, g, 1, false];
+      lastFace = faceAt(ctx, [0, ey + bob, g, 1, false]);
       return [0, -H * 0.9 - 1 + bob];
     },
 
@@ -2466,7 +2516,7 @@
       ctx.restore();
 
       const top = Math.min(...tops.map(([, y, r]) => y - r));
-      if (T === 3 && !(o.style && o.style.hat)) { // a small plain crown on top of the arms (a hat replaces it)
+      if (T === 3 && !o.noCrown) { // a small plain crown on top of the arms (a hat replaces it)
         ctx.save(); ctx.translate(0, top + 1); ctx.fillStyle = '#ffc83d';
         ctx.beginPath(); ctx.moveTo(-5, 1); ctx.lineTo(-5.6, -5.5); ctx.lineTo(-2.5, -2.5); ctx.lineTo(0, -6.8); ctx.lineTo(2.5, -2.5); ctx.lineTo(5.6, -5.5); ctx.lineTo(5, 1); ctx.closePath(); ctx.fill();
         ctx.restore();
@@ -2482,7 +2532,7 @@
         ctx.beginPath(); ctx.arc(0, ey + 1.6, 1.6, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
       }
       ctx.fillStyle = 'rgba(255,90,140,0.4)'; for (const ex of [-g - 3.2, g + 3.2]) E(ctx, ex, ey + 2.4, 1.8, 1.2); // cheeks
-      lastFace = [0, ey, g, 1, false];
+      lastFace = faceAt(ctx, [0, ey, g, 1, false]);
       return [0, top];
     },
 
@@ -2522,7 +2572,7 @@
       }
       ctx.restore();
       const top = rim - H * 1.02 * pulse;
-      if (T === 3 && !(o.style && o.style.hat)) { // a small plain crown on top of the bell (a hat replaces it)
+      if (T === 3 && !o.noCrown) { // a small plain crown on top of the bell (a hat replaces it)
         ctx.save(); ctx.translate(0, top + 1.5); ctx.fillStyle = '#ffc83d';
         ctx.beginPath(); ctx.moveTo(-5.5, 1); ctx.lineTo(-6.2, -6); ctx.lineTo(-2.8, -2.8); ctx.lineTo(0, -7.4); ctx.lineTo(2.8, -2.8); ctx.lineTo(6.2, -6); ctx.lineTo(5.5, 1); ctx.closePath(); ctx.fill();
         ctx.restore();
@@ -2539,7 +2589,7 @@
         ctx.beginPath(); ctx.arc(0, ey + 2.6, 1.9, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
       }
       ctx.fillStyle = 'rgba(255,140,190,0.55)'; for (const ex of [-g - 3.8, g + 3.8]) E(ctx, ex, ey + 3.2, 2, 1.4); // cheeks
-      lastFace = [0, ey, g, 1, false];
+      lastFace = faceAt(ctx, [0, ey, g, 1, false]);
       return [0, top - 1];
     },
 
@@ -2584,7 +2634,7 @@
       }
       ctx.restore();
       const top = rim - H * 0.98 * pulse;
-      if (T === 3 && !(o.style && o.style.hat)) { // a small plain crown on top of the bell (a hat replaces it)
+      if (T === 3 && !o.noCrown) { // a small plain crown on top of the bell (a hat replaces it)
         ctx.save(); ctx.translate(0, top + 1.5); ctx.fillStyle = '#ffd84a';
         ctx.beginPath(); ctx.moveTo(-5.5, 1); ctx.lineTo(-6.2, -6); ctx.lineTo(-2.8, -2.8); ctx.lineTo(0, -7.4); ctx.lineTo(2.8, -2.8); ctx.lineTo(6.2, -6); ctx.lineTo(5.5, 1); ctx.closePath(); ctx.fill();
         ctx.restore();
@@ -2600,7 +2650,7 @@
         ctx.beginPath(); ctx.arc(0, ey + 2.4, 1.7, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
       }
       ctx.fillStyle = 'rgba(255,90,110,0.45)'; for (const ex of [-g - 3.4, g + 3.4]) E(ctx, ex, ey + 2.8, 1.9, 1.3); // cheeks
-      lastFace = [0, ey, g, 1, false];
+      lastFace = faceAt(ctx, [0, ey, g, 1, false]);
       return [0, top - 1];
     },
   };
@@ -2614,6 +2664,9 @@
     const sq = o.squash || 0;
     ctx.save();
     ctx.scale(size, size);
+    baseM = ctx.getTransform ? ctx.getTransform() : null; lastHead = null; lastFace = null;
+    // The royal crown makes way for a hat, and for eyewear too unless it sits well clear of the eyes.
+    o = Object.assign({}, o, { noCrown: !!(st && (st.hat || (st.eyes && !CROWN_CLEAR[sp.type]))) });
     if (!f.flat) aura(ctx, f, P, t);
     ctx.scale((1 + sq * 0.22) * (f.sx || 1), (1 - sq * 0.2) * (f.sy || 1));
     const B = BOX[sp.type] || BOX_ANY;
@@ -2621,14 +2674,20 @@
     extraBack(ctx, f.extra, B, P, t);
     extraBack(ctx, f.extra2, B, P, t + 0.7);
     const top = BODY[sp.type](ctx, f, P, t, o);
+    const topQ = mapPt(ctx, top[0], top[1]);
     extraFront(ctx, f.extra, B, P, t);
     extraFront(ctx, f.extra2, B, P, t + 0.7);
     // With two decorations, a halo is lifted clear of the other one.
     const lift = (k) => (k === 'halo' && f.crest && f.crest2 ? -9 * (top[2] || 1) : 0);
     if (f.crest2) crest(ctx, f.crest2, top[0], top[1] + lift(f.crest2), P, t + 1, top[2]);
     crest(ctx, f.crest, top[0], top[1] + lift(f.crest), P, t, top[2]);
+    if (baseM) ctx.setTransform(baseM); // hats and eyewear go in the plain frame, at the spots the body reported
     if (st && st.eyes && lastFace) eyewear(ctx, st.eyes, lastFace);
-    if (st && st.hat) hat(ctx, st.hat, top[0], top[1], top[2]);
+    if (st && st.hat) {
+      if (st.hat === 'headphones' && lastFace && lastFace[4] && lastHead) sidePhones(ctx, lastFace, lastHead);
+      else if (lastHead) hat(ctx, st.hat, lastHead[0], lastHead[1], lastHead[2], lastHead[3] * 0.6);
+      else hat(ctx, st.hat, topQ[0], topQ[1], (top[2] || 1) * topQ[2]);
+    }
     ctx.restore();
   }
 
