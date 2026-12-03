@@ -1,7 +1,8 @@
 /* Jelly Drift — the pets.
  *
- * 30 species, each its own animal: the list of 30 famous aquarium animals,
- * with Mochi the moon jellyfish (the mascot, once called Pip) among them.
+ * 32 species, each its own animal: the list of 30 famous aquarium animals,
+ * with Mochi the moon jellyfish (the mascot, once called Pip) among them,
+ * plus the pufferfish and yellow boxfish (added 2026-12-03 to fill the grid).
  * Every one is drawn in the flat style with four
  * designed stages (Baby, Juvenile, Adult, then Royal or another top title).
  *
@@ -45,6 +46,9 @@
     ['upsidedown', ['Flip', 'Fliplet', 'Flippora', 'Royal Flippora'], 180, 165, 'none'],
     ['blubber', ['Blubby', 'Blublet', 'Blubbora', 'Royal Blubbora'], 225, 250, 'none'],
     ['nettle', ['Nettie', 'Nettlet', 'Nettora', 'Royal Nettora'], 32, 8, 'none'],
+    // added after the list, so every earlier pet keeps its id
+    ['puffer', ['Puffy', 'Pufflet', 'Puffora', 'Royal Puffora'], 40, 35, 'none'],
+    ['boxfish', ['Boxy', 'Boxlet', 'Boxora', 'Royal Boxora'], 50, 210, 'none'],
   ];
   // Saves made before 2026-12-03 used the ids of this older list (the old glossy pets
   // were removed then). pets.js uses it to move those saves over to the new ids.
@@ -54,7 +58,7 @@
   const RETIRED = { dumbo: 'upsidedown', firefly: 'firefish', mantis: 'pistol', cuttlefish: 'mandarin', seaangel: 'blubber', krill: 'fireshrimp', scallop: 'anemone', copepod: 'cleaner', bobtail: 'banggai', seahare: 'blenny', conch: 'yellowtang', clam: 'gramma', yeti: 'crab', spidercrab: 'peppermint', squid: 'nettle', octopus: 'lionfish', slug: 'flasher', vampire: 'beauty', isopod: 'goby', lobster: 'flame', snail: 'tailspot', fiddler: 'sixline', nautilus: 'foxface', barnacle: 'chromis', limpet: 'pajama', cowrie: 'bluetang', shrimp: 'clownfish', harlequin: 'angel', hermit: 'seahorse' };
   // Pets redrawn in the flat style with a fixed number of designed stages
   // (Baby, Juvenile, Adult, then a top stage). They stop evolving at the last one.
-  const STAGED = { clownfish: 4, jelly: 4, bluetang: 4, gramma: 4, banggai: 4, firefish: 4, blenny: 4, goby: 4, mandarin: 4, angel: 4, seahorse: 4, yellowtang: 4, chromis: 4, pajama: 4, tailspot: 4, sixline: 4, flasher: 4, flame: 4, beauty: 4, foxface: 4, lionfish: 4, cleaner: 4, fireshrimp: 4, peppermint: 4, anemone: 4, pistol: 4, crab: 4, upsidedown: 4, blubber: 4, nettle: 4 };
+  const STAGED = { clownfish: 4, jelly: 4, bluetang: 4, gramma: 4, banggai: 4, firefish: 4, blenny: 4, goby: 4, mandarin: 4, angel: 4, seahorse: 4, yellowtang: 4, chromis: 4, pajama: 4, tailspot: 4, sixline: 4, flasher: 4, flame: 4, beauty: 4, foxface: 4, lionfish: 4, cleaner: 4, fireshrimp: 4, peppermint: 4, anemone: 4, pistol: 4, crab: 4, upsidedown: 4, blubber: 4, nettle: 4, puffer: 4, boxfish: 4 };
   // What the top stage is called, when 'Royal' doesn't fit the animal.
   const TOPS = { jelly: 'Crown', gramma: 'Regal', mandarin: 'Emperor', angel: 'Imperial' };
   const CRESTS = ['crown', 'horns', 'halo', 'lure', 'wings'];
@@ -105,6 +109,8 @@
     upsidedown: 'Upside-down jellyfish',
     blubber: 'Blue blubber jellyfish',
     nettle: 'Pacific sea nettle',
+    puffer: 'Pufferfish',
+    boxfish: 'Yellow boxfish',
   };
 
   // A few animals are known for their eyes, so those are not left to the usual rotation.
@@ -1467,6 +1473,138 @@
       ctx.fillStyle = 'rgba(255,110,140,0.5)'; E(ctx, ex - 1, ey + er + 3, 1.8, 1.3); // cheek
       lastFace = faceAt(ctx, [ex, ey, 0, 1, true]);
       return [L * 0.1, -Hh - 1];
+    },
+
+    // Pufferfish, flat style, side view: a sandy little fish with a cream belly and
+    // a round pouty mouth. Baby: a small plump oval. Juvenile: brown spots on its
+    // back. Adult: puffed up into a round ball with short spines all over. Royal: a crown.
+    puffer(ctx, f, P, t, o) {
+      const T = Math.max(0, Math.min(3, f.tier != null ? f.tier : f.grow));
+      const puffed = T >= 2, breathe = puffed ? 1 + Math.sin(t * 2.2) * 0.025 : 1;
+      const L = [11, 13, 15, 16.5][T] * breathe, Hh = [8.5, 10.5, 15, 16.5][T] * breathe;
+      const BODYC = '#f4c766', DARK = '#e2a845', CREAM = '#fff2d2', SPOT = '#b98544', LIP = '#ef8f7d', WH = '#ffffff', INK = '#2b2440';
+      const wag = Math.sin(t * 6) * 0.25;
+
+      const tw = [6, 7, 7.5, 8][T], th = [5, 6, 6.5, 7][T]; // a small round tail fan
+      ctx.save(); ctx.translate(-L + 1, 0); ctx.rotate(wag); ctx.fillStyle = DARK;
+      ctx.beginPath(); ctx.moveTo(1.5, -1.6); ctx.quadraticCurveTo(-tw, -th * 1.3, -tw, 0); ctx.quadraticCurveTo(-tw, th * 1.3, 1.5, 1.6); ctx.closePath(); ctx.fill();
+      ctx.restore();
+      ctx.fillStyle = DARK; // little back and belly fins near the tail
+      E(ctx, -L * 0.55, -Hh * 0.82, 3, 2, -0.5); E(ctx, -L * 0.55, Hh * 0.82, 3, 2, 0.5);
+
+      if (puffed) { // short spines poking out all round (not over the face)
+        ctx.fillStyle = DARK; const n = 18;
+        for (let i = 0; i < n; i++) {
+          const a = (i / n) * Math.PI * 2 + 0.1;
+          if (Math.cos(a) > 0.82) continue; // keep the mouth clear
+          const cx = Math.cos(a), cy = Math.sin(a), px = -cy, py = cx;
+          ctx.beginPath();
+          ctx.moveTo(cx * (L - 1) + px * 1.6, cy * (Hh - 1) + py * 1.6);
+          ctx.lineTo(cx * (L + 3.2), cy * (Hh + 3.2));
+          ctx.lineTo(cx * (L - 1) - px * 1.6, cy * (Hh - 1) - py * 1.6);
+          ctx.closePath(); ctx.fill();
+        }
+      }
+
+      ctx.save(); // the body, with a cream belly and spots on the back
+      ctx.beginPath(); ctx.ellipse(0, 0, L, Hh, 0, 0, Math.PI * 2);
+      ctx.fillStyle = BODYC; ctx.fill(); ctx.clip();
+      ctx.fillStyle = CREAM; E(ctx, 0, Hh * 0.75, L * 1.1, Hh * 0.6);
+      if (T >= 1) {
+        ctx.fillStyle = SPOT;
+        [[-0.55, -0.45], [-0.2, -0.65], [0.15, -0.72], [-0.6, -0.05], [-0.25, -0.25], [0.1, -0.35], [-0.85, -0.35]]
+          .forEach(([x, y], i) => E(ctx, L * x, Hh * y, i % 2 ? 1.2 : 1.6, i % 2 ? 1.2 : 1.6));
+      }
+      ctx.restore();
+
+      ctx.fillStyle = DARK; // side fin
+      ctx.save(); ctx.translate(L * 0.1, Hh * 0.2); ctx.rotate(0.5 + Math.sin(t * 8) * 0.3);
+      E(ctx, -2.6, 0, [2.8, 3.3, 3.8, 4][T], [1.8, 2.1, 2.4, 2.6][T]); ctx.restore();
+
+      ctx.fillStyle = LIP; E(ctx, L * 0.97, Hh * 0.12, 1.7, 1.5); // the round pouty mouth
+      ctx.fillStyle = '#c8604f'; E(ctx, L * 0.99 + 0.3, Hh * 0.12, 0.7, 0.8);
+
+      headAt(ctx, L * 0.3, -Hh * 0.95, 0.3, [0.8, 0.9, 1, 1.08][T]); // where a hat sits
+      if (T === 3 && !o.noCrown) { // a small plain crown (a hat replaces it)
+        ctx.save(); ctx.translate(L * 0.3, -Hh * 0.95); ctx.rotate(0.3);
+        ctx.fillStyle = '#ffb02e';
+        ctx.beginPath(); ctx.moveTo(-5.5, 1); ctx.lineTo(-6.2, -6); ctx.lineTo(-2.8, -2.8); ctx.lineTo(0, -7.4); ctx.lineTo(2.8, -2.8); ctx.lineTo(6.2, -6); ctx.lineTo(5.5, 1); ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
+      const ex = L * [0.5, 0.52, 0.5, 0.5][T], ey = -Hh * [0.28, 0.28, 0.22, 0.22][T], er = 2.4, blink = (t % 3.4) < 0.12 ? 0.15 : 1; // one eye
+      if (o.dead) {
+        ctx.strokeStyle = INK; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(ex - 2.2, ey - 2.2); ctx.lineTo(ex + 2.2, ey + 2.2); ctx.moveTo(ex + 2.2, ey - 2.2); ctx.lineTo(ex - 2.2, ey + 2.2); ctx.stroke();
+      } else {
+        ctx.fillStyle = INK; E(ctx, ex, ey, er, er * 1.15 * blink);
+        if (blink === 1) { ctx.fillStyle = WH; E(ctx, ex + er * 0.3, ey - er * 0.38, er * 0.32, er * 0.32); }
+      }
+      ctx.fillStyle = 'rgba(255,110,140,0.5)'; E(ctx, ex - 1.5, ey + er + 3, 1.8, 1.3); // cheek
+      lastFace = faceAt(ctx, [ex, ey, 0, 1, true]);
+      return [0, -Hh - (puffed ? 4 : 1)];
+    },
+
+    // Yellow boxfish, flat style, side view: a small rounded box with tiny
+    // fluttering fins and a little pouty mouth. Baby: a bright yellow cube with
+    // black dots. Juvenile: a longer box with more dots. Adult: the grown-up
+    // colours, mustard with pale blue spots. Royal: a crown.
+    boxfish(ctx, f, P, t, o) {
+      const T = Math.max(0, Math.min(3, f.tier != null ? f.tier : f.grow));
+      const L = [9.5, 12, 14.5, 15.5][T], Hh = [9, 10, 11.5, 12][T], r = [6, 6, 6.5, 7][T];
+      const grown = T >= 2;
+      const BODYC = grown ? '#e8c33c' : '#ffd93b', FIN = grown ? '#d4a82a' : '#f2bd1d', DOT = grown ? '#a9dcf5' : '#2b2440';
+      const LIP = '#ef8f7d', WH = '#ffffff', INK = '#2b2440';
+      const flut = Math.sin(t * 12);
+
+      ctx.save(); ctx.translate(-L + 1, 0); ctx.rotate(Math.sin(t * 5) * 0.2); ctx.fillStyle = FIN; // a rounded tail fan
+      const tw = [5.5, 7, 8, 8.5][T], th = [5, 6, 7, 7.5][T];
+      ctx.beginPath(); ctx.moveTo(1.5, -1.8); ctx.quadraticCurveTo(-tw * 0.6, -th, -tw, -th * 0.7); ctx.quadraticCurveTo(-tw * 1.15, 0, -tw, th * 0.7); ctx.quadraticCurveTo(-tw * 0.6, th, 1.5, 1.8); ctx.closePath(); ctx.fill();
+      ctx.restore();
+      ctx.fillStyle = FIN; // tiny back and belly fins that flutter
+      E(ctx, -L * 0.5, -Hh - 1.2, 2.8, 2 + flut * 0.5, -0.3); E(ctx, -L * 0.5, Hh + 1.2, 2.8, 2 - flut * 0.5, 0.3);
+
+      ctx.save(); // the box body
+      ctx.beginPath();
+      ctx.moveTo(-L + r, -Hh); ctx.lineTo(L - r, -Hh); ctx.quadraticCurveTo(L, -Hh, L, -Hh + r);
+      ctx.lineTo(L, Hh - r); ctx.quadraticCurveTo(L, Hh, L - r, Hh); ctx.lineTo(-L + r, Hh);
+      ctx.quadraticCurveTo(-L, Hh, -L, Hh - r); ctx.lineTo(-L, -Hh + r); ctx.quadraticCurveTo(-L, -Hh, -L + r, -Hh); ctx.closePath();
+      ctx.fillStyle = BODYC; ctx.fill(); ctx.clip();
+      ctx.fillStyle = FIN; ctx.fillRect(-L, Hh * 0.55, L * 2, Hh); // a flat underside
+      const spots = T === 0
+        ? [[-0.45, -0.5], [0.05, -0.62], [-0.55, 0.2], [-0.05, 0.05], [0.4, 0.42]]
+        : [[-0.62, -0.55], [-0.25, -0.68], [0.12, -0.7], [-0.72, -0.05], [-0.38, -0.2], [0.0, -0.1], [-0.55, 0.38], [-0.18, 0.4], [0.2, 0.42], [0.5, 0.45]];
+      for (const [x, y] of spots) {
+        const sr = grown ? 1.7 : (T === 0 ? 1.5 : 1.3);
+        ctx.fillStyle = DOT; E(ctx, L * x, Hh * y, sr, sr);
+        if (grown) { ctx.fillStyle = INK; E(ctx, L * x, Hh * y, 0.6, 0.6); } // a dark dot in each blue spot
+      }
+      ctx.restore();
+
+      ctx.fillStyle = FIN; // side fin, fluttering fast
+      ctx.save(); ctx.translate(L * 0.15, Hh * 0.25); ctx.rotate(0.4 + flut * 0.4);
+      E(ctx, -2.4, 0, [2.6, 3, 3.4, 3.6][T], [1.7, 2, 2.2, 2.4][T]); ctx.restore();
+
+      ctx.fillStyle = LIP; E(ctx, L + 0.6, Hh * 0.3, 1.6, 1.4); // the little pouty mouth
+      ctx.fillStyle = '#c8604f'; E(ctx, L + 1.1, Hh * 0.3, 0.6, 0.7);
+
+      headAt(ctx, L * 0.25, -Hh - 0.5, 0.15, [0.8, 0.9, 1, 1.08][T]); // where a hat sits
+      if (T === 3 && !o.noCrown) { // a small plain crown (a hat replaces it)
+        ctx.save(); ctx.translate(L * 0.25, -Hh - 0.5); ctx.rotate(0.15);
+        ctx.fillStyle = '#ffb02e';
+        ctx.beginPath(); ctx.moveTo(-5.5, 1); ctx.lineTo(-6.2, -6); ctx.lineTo(-2.8, -2.8); ctx.lineTo(0, -7.4); ctx.lineTo(2.8, -2.8); ctx.lineTo(6.2, -6); ctx.lineTo(5.5, 1); ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
+      const ex = L * 0.55, ey = -Hh * 0.3, er = 2.4, blink = (t % 3.4) < 0.12 ? 0.15 : 1; // one eye
+      if (o.dead) {
+        ctx.strokeStyle = INK; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(ex - 2.2, ey - 2.2); ctx.lineTo(ex + 2.2, ey + 2.2); ctx.moveTo(ex + 2.2, ey - 2.2); ctx.lineTo(ex - 2.2, ey + 2.2); ctx.stroke();
+      } else {
+        ctx.fillStyle = INK; E(ctx, ex, ey, er, er * 1.15 * blink);
+        if (blink === 1) { ctx.fillStyle = WH; E(ctx, ex + er * 0.3, ey - er * 0.38, er * 0.32, er * 0.32); }
+      }
+      ctx.fillStyle = 'rgba(255,110,140,0.5)'; E(ctx, ex - 1.5, ey + er + 3.2, 1.8, 1.3); // cheek
+      lastFace = faceAt(ctx, [ex, ey, 0, 1, true]);
+      return [0, -Hh - 2];
     },
 
     // Yellow watchman goby, flat style, side view: a long bright-yellow goby
