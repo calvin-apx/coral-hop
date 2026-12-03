@@ -86,7 +86,7 @@
     if (fromCode) { codeView(message); return; }
     show('pick');
     setTitle(opts.title || '1 vs 1');
-    $('lobby-cap').textContent = opts.caption || 'Highest score wins.';
+    $('lobby-cap').textContent = opts.caption || 'Most coral wins.';
     $('lobby-quick-cap').textContent = 'Joins a public room. ' + ((opts.cap || 2) > 2 ? 'Computer rivals fill the empty places' : 'A computer rival steps in') + ' if nobody turns up.';
     if (h && h.name) $('lobby-nick').textContent = h.name();
     if (h && h.pet) petCanvas($('lobby-me-pet'), h.pet(), 44);

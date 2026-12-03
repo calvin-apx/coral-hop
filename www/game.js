@@ -67,8 +67,9 @@
 
   // ---------- storage ----------
   let best = 0;
-  try { best = parseInt(localStorage.getItem('jd_best') || '0', 10) || 0; } catch (e) {}
-  function saveBest() { try { localStorage.setItem('jd_best', String(best)); } catch (e) {} }
+  // The best is coral passed. The old 'jd_best' also counted pearls (+2 each), so it starts again.
+  try { best = parseInt(localStorage.getItem('jd_best_coral') || '0', 10) || 0; } catch (e) {}
+  function saveBest() { try { localStorage.setItem('jd_best_coral', String(best)); } catch (e) {} }
 
   // ---------- audio ----------
   let ac = null;
@@ -270,7 +271,7 @@
     const M = MODES[mode], cap = M.rivals + M.allies + 1;
     return {
       title: M.label, cap, noun: mode === 'duel' ? 'duel' : 'swim',
-      caption: mode === 'duel' ? 'Highest score wins.' : 'Up to ' + cap + ' players. Highest score wins.',
+      caption: mode === 'duel' ? 'Most coral wins.' : 'Up to ' + cap + ' players. Most coral wins.',
     };
   }
   function openLobby() {
@@ -451,25 +452,28 @@
       else if (!usAlive && them > us) res = { win: false };
       if (res) { res.us = us; res.them = them; }
     } else if (match.online) {
-      // Real players: the highest score wins (reefs passed, plus 2 per pearl).
+      // Real players: the most coral passed wins; a tie goes to whoever swam further.
       // Each phone reports its own score, so every phone reaches the same
       // result whatever the internet delay. While we are still swimming we can
       // win by beating the best score of those already out; once we are out, we
       // wait for anyone still swimming to either pass our score or go out.
+      const myD = match.myD != null ? match.myD : match.dist;
+      const far = (b) => (up(b) ? Infinity : (b.dd != null ? b.dd : b.d) || 0);
+      const beats = (b) => b.score > score || (b.score === score && far(b) > myD);
       if (playerAlive) {
-        // Everyone else is out: keep swimming until we pass their best and reach the
-        // win-bonus score (a victory lap), so a win always has a chance to pay.
-        const best = Math.max(-1, ...rivals.filter((b) => !up(b)).map((b) => b.score));
+        // Everyone else is out: we already swam further, so matching their best wins.
+        // Keep swimming to the win-bonus score (a victory lap), so a win can pay.
+        const best = Math.max(0, ...rivals.filter((b) => !up(b)).map((b) => b.score));
         if (!rivalsAlive) {
-          const target = Math.max(best + 1, BONUS_MIN_SCORE);
+          const target = Math.max(best, BONUS_MIN_SCORE);
           if (score >= target) res = { win: true, place: 1 };
           else lapToast(target);
         }
       } else {
-        const pending = rivals.some((b) => up(b) && b.score <= score);
+        const pending = rivals.some((b) => up(b) && !b.won && b.score <= score);
         if (!pending) {
-          const ahead = rivals.filter((b) => b.score > score).length;
-          const level = rivals.filter((b) => !up(b) && b.score === score).length;
+          const ahead = rivals.filter(beats).length;
+          const level = rivals.filter((b) => !up(b) && b.score === score && far(b) === myD).length;
           res = { win: !ahead && !level, draw: !ahead && level > 0, place: ahead + 1 };
         }
       }
@@ -491,7 +495,7 @@
       if (window.Celebrate) window.Celebrate.play(); // confetti for a fight win
       if (window.Lobby) window.Lobby.haptic('success');
       fights[mode]++;
-      if (score < BONUS_MIN_SCORE) res.note = 'Score ' + BONUS_MIN_SCORE + '+ in a ' + (mode === 'duel' ? 'duel' : 'swim') + ' to earn the win bonus';
+      if (score < BONUS_MIN_SCORE) res.note = 'Pass ' + BONUS_MIN_SCORE + '+ coral in a ' + (mode === 'duel' ? 'duel' : 'swim') + ' to earn the win bonus';
       else if (paidToday() >= BONUS_PER_DAY) res.note = 'Daily win bonuses used up · back tomorrow';
       else {
         res.bonus = MODES[mode].bonus;
@@ -791,7 +795,7 @@
     }
     for (const p of pearls) {
       if (!p.got && Math.hypot(p.x - JELLY_X, p.y - jy) < JELLY_R + 11) {
-        p.got = true; score += 2; runPearls++; sfx.pearl(); buzz(15);
+        p.got = true; runPearls++; sfx.pearl(); buzz(15); // a pearl is currency only: the score is coral passed
         window.Pets.addPearls(1); // banked now, so closing the app mid-swim never loses it
         burst(p.x, p.y, '#fff7d6', 12);
       }
@@ -1129,8 +1133,8 @@
       const pk = goalAt && !calm() ? Math.max(0, 1 - (time - goalAt) / 0.5) : 0, grow = Math.sin(pk * Math.PI) * pt(2);
       ctx.fillStyle = '#dde6ef'; roundRect(bx, by - bh / 2 - grow, bw, bh + grow * 2, bh / 2 + grow); ctx.fill();
       if (f > 0) { ctx.fillStyle = '#f2b233'; roundRect(bx, by - bh / 2 - grow, Math.max(bh, bw * f), bh + grow * 2, bh / 2 + grow); ctx.fill(); }
-      // The big number is the score (coral + 2 per pearl), but the reward counts coral only,
-      // so the caption says how many coral are passed: "32 / 50 coral · 5 pearls".
+      // The big number is the coral passed, the same count the reward uses:
+      // "32 / 50 coral · 5 pearls".
       const cap = goalAt ? goal[1] + ' pearls won' : Math.min(cleared, goal[0]) + ' / ' + goal[0] + ' coral · ' + goal[1] + ' pearls';
       ctx.font = `500 ${pt(12)}px ${FONT}`;
       const ty = cy + pt(11);
@@ -1192,7 +1196,7 @@
     const cx = W / 2, top = (safeTop + 16) / view.k;
     const title = mode === 'duel' && match && match.bots[0] ? 'You vs ' + match.bots[0].name : MODES[mode].label;
     plain(title, cx, top + pt(22), pt(24), NAVY, 600);
-    plain('Highest score wins.', cx, top + pt(52), pt(15), NAVY, 400);
+    plain('Most coral wins.', cx, top + pt(52), pt(15), NAVY, 400);
     if (net.cpu) { // only when a computer rival swims: plain text right under what wins
       const who = (net.real ? net.real + ' player' + (net.real === 1 ? '' : 's') + ' and ' : '') + net.cpu + ' computer rival' + (net.cpu === 1 ? '' : 's');
       plain('Against ' + who, cx, top + pt(74), pt(15), NAVY, 400);
@@ -1398,7 +1402,7 @@
       // score and best each sit on their own pastel tile
       ctx.fillStyle = '#ece7ff'; roundRect(cx - 107, py + 66, 100, 76, 18); ctx.fill();
       ctx.fillStyle = '#ffe6ef'; roundRect(cx + 7, py + 66, 100, 76, 18); ctx.fill();
-      plain('Score', cx - 57, py + 84, 12, ACCENT, 700);
+      plain('Coral', cx - 57, py + 84, 12, ACCENT, 700);
       plain(String(score), cx - 57, py + 115, 36, '#2d2a45', 700);
       plain('Best', cx + 57, py + 84, 12, '#d9457f', 700);
       plain(String(best), cx + 57, py + 115, 36, '#2d2a45', 700);

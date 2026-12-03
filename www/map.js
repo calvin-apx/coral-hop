@@ -105,7 +105,7 @@
   function captions() {
     const G = window.Game;
     let best = 0;
-    try { best = parseInt(localStorage.getItem('jd_best') || '0', 10) || 0; } catch (e) {}
+    try { best = parseInt(localStorage.getItem('jd_best_coral') || '0', 10) || 0; } catch (e) {}
     return {
       solo: 'Solo swim' + (best > 0 ? ' · Best ' + best : ''),
       duel: '1 vs 1 · ' + plural(G.fights.duel || 0, 'win'),
@@ -140,7 +140,7 @@
     $('prof-nick').textContent = window.Game.nickname;
     $('prof-with').textContent = 'Swimming with ' + P.nameOf(P.selected);
     let best = 0;
-    try { best = parseInt(localStorage.getItem('jd_best') || '0', 10) || 0; } catch (e) {}
+    try { best = parseInt(localStorage.getItem('jd_best_coral') || '0', 10) || 0; } catch (e) {}
     const f = window.Game.fights || {};
     $('stat-best').textContent = best.toLocaleString('en-US');
     $('stat-wins').textContent = ((f.duel || 0) + (f.team || 0) + (f.death || 0)).toLocaleString('en-US');

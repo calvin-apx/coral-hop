@@ -202,7 +202,7 @@ function check(cond, what) { if (!cond) throw new Error(what); }
       await __until(() => J.score >= 3 || J.state === 2, 30000); __pilot(window, false);
       await __until(() => J.state === 2); const score = J.score;
       await new Promise((ok) => setTimeout(ok, 800)); J.press();
-      return { score, after: J.state, best: +localStorage.jd_best };`);
+      return { score, after: J.state, best: +localStorage.jd_best_coral };`);
     check(r.score >= 3, 'autopilot should pass a few reefs, got ' + r.score);
     check(r.after === 0, 'a tap after the result card should start a new run');
     check(r.best >= r.score, 'best score should be saved');

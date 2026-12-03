@@ -48,7 +48,7 @@
   // Runs that must reach the score (not in a row) for each step: Baby, Kid, Grown-up.
   // The owner found 4/8/10 runs too easy; these make a pet grow over about as long
   // as it takes to save for the next egg (balance-judge-report.md, third addendum).
-  const STAGED_RULES = [{ score: 10, runs: 15 }, { score: 20, runs: 25 }, { score: 25, runs: 35 }];
+  const STAGED_RULES = [{ score: 8, runs: 15 }, { score: 15, runs: 25 }, { score: 20, runs: 35 }]; // score = coral passed
   // Growing takes two steps: finish the runs (the pet is then "ready"), then pay
   // pearls in the Nursery to evolve. The price rises with each form.
   const EVO_COST = [15, 30, 50];
@@ -284,7 +284,7 @@
     $('grow-on').classList.toggle('hidden', !p); $('grow-ico').classList.toggle('hidden', !p);
     $('grow-done').classList.toggle('hidden', !!p); $('grow-crown').classList.toggle('hidden', !!p);
     if (p) {
-      $('pet-progress').textContent = p.ready ? 'Ready to evolve!' : `Score ${p.score} or more in ${p.runs} runs to grow`;
+      $('pet-progress').textContent = p.ready ? 'Ready to evolve!' : `Pass ${p.score}+ coral in ${p.runs} runs to grow`;
       $('pet-bar-fill').style.width = Math.round((p.passes / p.runs) * 100) + '%';
       $('pet-bar-text').textContent = p.ready ? `All ${p.runs} runs done · evolving costs ${p.cost} pearls` : `${p.passes} of ${p.runs} done`;
     } else $('grow-done').textContent = `Fully grown · ${sp.top} form`;
@@ -369,7 +369,7 @@
     $('grow-name').textContent = nameOf(viewing, shown) + ' · ' + kidStage(sp, shown);
     $('grow-rule').textContent = !p ? `Fully grown. This is its ${sp.top} form.`
       : p.ready ? `All ${p.runs} runs done. Evolve it for ${p.cost} pearls.`
-      : `Score ${p.score} or more in ${p.runs} runs, then evolve it for ${p.cost} pearls. ${p.passes} of ${p.runs} done.`;
+      : `Pass ${p.score}+ coral in ${p.runs} runs, then evolve it for ${p.cost} pearls. ${p.passes} of ${p.runs} done.`;
     const line = $('pet-line');
     line.textContent = '';
     const last = sp.stages ? sp.stages - 1 : pet.stage + 1;
