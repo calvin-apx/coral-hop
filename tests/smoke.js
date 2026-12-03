@@ -228,7 +228,7 @@ function check(cond, what) { if (!cond) throw new Error(what); }
     check(r.body === 'map-open', 'returning player should land on the map only, got "' + r.body + '"');
   });
 
-  await step('online (local stand-in): friend room, chat, fight, back to lobby', async () => {
+  await step('online (local stand-in): friend room, paste code, chat and filter, fight, back to lobby', async () => {
     await run(`localStorage.removeItem('jd_localnet'); localStorage.jd_mode = 'duel';`);
     await go(base + '/__two.html');
     const r = await run(`
@@ -239,10 +239,21 @@ function check(cond, what) { if (!cond) throw new Error(what); }
       for (const w of [A, B]) { w.ReefMap.close(); w.__jelly.press(); }
       $(A, 'lobby-create').click();
       const code = (await __until(() => $(A, 'lobby-code-line').querySelector('b'))).textContent;
-      $(B, 'lobby-code').value = code; $(B, 'lobby-join').click();
+      { // paste the code the way a friend might: inside a message, letters spaced out
+        const dt = new B.DataTransfer(); dt.setData('text/plain', 'Room code ' + code.split('').join(' ') + ' join me!');
+        $(B, 'lobby-code').dispatchEvent(new B.ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+        if ($(B, 'lobby-code').value !== code) throw new Error('pasted code came out as ' + $(B, 'lobby-code').value);
+      }
+      $(B, 'lobby-join').click();
       await __until(() => $(A, 'lobby-players').children.length === 2);
       A.document.querySelectorAll('#lobby-phrases button')[0].click(); // chat is preset phrases: [0] is 'Hi!'
       await __until(() => /Hi!/.test($(B, 'lobby-chat').textContent));
+      // typed chat: rude words are starred out, contact details are not sent
+      $(B, 'lobby-say').value = 'call me 0917 123 4567'; $(B, 'lobby-send').click();
+      if (!/Not sent/.test($(B, 'lobby-safe').textContent)) throw new Error('a phone number was not blocked');
+      $(B, 'lobby-say').value = 'what the fuck, good luck'; $(B, 'lobby-send').click();
+      await __until(() => $(A, 'lobby-chat').textContent.includes('what the ****, good luck'));
+      if (/0917/.test($(A, 'lobby-chat').textContent)) throw new Error('a phone number reached the other player');
       // The host (A) starts the fight, and only once B is ready.
       const early = $(A, 'lobby-start').disabled && !$(A, 'lobby-start').classList.contains('hidden');
       $(B, 'lobby-ready').click();

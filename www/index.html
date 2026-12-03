@@ -215,6 +215,8 @@
   #lobby-msg { min-height: 18px; margin-top: 10px; font-size: 13px; color: #ffe9a8; }
   #lobby-code-line { margin: 6px 0 10px; font-size: 13px; color: #ffe9a8; }
   #lobby-code-line b { font-size: 22px; letter-spacing: 0.2em; color: #fff; }
+  #lobby-code-line .lobby-copy { height: 32px; padding: 0 12px; margin: 0 8px; font-size: 13px; vertical-align: 3px; }
+  #lobby-code-line small { display: block; margin-top: 2px; font-size: 12px; }
   #lobby-players { list-style: none; margin: 0 0 8px; padding: 0; }
   #lobby-players li { display: flex; justify-content: space-between; gap: 8px; padding: 9px 12px; margin-bottom: 5px; border-radius: 10px; background: rgba(0,0,0,0.25); font-size: 14px; font-weight: 700; }
   #lobby-players li span { color: #8fc3d6; font-weight: 600; white-space: nowrap; }
@@ -224,6 +226,11 @@
   #lobby-players li span { display: inline-flex; align-items: center; gap: 8px; }
   #lobby-players li { align-items: center; }
   #lobby .lobby-kick { padding: 5px 12px; font-size: 12px; font-weight: 600; background: transparent; color: var(--muted, #8fc3d6); border: 1.5px solid currentColor; border-radius: 999px; box-shadow: none; height: auto; min-height: 0; line-height: 1.3; }
+  #lobby .lobby-mute { padding: 5px 10px; font-size: 12px; font-weight: 600; background: transparent; color: var(--muted, #8fc3d6); border: 1.5px solid currentColor; border-radius: 999px; box-shadow: none; height: auto; min-height: 0; line-height: 1.3; }
+  #lobby .lobby-mute.on { background: var(--muted, #8fc3d6); color: #fff; }
+  #lobby-form { margin-top: 10px; }
+  .lobby-safe { margin: 6px 0 0; font-size: 11px; opacity: 0.75; }
+  .lobby-safe.warn { opacity: 1; color: #c2410c; font-weight: 700; }
   #lobby-chat { height: 170px; overflow-y: auto; margin: 12px 0 8px; padding: 8px 10px; border-radius: 12px; background: rgba(0,0,0,0.28); font-size: 13px; line-height: 1.45; }
   #lobby-chat p { margin: 0 0 3px; overflow-wrap: anywhere; }
   #lobby-chat b { color: #ffd0f4; }
@@ -580,6 +587,11 @@
       <button class="btn use hidden" id="lobby-start" type="button" disabled>Start the fight</button>
       <div id="lobby-chat" aria-live="polite" aria-label="Chat"></div>
       <div id="lobby-phrases" role="group" aria-label="Say something"></div>
+      <form id="lobby-form" autocomplete="off">
+        <input id="lobby-say" maxlength="60" placeholder="Type a message…" enterkeyhint="send" spellcheck="true" aria-label="Type a message">
+        <button class="mini" id="lobby-send" type="submit">Send</button>
+      </form>
+      <p class="lobby-safe" id="lobby-safe">Be kind. Never share your real name, phone number, address or other apps.</p>
     </div>
   </div>
 </div>
