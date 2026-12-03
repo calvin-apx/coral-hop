@@ -457,8 +457,14 @@
       // win by beating the best score of those already out; once we are out, we
       // wait for anyone still swimming to either pass our score or go out.
       if (playerAlive) {
+        // Everyone else is out: keep swimming until we pass their best and reach the
+        // win-bonus score (a victory lap), so a win always has a chance to pay.
         const best = Math.max(-1, ...rivals.filter((b) => !up(b)).map((b) => b.score));
-        if (!rivalsAlive && score > best) res = { win: true, place: 1 };
+        if (!rivalsAlive) {
+          const target = Math.max(best + 1, BONUS_MIN_SCORE);
+          if (score >= target) res = { win: true, place: 1 };
+          else lapToast(target);
+        }
       } else {
         const pending = rivals.some((b) => up(b) && b.score <= score);
         if (!pending) {
@@ -469,8 +475,13 @@
       }
       if (res) res.of = rivals.length + 1;
     } else {
-      if (!playerAlive) res = { win: false, place: rivalsAlive + 1 };
-      else if (!rivalsAlive) res = { win: true, place: 1 };
+      // Computer rivals: the last pet swimming wins. Once they are all out, keep
+      // swimming to the win-bonus score; crashing on that lap still wins.
+      if (!playerAlive) res = rivalsAlive ? { win: false, place: rivalsAlive + 1 } : { win: true, place: 1 };
+      else if (!rivalsAlive) {
+        if (score >= BONUS_MIN_SCORE) res = { win: true, place: 1 };
+        else lapToast(BONUS_MIN_SCORE);
+      }
       if (res) res.of = rivals.length + 1;
     }
     if (!res) return;
@@ -490,6 +501,11 @@
       saveFights();
       if (playerAlive) win(); else sfx.pearl();
     }
+  }
+  function lapToast(target) {
+    if (match.lap === target) return;
+    match.lap = target;
+    toast = { text: 'Last one swimming! Reach ' + target, at: time };
   }
   function win() {
     state = DEAD; won = true; deadAt = time;
@@ -639,10 +655,22 @@
     endRun();
     checkMatch();
   }
+  // A swim still going when the app is hidden is noted, so that if the app is then
+  // closed, the swim still counts toward growth the next time it opens.
+  const OPEN_RUN = 'jd_open_run';
+  function openRun(on) {
+    try { if (on) localStorage.setItem(OPEN_RUN, String(score)); else localStorage.removeItem(OPEN_RUN); } catch (e) {}
+  }
+  function keepClosedRun() {
+    let left = null;
+    try { left = localStorage.getItem(OPEN_RUN); localStorage.removeItem(OPEN_RUN); } catch (e) {}
+    if (left !== null && window.Pets) window.Pets.recordRun(parseInt(left, 10) || 0, 0);
+  }
   function endRun() {
     if (score > best) { best = score; newBest = true; saveBest(); }
     if (newBest && !match && window.Celebrate) window.Celebrate.play(); // a solo new best gets confetti
-    runResult = window.Pets.recordRun(score, runPearls);
+    runResult = window.Pets.recordRun(score, 0); // picked-up pearls were banked as they were grabbed
+    openRun(false);
     try { localStorage.setItem('jd_ran', '1'); } catch (e) {} // sign-in is offered after the first run (auth.js)
     if (runResult.evolved) {
       // The reveal waits a moment so the crash can be seen. Until it shows, a
@@ -764,6 +792,7 @@
     for (const p of pearls) {
       if (!p.got && Math.hypot(p.x - JELLY_X, p.y - jy) < JELLY_R + 11) {
         p.got = true; score += 2; runPearls++; sfx.pearl(); buzz(15);
+        window.Pets.addPearls(1); // banked now, so closing the app mid-swim never loses it
         burst(p.x, p.y, '#fff7d6', 12);
       }
     }
@@ -1233,10 +1262,21 @@
   function openDuelMenu() {
     if (state !== PLAY || !match) return;
     paused = !match.online;
+    $('dm-leave').textContent = 'Leave duel';
     $('dm-title').textContent = match.online ? 'Leave the duel?' : 'Paused';
     $('dm-text').textContent = match.online ? 'The duel keeps going while this is open.' : '';
     document.body.classList.add('duel-menu');
     $('dm-keep').focus({ preventScroll: true });
+  }
+  // The app went to the background mid-swim: pause it (solo and computer fights),
+  // with the same card, so coming back never drops you in mid-air.
+  function pauseForBackground() {
+    if (state !== PLAY || (match && match.online)) return;
+    paused = true;
+    $('dm-title').textContent = 'Paused';
+    $('dm-text').textContent = '';
+    $('dm-leave').textContent = match ? 'Leave ' + (mode === 'duel' ? 'duel' : 'fight') : 'End swim';
+    document.body.classList.add('duel-menu');
   }
   function closeDuelMenu() {
     paused = false;
@@ -1440,7 +1480,19 @@
   $('duel-pause').addEventListener('pointerdown', (e) => e.stopPropagation());
   $('duel-pause').addEventListener('click', openDuelMenu);
   $('dm-keep').addEventListener('click', closeDuelMenu);
-  $('dm-leave').addEventListener('click', () => { closeDuelMenu(); reset(); window.ReefMap.open(); });
+  $('dm-leave').addEventListener('click', () => {
+    const solo = !match && state === PLAY;
+    closeDuelMenu();
+    if (solo) { die(); return; } // a solo swim ends where it is, and still counts
+    reset(); window.ReefMap.open();
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'hidden') return;
+    if (state === PLAY) openRun(true);
+    pauseForBackground();
+  });
+  window.addEventListener('pagehide', () => { if (state === PLAY) openRun(true); });
+  keepClosedRun();
   window.Game = { setMode, lobby, newNickname, get nickname() { return playerName(); }, get mode() { return mode; }, get fights() { return fights; } };
 
   // Once we know real-player fights are on, clear the computer rivals off the start screen.
