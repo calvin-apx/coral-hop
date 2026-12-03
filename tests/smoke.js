@@ -376,7 +376,7 @@ function check(cond, what) { if (!cond) throw new Error(what); }
       const rowH = A.document.querySelector('#lobby-players .lb-seat').offsetHeight;
       if (A.document.getElementById('lobby-phrases')) throw new Error('no preset phrase buttons');
       $(A, 'lobby-text').value = 'Hi'; $(A, 'lobby-send').click();
-      const msgs = (w) => [...w.document.querySelectorAll('#lobby-chat .lb-msg')].map((e) => (e.classList.contains('mine') ? '>' : '<') + e.textContent);
+      const msgs = (w) => [...w.document.querySelectorAll('#lobby-chat .lb-msg')].map((e) => (e.classList.contains('mine') ? '>' : '<') + e.querySelector('.lb-said').textContent.trim());
       if (msgs(A).join() !== '>Hi') throw new Error('the sender should see their own phrase at once: ' + msgs(A));
       await new Promise((ok) => setTimeout(ok, 1200)); // B joins later: what came before is not shown to B
       enterCode(B, code);
@@ -411,7 +411,7 @@ function check(cond, what) { if (!cond) throw new Error(what); }
       const c = $(A, 'lobby-chat');
       if ($(A, 'lobby-panel').offsetHeight !== sheetH || c.offsetHeight !== boxH) throw new Error('the sheet or box grew: ' + [sheetH, $(A, 'lobby-panel').offsetHeight, boxH, c.offsetHeight]);
       if (c.scrollHeight <= c.clientHeight || c.scrollTop + c.clientHeight < c.scrollHeight - 2) throw new Error('the box should scroll to the newest');
-      if ([...c.querySelectorAll('.lb-msg')].some((e) => e.scrollWidth > e.clientWidth + 1 || e.offsetWidth > c.clientWidth * 0.76)) throw new Error('a bubble overflows');
+      if ([...c.querySelectorAll('.lb-msg')].some((e) => e.scrollWidth > e.clientWidth + 1)) throw new Error('a message line overflows');
       const before = names(A);
       // both seats filled: no Start until the guest is ready (and no computer rival offer)
       if (shown(A, 'lobby-start') || shown(A, 'lobby-bots')) throw new Error('the host cannot start before the guest is ready');
@@ -469,10 +469,10 @@ function check(cond, what) { if (!cond) throw new Error(what); }
       const sent = !!A.Online.sayText('hello');
       await __until(() => /hello/.test(A.document.getElementById('lobby-chat').textContent), 3000);
       const panel = A.document.getElementById('lobby-panel').getBoundingClientRect();
-      const who = (A.document.querySelector('#lobby-chat .lb-who.mine') || {}).textContent || '';
+      const who = (A.document.querySelector('#lobby-chat .lb-msg.mine .lb-name') || {}).textContent || '';
       return { typing, code, roomy, sent, who, bottom: Math.round(panel.bottom), h: A.innerHeight, top: Math.round(panel.top) };`);
     check(r.typing && r.sent && !r.code && r.roomy, 'a public room: a text field that sends, no code row: ' + JSON.stringify(r));
-    check(r.who.includes('(you)'), 'your own messages should have your name over them: ' + JSON.stringify(r.who));
+    check(/^.+:$/.test(r.who), 'each message line starts with the sender name: ' + JSON.stringify(r.who));
     check(r.bottom === r.h && r.top >= 0, 'the sheet should sit on the bottom edge: ' + JSON.stringify(r));
   });
 

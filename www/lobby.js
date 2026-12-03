@@ -276,8 +276,8 @@
   }
 
   // ---------- the message box ----------
-  // Every message in the order it came, newest at the bottom. Yours on the right
-  // in purple; others on the left. Each run of messages has its sender's name over it.
+  // Every message in the order it came, newest at the bottom, one line each:
+  // the sender's name in their colour, then what they said (a game-style chat log).
   const box = $('lobby-chat');
   function clearChat() {
     box.textContent = '';
@@ -298,20 +298,24 @@
     lastFrom = null;
     add(p);
   }
-  /** m: { id, name, text, typed, mine } — one message, into the box. */
+  // Each player's name keeps one colour for the whole room (yours is the accent).
+  const NAME_COLOURS = ['#d9457f', '#2f8f6b', '#c2622d', '#3a6fd8', '#9b4fd1', '#a07800', '#0f8a9d', '#c0392b'];
+  function nameColour(id) {
+    let n = 0;
+    for (const ch of String(id)) n = (n * 31 + ch.charCodeAt(0)) >>> 0;
+    return NAME_COLOURS[n % NAME_COLOURS.length];
+  }
+  /** m: { id, name, text, typed, mine } — one message, into the box, as a line: "Name: words". */
   function chat(m) {
     if (!m || !m.id || view !== 'room') return;
-    const els = [];
-    if (lastFrom !== m.id) {
-      const who = document.createElement('p'); who.className = 'lb-who' + (m.mine ? ' mine' : ''); who.textContent = m.mine ? m.name + ' (you)' : m.name;
-      els.push(who);
-    }
-    const b = document.createElement('p');
-    b.className = 'lb-msg ' + (m.mine ? 'mine' : 'them');
-    b.textContent = m.text;
-    els.push(b);
+    const line = document.createElement('p');
+    line.className = 'lb-msg ' + (m.mine ? 'mine' : 'them');
+    const who = document.createElement('b'); who.className = 'lb-name'; who.textContent = m.name + ':';
+    who.style.color = m.mine ? 'var(--accent)' : nameColour(m.id);
+    const said = document.createElement('span'); said.className = 'lb-said'; said.textContent = ' ' + m.text;
+    line.append(who, said);
     lastFrom = m.id;
-    add(...els);
+    add(line);
   }
 
   // ---------- taps ----------
