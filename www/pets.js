@@ -45,7 +45,10 @@
   // pet has three steps and then is done (null): its top form (Royal, Crown) is the goal.
   const STAGE_NAMES = ['Baby', 'Juvenile', 'Adult'];
   const stageName = (sp, st) => (st >= sp.stages - 1 ? sp.top : STAGE_NAMES[st]);
-  const STAGED_RULES = [{ score: 10, runs: 4 }, { score: 20, runs: 8 }, { score: 25, runs: 10 }]; // the last was 30 in 12: out of reach for most kids
+  // Runs that must reach the score (not in a row) for each step: Baby, Kid, Grown-up.
+  // The owner found 4/8/10 runs too easy; these make a pet grow over about as long
+  // as it takes to save for the next egg (balance-judge-report.md, third addendum).
+  const STAGED_RULES = [{ score: 10, runs: 15 }, { score: 20, runs: 25 }, { score: 25, runs: 35 }];
   // Growing takes two steps: finish the runs (the pet is then "ready"), then pay
   // pearls in the Nursery to evolve. The price rises with each form.
   const EVO_COST = [15, 30, 50];
