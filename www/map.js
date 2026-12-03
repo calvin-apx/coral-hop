@@ -31,12 +31,12 @@
       '<path d="M-22 18 Q-22 -16 0 -16 Q22 -16 22 18Z" fill="#04121d"/>' +
       '<circle cx="-8" cy="-2" r="3.5" fill="#ff5a5a"/><circle cx="8" cy="-2" r="3.5" fill="#ff5a5a"/>' +
       '<path d="M-14 -13 l4 8 l4 -9 M2 -14 l4 9 l4 -8" stroke="#2c3e55" stroke-width="3" fill="none" stroke-linejoin="round"/>' },
-    { go: 'pets', name: 'Pet Nursery', sub: 'Pets and eggs', face: '#ffe0f2', base: '#efacd3', art:
-      '<path d="M-36 4 Q-32 -38 0 -38 Q32 -38 36 4 Q0 -8 -36 4Z" fill="#ff9fe0"/>' +
-      '<path d="M0 -36 L0 -8 M-17 -31 L-10 -7 M17 -31 L10 -7 M-29 -18 L-22 -3 M29 -18 L22 -3" stroke="#d86fd0" stroke-width="2.5" stroke-linecap="round"/>' +
-      '<path d="M-36 6 Q0 36 36 6 Q0 16 -36 6Z" fill="#ffd0f4"/>' +
-      '<ellipse cx="-11" cy="5" rx="8" ry="10" fill="#ffe9a8"/><circle cx="-13" cy="3" r="2" fill="#f5c451"/><circle cx="-8" cy="9" r="1.6" fill="#f5c451"/>' +
-      '<ellipse cx="10" cy="6" rx="7" ry="9" fill="#c9f4ff"/><circle cx="12" cy="4" r="1.8" fill="#7fe3ff"/>' },
+    { go: 'pets', name: 'Pet Nursery', sub: 'Pets and eggs', face: '#ffe0f2', base: '#efacd3', art: // an egg resting in an open shell
+      '<path d="M-38 6 Q-34 32 0 34 Q34 32 38 6 Q0 18 -38 6Z" fill="#ff9fe0"/>' +
+      '<path d="M-24 12 L-18 30 M-8 16 L-6 33 M8 16 L6 33 M24 12 L18 30" stroke="#d86fd0" stroke-width="2.5" stroke-linecap="round"/>' +
+      '<path d="M0 -36 C-15 -36 -22 -12 -22 2 C-22 14 -12 20 0 20 C12 20 22 14 22 2 C22 -12 15 -36 0 -36Z" fill="#fff6dc"/>' +
+      '<circle cx="-8" cy="-10" r="4" fill="#f6b93b"/><circle cx="9" cy="2" r="5" fill="#f6b93b"/><circle cx="6" cy="-20" r="2.6" fill="#f6b93b"/><circle cx="-10" cy="8" r="2.4" fill="#f6b93b"/>' +
+      '<path d="M-38 6 Q0 20 38 6" stroke="#ffd0f4" stroke-width="4" fill="none" stroke-linecap="round"/>' },
     { go: 'account', name: 'Shell House', sub: 'Your profile', face: '#fff2c2', base: '#e8cc73', art:
       '<circle cx="0" cy="-10" r="28" fill="#f5c451"/><circle cx="0" cy="-10" r="19" fill="#ffd95e"/><circle cx="0" cy="-10" r="10" fill="#f5c451"/><circle cx="0" cy="-10" r="4" fill="#ffe9a8"/>' +
       '<path d="M-9 18 v-13 a9 9 0 0 1 18 0 v13Z" fill="#3a1b52"/><circle cx="5" cy="8" r="1.6" fill="#ffd95e"/>' },

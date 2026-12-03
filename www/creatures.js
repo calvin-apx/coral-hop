@@ -2894,7 +2894,7 @@
     if (opts.silhouette && opts.mark === false) {
       c.setTransform(1, 0, 0, 1, 0, 0);
       c.globalCompositeOperation = 'source-in';
-      c.fillStyle = '#ddd6f7';
+      c.fillStyle = opts.shade || '#ddd6f7';
       c.fillRect(0, 0, canvas.width, canvas.height);
       c.globalCompositeOperation = 'source-over';
     } else if (opts.silhouette) {

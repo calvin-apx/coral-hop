@@ -579,6 +579,117 @@
     background: radial-gradient(circle at 35% 32%, #fff 0 20%, #ffe3a3 34%, #f2b544 100%); animation: pearl-burst 0.6s ease-out forwards; }
   @keyframes pearl-burst { to { transform: translate(var(--dx), var(--dy)) scale(0.6); opacity: 0; } }
   @media (prefers-reduced-motion: reduce) { #style-fx { display: none; } .pearl-pill.drop { animation: none; } }
+
+  /* ---------- Pet Nursery: an iOS-style sheet. One accent (purple) for actions and selection,
+     green only for "Swimming with you" and the growth bar, amber only on the egg. Flat white cards,
+     14px corners, hairline dividers inset from the left. ---------- */
+  #pets { align-items: flex-end; }
+  #pets-panel { display: flex; flex-direction: column; overflow: hidden; position: relative; padding: 0; text-align: left;
+    height: calc(100% - env(safe-area-inset-top, 0px) - 10px); border-radius: 14px 14px 0 0;
+    font-family: -apple-system, "SF Pro Text", system-ui, "Segoe UI", Roboto, sans-serif; }
+  #pets .grabber { flex: none; width: 36px; height: 5px; margin: 6px auto 2px; border-radius: 3px; background: #c7c2da; }
+  #pets .style-head h1 { font-size: 22px; }
+  #pets-close { min-height: 44px; min-width: 44px; padding: 0 4px; }
+  #pets-count { margin: 0; font-size: 17px; color: var(--ink); }
+  #pets-seg { flex: none; margin: 4px 16px 8px; }
+  #pets-scroll { flex: 1; min-height: 0; overflow-y: auto; touch-action: pan-y; -webkit-overflow-scrolling: touch;
+    padding: 0 16px calc(env(safe-area-inset-bottom, 0px) + 24px); }
+  #pets .hidden { display: none !important; }
+  #pets .cap { margin: 0; font-size: 13px; line-height: 1.35; color: var(--muted); }
+
+  /* My pets: the strip of round avatars */
+  #pet-strip { display: flex; gap: 10px; overflow-x: auto; touch-action: pan-x; scrollbar-width: none; margin: 0 -16px; padding: 4px 16px 8px; }
+  #pet-strip::-webkit-scrollbar { display: none; }
+  #pet-strip .av { flex: none; width: 64px; min-height: 44px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 0;
+    border: 0; background: none; font: inherit; color: var(--ink); cursor: pointer; }
+  #pet-strip .ring { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; box-sizing: border-box; border: 2px solid transparent; }
+  #pet-strip .av.on .ring { border-color: var(--accent); }
+  #pet-strip canvas { width: 50px; height: 50px; border-radius: 50%; background: var(--card); }
+  #pet-strip .nm { width: 64px; font-size: 12px; line-height: 1.2; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #pet-strip .av.on .nm { font-weight: 600; }
+  #pet-strip .new .ring span { display: grid; place-items: center; width: 50px; height: 50px; border-radius: 50%; border: 2px dashed #b7aee0; box-sizing: border-box; color: var(--accent-ink); }
+  #pet-strip .new svg { width: 22px; height: 22px; }
+
+  /* My pets: the pet you are looking at */
+  #pet-hero { display: flex; flex-direction: column; align-items: center; gap: 2px; margin: 4px 0 16px; text-align: center; }
+  #pet-hero #pet-big { width: 100px; height: 100px; margin: 0 0 6px; }
+  #pet-hero #pet-big.pop { animation: pop-soft 0.6s cubic-bezier(.2,1.6,.4,1); }
+  #pet-name { margin: 0; font-size: 17px; font-weight: 600; color: var(--ink); }
+  #pet-hero #pet-stage { margin: 0; font-size: 13px; text-transform: none; color: var(--muted); }
+  #pet-status { display: flex; align-items: center; justify-content: center; gap: 4px; height: auto; min-height: 44px; margin: 0; padding: 0; border-radius: 0; background: none; font-size: 13px; font-weight: 600; }
+  #pet-status.ok { color: var(--good-ink); }
+  #pet-status svg { width: 16px; height: 16px; }
+  #pets .btn.primary { width: 100%; min-height: 50px; margin: 10px 0 0; border-radius: 14px; background: var(--accent); color: #fff; font-size: 17px; font-weight: 600; }
+
+  /* inset grouped cards */
+  #pets .group { margin: 0 0 16px; border-radius: 14px; background: var(--card); overflow: hidden; }
+  #pets .row { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; box-sizing: border-box; padding: 10px 14px;
+    border: 0; background: none; font: inherit; font-size: 15px; color: var(--ink); text-align: left; cursor: pointer; }
+  #pets button.row:active { background: #f1eefb; }
+  #pets .row + .row::before { content: ''; position: absolute; top: 0; left: 50px; right: 0; height: 1px; background: var(--line); }
+  #pets .row.grow + .row::before { left: 14px; }
+  #pets .row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+  #pets .row .ico { flex: none; width: 24px; height: 24px; color: var(--accent-ink); }
+  #pets .chev { flex: none; width: 16px; height: 16px; color: #a39dbd; }
+  #pets .gbar { display: block; height: 6px; border-radius: 3px; background: #e9e5f5; overflow: hidden; }
+  #pets #pet-bar-fill { position: static; display: block; height: 100%; width: 0; border-radius: 3px; background: var(--good); transition: width 0.3s; }
+  #pets #pet-bar-text { position: static; font-size: 13px; line-height: 1.35; font-weight: 400; color: var(--muted); }
+  #pets #pet-progress { margin: 0; font-size: 15px; font-weight: 400; color: var(--ink); }
+
+  /* the egg card */
+  #pets .egg-row { cursor: default; }
+  #pets .egg-ico { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: #f6b93b; }
+  #pets .egg-ico svg { width: 26px; height: 26px; }
+  #pets .egg-ico.crack { animation: egg-crack 0.14s linear infinite; }
+  #pets .egg-row b { font-size: 15px; font-weight: 600; }
+  #pet-hatch.price { flex: none; display: flex; align-items: center; gap: 5px; min-height: 44px; min-width: 64px; justify-content: center; padding: 0 14px;
+    border: 0; border-radius: 999px; background: #ebe7fd; color: var(--accent-ink); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+  #pet-hatch .pearl-ico { width: 15px; height: 15px; }
+  #pet-hatch .lock { display: none; width: 14px; height: 14px; }
+  #pet-hatch.locked { background: #ecebf0; color: #5f5b6e; }
+  #pet-hatch.locked .lock { display: block; }
+  #pets #pets-done { height: auto; margin: 0 0 16px; padding: 0; border-radius: 0; background: none; text-align: center; font-size: 13px; font-weight: 400; color: var(--muted); }
+  #pets-msg { min-height: 18px; text-align: center; color: var(--ink); }
+
+  /* Collection */
+  #coll-top { position: sticky; top: 0; z-index: 1; margin: 0 -16px; padding: 4px 16px 8px; background: var(--bg); }
+  #coll-head { margin: 0; font-size: 20px; font-weight: 700; color: var(--ink); }
+  #coll-hint { min-height: 0; margin-top: 2px; }
+  #coll .fam { display: flex; align-items: baseline; justify-content: space-between; margin: 10px 2px 6px; }
+  #coll .fam h3 { margin: 0; font-size: 15px; font-weight: 600; color: var(--ink); text-transform: none; letter-spacing: 0; }
+  #coll .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  #coll .tile { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 2px; min-width: 0; min-height: 88px;
+    padding: 6px 2px 8px; border: 2px solid transparent; border-radius: 14px; background: var(--card); color: var(--ink); font: inherit; font-size: 12px; line-height: 1.2; cursor: pointer; }
+  #coll .tile canvas { width: 58px; height: 58px; }
+  #coll .tile span { max-width: 100%; text-align: center; overflow-wrap: anywhere; }
+  #coll .tile.on { border-color: var(--accent); }
+
+  /* detail views (growth, about): slide in over the sheet */
+  #pet-sub { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; background: var(--bg); border-radius: 14px 14px 0 0;
+    animation: sub-in 0.28s ease; }
+  @keyframes sub-in { from { transform: translateX(100%); } }
+  #pet-sub .sub-head { flex: none; display: flex; align-items: center; gap: 4px; padding: 10px 8px 6px; }
+  #sub-back { display: flex; align-items: center; min-height: 44px; padding: 0 8px 0 2px; border: 0; background: none; color: var(--accent-ink); font: inherit; font-size: 17px; cursor: pointer; }
+  #sub-back svg { width: 22px; height: 22px; }
+  #sub-title { flex: 1; margin: 0; font-size: 17px; font-weight: 600; color: var(--ink); text-align: center; padding-right: 64px; }
+  #pet-sub .sub-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 6px 16px calc(env(safe-area-inset-bottom, 0px) + 24px); }
+  #sub-grow { text-align: center; }
+  #grow-big { width: 100px; height: 100px; border-radius: 50%; background: var(--sky-soft); }
+  #grow-name { margin: 6px 0 2px; font-size: 17px; font-weight: 600; color: var(--ink); }
+  #sub-grow #pet-line { justify-content: safe center; gap: 0; margin: 16px -16px 8px; padding: 0 16px; }
+  #sub-grow #pet-line .slot { width: 76px; font-size: 12px; color: var(--muted); border: 0; background: none; padding: 0; font-family: inherit; }
+  #sub-grow #pet-line button.slot { cursor: pointer; }
+  #sub-grow #pet-line .slot canvas { width: 64px; height: 64px; border-radius: 14px; background: var(--card); margin-bottom: 4px; outline: 0; box-sizing: border-box; border: 2px solid transparent; }
+  #sub-grow #pet-line .slot.now canvas { border-color: var(--accent); }
+  #sub-grow #pet-line .slot.peek span { color: var(--accent-ink); font-weight: 600; }
+  #sub-grow #pet-line i { flex: none; width: 14px; text-align: center; font-style: normal; font-size: 18px; line-height: 64px; color: #8f89aa; }
+  #sub-about { padding: 14px 16px; font-size: 15px; line-height: 1.45; color: var(--ink); }
+  #sub-about dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0 0 10px; }
+  #sub-about dt { font-weight: 600; color: var(--muted); }
+  #sub-about dd { margin: 0; }
+  #sub-about ul { margin: 0; padding-left: 18px; }
+  #sub-about li { margin-bottom: 4px; }
+  @media (prefers-reduced-motion: reduce) { #pet-sub { animation: none; } #pets .egg-ico.crack, #pet-hero #pet-big.pop { animation: none; } }
 </style>
 </head>
 <body>
@@ -675,26 +786,70 @@
 
 <div id="pets" role="dialog" aria-modal="true" aria-label="Pet Nursery">
   <div id="pets-panel">
-    <div class="pets-head"><h1>Pet Nursery</h1><button id="pets-close" type="button">Done</button></div>
-    <p id="pets-count"></p>
-    <canvas id="pet-big"></canvas>
-    <h2 id="pet-name"></h2>
-    <p id="pet-stage"></p>
-    <div id="pet-line"></div>
-    <p id="pet-progress"></p>
-    <div class="bar"><div id="pet-bar-fill"></div><div id="pet-bar-text"></div></div>
-    <button class="btn use" id="pet-use" type="button"></button>
-    <div id="pet-status" class="hidden" role="status"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Swimming with you</div>
-    <button class="btn egg" id="pet-hatch" type="button"></button>
-    <div id="pets-done" class="hidden" role="status">Every pet discovered!</div>
-    <div id="pets-msg" role="status"></div>
-    <section id="pet-about" aria-labelledby="pet-about-title">
-      <h3 id="pet-about-title"></h3>
-      <dl><dt>Lives</dt><dd id="pet-home"></dd><dt>Eats</dt><dd id="pet-food"></dd></dl>
-      <ul id="pet-facts"></ul>
-    </section>
-    <div id="pet-clue" class="hidden" role="status"><b>Mystery pet</b><p id="pet-clue-text"></p><small>Hatch eggs to find out who it is.</small></div>
-    <div id="pets-grid"></div>
+    <div class="grabber" aria-hidden="true"></div>
+    <div class="pets-head style-head">
+      <h1>Pet Nursery</h1>
+      <div id="pets-pearls" class="pearl-pill"><i class="pearl-ico" aria-hidden="true"></i><span id="pets-count">0</span><span class="sr"> pearls</span></div>
+      <button id="pets-close" type="button">Done</button>
+    </div>
+    <div id="pets-seg" class="segmented" role="tablist" aria-label="Nursery">
+      <button type="button" role="tab" data-tab="mine" aria-controls="tab-mine">My pets</button>
+      <button type="button" role="tab" data-tab="all" aria-controls="tab-all">Collection</button>
+    </div>
+    <div id="pets-scroll">
+      <section id="tab-mine" role="tabpanel">
+        <div id="pet-strip" aria-label="Your pets"></div>
+        <div id="pet-hero">
+          <canvas id="pet-big"></canvas>
+          <h2 id="pet-name"></h2>
+          <p id="pet-stage" class="cap"></p>
+          <p id="pet-status" class="cap ok hidden"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Swimming with you</p>
+          <button class="btn primary" id="pet-use" type="button">Swim with me</button>
+        </div>
+        <div class="group">
+          <button class="row grow" id="row-grow" type="button">
+            <span class="row-main"><span id="pet-progress"></span><span class="gbar"><span id="pet-bar-fill"></span></span><span id="pet-bar-text" class="cap"></span></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <button class="row" id="row-dress" type="button">
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7.2a2 2 0 1 1 2-2.1c0 1-.8 1.5-2 2.4v1.3m0 0L3.4 15.1a1.5 1.5 0 0 0 .9 2.7h15.4a1.5 1.5 0 0 0 .9-2.7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span class="row-main">Dress up</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <button class="row" id="row-about" type="button">
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5zM20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+            <span class="row-main" id="row-about-text">About</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
+        <div class="group" id="egg-card">
+          <div class="row egg-row">
+            <span class="egg-ico" id="egg-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2.8c-3.9 0-7 6-7 10.4a7 7 0 0 0 14 0C19 8.8 15.9 2.8 12 2.8z" fill="#fff6dc"/><circle cx="9.6" cy="11" r="1.3" fill="#e9a23b"/><circle cx="14.2" cy="14.6" r="1.6" fill="#e9a23b"/><circle cx="13.4" cy="8.4" r="0.9" fill="#e9a23b"/></svg></span>
+            <span class="row-main"><b>Hatch a mystery egg</b><span id="egg-cap" class="cap">Always a new friend</span></span>
+            <button id="pet-hatch" class="price" type="button"><svg class="lock" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="currentColor"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" fill="none" stroke="currentColor" stroke-width="2.4"/></svg><i class="pearl-ico" aria-hidden="true"></i><span id="egg-price">30</span></button>
+          </div>
+        </div>
+        <p id="pets-done" class="cap hidden">Every pet discovered</p>
+        <p id="pets-msg" class="cap" role="status"></p>
+      </section>
+      <section id="tab-all" role="tabpanel" class="hidden">
+        <div id="coll-top"><h2 id="coll-head"></h2><p id="coll-hint" class="cap" role="status"></p></div>
+        <div id="coll"></div>
+      </section>
+    </div>
+    <div id="pet-sub" class="hidden" role="region" aria-labelledby="sub-title">
+      <div class="sub-head"><button id="sub-back" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Back</button><h2 id="sub-title"></h2></div>
+      <div class="sub-scroll">
+        <div id="sub-grow">
+          <canvas id="grow-big"></canvas>
+          <p id="grow-name"></p>
+          <p id="grow-rule" class="cap"></p>
+          <div id="pet-line" aria-label="How it grows"></div>
+          <p class="cap">Tap a form you have reached to see it.</p>
+        </div>
+        <div id="sub-about" class="group">
+          <dl><dt>Lives</dt><dd id="pet-home"></dd><dt>Eats</dt><dd id="pet-food"></dd></dl>
+          <ul id="pet-facts"></ul>
+        </div>
+      </div>
+    </div>
   </div>
 </div>
 

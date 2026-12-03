@@ -37,7 +37,7 @@
   }
   const hatsFor = (id, worn) => [[null, 'No hat', 0]].concat(offer(ALL_HATS, id, 5, 5, [3, 5, 1][Math.floor(id / ALL_HATS.length)] || 3, worn)); // the changing step keeps all 30 selections different
   const eyesFor = (id, worn) => [[null, 'No eyewear', 0]].concat(offer(ALL_EYES, id, 3, 2, 3, worn));
-  const listFor = (key) => (key === 'hat' ? hatsFor : eyesFor)(st().selected, look()[key]);
+  const listFor = (key) => (key === 'hat' ? hatsFor : eyesFor)(petId(), look()[key]);
 
   // Tile captions: a check for Wearing, a lock for Need N more, a pearl before a price.
   const svg = (d) => '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">' + d + '</svg>';
@@ -50,7 +50,10 @@
   const still = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   const st = () => Pets.state;
-  const pet = () => st().owned[st().selected];
+  // The pet being dressed: the one you swim with, or the one picked in the Pet Nursery (Dress up).
+  let forId = null;
+  const petId = () => (forId != null && st().owned[forId] ? forId : st().selected);
+  const pet = () => st().owned[petId()];
   const look = () => pet().style || {};
   const owns = (item) => !!(st().items && st().items[item]);
 
@@ -261,7 +264,7 @@
   }
 
   function render() {
-    const s = st(), cp = Pets.current(), cur = look();
+    const s = st(), cp = Pets.currentOf(petId()), cur = look();
     $('style-name').textContent = C.form(cp.sp, cp.stage).name;
     setCount(s.pearls);
     renderTabs(!!cp.sp.flat);
@@ -292,7 +295,7 @@
   const PREVIEW = 116;
   let raf = 0;
   function animate(now) {
-    const cp = Pets.current(), worn = shown(), cv = $('style-big');
+    const cp = Pets.currentOf(petId()), worn = shown(), cv = $('style-big');
     const base = {}; if (typeof worn.hue === 'number') base.hue = worn.hue; if (worn.pattern) base.pattern = worn.pattern;
     const fit = previewFit(cp, base);
     const css = PREVIEW, dpr = Math.min(window.devicePixelRatio || 1, 3), px = Math.round(css * dpr);
@@ -325,7 +328,8 @@
     }
   }
 
-  function open() {
+  function open(id) {
+    forId = id == null ? null : id;
     trying = {}; flash = null; tab = 'hat'; // start with nothing on trial
     showing = null;
     document.body.classList.add('style-open');
@@ -338,6 +342,7 @@
     trying = {}; flash = null; // leaving takes off anything not bought
     cancelAnimationFrame(raf);
     if (window.ReefMap) window.ReefMap.render();
+    if (window.Pets && Pets.refresh) Pets.refresh(); // the nursery under it shows the new look
   }
   // Done while something unbought is on: put the worn outfit back first, and say so.
   function done() {
@@ -351,7 +356,7 @@
   $('style-close').addEventListener('click', done);
   $('style-buy').addEventListener('click', buy);
   $('style-cancel').addEventListener('click', remove);
-  for (const b of document.querySelectorAll('#style-seg button')) b.addEventListener('click', () => { tab = b.dataset.tab; renderTabs(!!Pets.current().sp.flat); });
+  for (const b of document.querySelectorAll('#style-seg button')) b.addEventListener('click', () => { tab = b.dataset.tab; renderTabs(!!Pets.currentOf(petId()).sp.flat); });
   $('style').addEventListener('pointerdown', (e) => e.stopPropagation());
 
   window.StyleShop = { open, close };
