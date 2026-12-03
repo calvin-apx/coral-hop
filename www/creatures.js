@@ -496,6 +496,7 @@
       ctx.fillStyle = '#ffe1e1'; ctx.beginPath(); ctx.rect(-10.5, -4, 21, 4.2); ctx.fill();
       ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, -12, 3.2, 0, TAU); ctx.fill();
     } else if (kind === 'pirate') {
+      ctx.translate(0, 2.6); // the brim curves up: lower it so the middle rests on the head
       ctx.fillStyle = '#2b2440';
       ctx.beginPath(); ctx.moveTo(-14, 1); ctx.quadraticCurveTo(0, -5, 14, 1); ctx.lineTo(9, -11); ctx.quadraticCurveTo(0, -17, -9, -11); ctx.closePath(); ctx.fill();
       ctx.strokeStyle = '#ffd95e'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(-13, 0.5); ctx.quadraticCurveTo(0, -5.5, 13, 0.5); ctx.stroke();
@@ -513,6 +514,8 @@
       ctx.beginPath(); ctx.arc(0, 7, 14, Math.PI * 1.17, Math.PI * 1.83); ctx.stroke();
       for (const sd of [-1, 1]) { ctx.fillStyle = '#ff5fa2'; ctx.beginPath(); ctx.ellipse(sd * 12.5, 3, 3.6, 5.4, 0, 0, TAU); ctx.fill(); ctx.fillStyle = '#2b2440'; ctx.beginPath(); ctx.ellipse(sd * 13.6, 3, 1.5, 3.6, 0, 0, TAU); ctx.fill(); }
     } else if (kind === 'sailor') {
+      ctx.fillStyle = '#c9c1e3'; ctx.beginPath(); ctx.ellipse(0, -7, 11.7, 5.8, 0, 0, TAU); ctx.fill(); // a soft lilac edge, so the white hat shows
+      ctx.beginPath(); ctx.rect(-9.7, -6, 19.4, 7.2); ctx.fill();
       ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(0, -7, 10.5, 4.6, 0, 0, TAU); ctx.fill();
       ctx.beginPath(); ctx.rect(-8.5, -6, 17, 6); ctx.fill();
       ctx.fillStyle = '#2f5fd6'; ctx.beginPath(); ctx.rect(-8.5, -3.2, 17, 2.6); ctx.fill();
@@ -2608,6 +2611,7 @@
       }
       ctx.fillStyle = 'rgba(255,110,140,0.45)'; for (const sd of [-1, 1]) E(ctx, sd * W * 0.38, -H * 0.12, 1.8, 1.2); // cheeks
       ctx.restore();
+      headAt(ctx, 0, ey + bob - er - 1.6, 0, [0.72, 0.8, 0.86, 0.9][T]); // a hat perches on the eye stalks, clear of the eyes
       lastFace = faceAt(ctx, [0, ey + bob, g, 1, false]);
       return [0, -H * 0.9 - 1 + bob];
     },
@@ -2820,12 +2824,13 @@
     if (f.crest2) crest(ctx, f.crest2, top[0], top[1] + lift(f.crest2), P, t + 1, top[2]);
     crest(ctx, f.crest, top[0], top[1] + lift(f.crest), P, t, top[2]);
     if (baseM) ctx.setTransform(baseM); // hats and eyewear go in the plain frame, at the spots the body reported
-    if (st && st.eyes && lastFace) eyewear(ctx, st.eyes, lastFace);
     if (st && st.hat) {
       if (st.hat === 'headphones' && lastFace && lastFace[4] && lastHead) sidePhones(ctx, lastFace, lastHead);
       else if (lastHead) hat(ctx, st.hat, lastHead[0], lastHead[1], lastHead[2], lastHead[3] * 0.6);
-      else hat(ctx, st.hat, topQ[0], topQ[1], (top[2] || 1) * topQ[2]);
+      else hat(ctx, st.hat, topQ[0], topQ[1] + 1.6 * topQ[2], (top[2] || 1) * topQ[2]); // a little lower, so it rests on the bell
     }
+    // eyewear goes on last, in front of the hat, so a brim never hides the lenses
+    if (st && st.eyes && lastFace) eyewear(ctx, st.eyes, lastFace);
     ctx.restore();
   }
 
