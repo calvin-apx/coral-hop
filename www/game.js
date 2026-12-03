@@ -495,7 +495,7 @@
       if (window.Celebrate) window.Celebrate.play(); // confetti for a fight win
       if (window.Lobby) window.Lobby.haptic('success');
       fights[mode]++;
-      if (score < BONUS_MIN_SCORE) res.note = 'Pass ' + BONUS_MIN_SCORE + '+ coral in a ' + (mode === 'duel' ? 'duel' : 'swim') + ' to earn the win bonus';
+      if (score < BONUS_MIN_SCORE) res.note = 'Pass ' + BONUS_MIN_SCORE + ' corals in a ' + (mode === 'duel' ? 'duel' : 'swim') + ' to earn the win bonus';
       else if (paidToday() >= BONUS_PER_DAY) res.note = 'Daily win bonuses used up · back tomorrow';
       else {
         res.bonus = MODES[mode].bonus;

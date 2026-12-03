@@ -284,9 +284,9 @@
     $('grow-on').classList.toggle('hidden', !p); $('grow-ico').classList.toggle('hidden', !p);
     $('grow-done').classList.toggle('hidden', !!p); $('grow-crown').classList.toggle('hidden', !!p);
     if (p) {
-      $('pet-progress').textContent = p.ready ? 'Ready to evolve!' : `Pass ${p.score}+ coral in ${p.runs} runs to grow`;
+      $('pet-progress').textContent = p.ready ? 'Ready to evolve!' : `Pass ${p.score} corals in ${p.runs} runs to evolve`;
       $('pet-bar-fill').style.width = Math.round((p.passes / p.runs) * 100) + '%';
-      $('pet-bar-text').textContent = p.ready ? `All ${p.runs} runs done · evolving costs ${p.cost} pearls` : `${p.passes} of ${p.runs} done`;
+      $('pet-bar-text').textContent = p.ready ? `All ${p.runs} runs done · evolving costs ${p.cost} pearls` : `${p.passes} of ${p.runs} runs done`;
     } else $('grow-done').textContent = `Fully grown · ${sp.top} form`;
     // the Evolve button: only once the runs are done; greyed out until there are enough pearls
     const evo = $('pet-evolve'), short = p && p.ready ? p.cost - s.pearls : 0;
@@ -369,7 +369,7 @@
     $('grow-name').textContent = nameOf(viewing, shown) + ' · ' + kidStage(sp, shown);
     $('grow-rule').textContent = !p ? `Fully grown. This is its ${sp.top} form.`
       : p.ready ? `All ${p.runs} runs done. Evolve it for ${p.cost} pearls.`
-      : `Pass ${p.score}+ coral in ${p.runs} runs, then evolve it for ${p.cost} pearls. ${p.passes} of ${p.runs} done.`;
+      : `Pass ${p.score} corals in ${p.runs} runs, then evolve it for ${p.cost} pearls. ${p.passes} of ${p.runs} runs done.`;
     const line = $('pet-line');
     line.textContent = '';
     const last = sp.stages ? sp.stages - 1 : pet.stage + 1;
