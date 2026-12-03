@@ -225,6 +225,7 @@
     full: 'That room is full or has already started.',
     version: 'You and your friend have different versions of the game. Both reload the page, then try again.',
     host: 'The host left the room.',
+    kicked: 'The host removed you from the room.',
     error: 'Could not connect. Check your internet and try again.',
   };
   let room = null; // the room we are in, from getting in until leaving it (it outlives a fight)
@@ -274,6 +275,8 @@
       create: () => enter({ kind: 'create' }),
       join: (code) => enter({ kind: 'code', code }),
       ready: (on) => Online.setReady(on),
+      start: () => Online.start(),
+      kick: (id) => Online.kick(id),
       say: (n) => Online.say(n),
       name: playerName,
       rename: newNickname,
@@ -811,10 +814,11 @@
       ctx.restore();
     }
     if (state === READY) {
-      ctx.fillStyle = INK;
       const up = (window.Pets.current().style || {}).hat ? 12 : 0; // clear a hat
-      ctx.beginPath(); ctx.moveTo(JELLY_X - 6, jelly.y - 40 - up); ctx.lineTo(JELLY_X + 6, jelly.y - 40 - up); ctx.lineTo(JELLY_X, jelly.y - 32 - up); ctx.closePath(); ctx.fill();
-      text('YOU', JELLY_X, jelly.y - 50 - up, 11, INK);
+      ctx.fillStyle = ACCENT;
+      ctx.beginPath(); ctx.moveTo(JELLY_X - 5, jelly.y - 41 - up); ctx.lineTo(JELLY_X + 5, jelly.y - 41 - up); ctx.lineTo(JELLY_X, jelly.y - 34 - up); ctx.closePath(); ctx.fill();
+      roundRect(JELLY_X - 19, jelly.y - 59 - up, 38, 19, 9.5); ctx.fill();
+      plain('YOU', JELLY_X, jelly.y - 49 - up, 11, '#ffffff', 800);
     }
   }
 
@@ -849,11 +853,31 @@
   const INK = '#2d2a45', ACCENT = '#6a5ae2', MUTED = '#6e6a8a', GOOD = '#1b7a60';
   function text(str, x, y, size, color, weight) { plain(str, x, y, size, color || INK, weight || 700); }
   // A flat white pill with a word on it (the ready screen's call to action).
-  function pill(str, x, y, size, color) {
+  function pill(str, x, y, size, color, bg) {
     ctx.font = `700 ${size}px ${FONT}`;
     const w = ctx.measureText(str).width + size * 2.2, h = size * 2.3;
-    ctx.fillStyle = '#ffffff'; roundRect(x - w / 2, y - h / 2, w, h, h / 2); ctx.fill();
+    ctx.fillStyle = bg || '#ffffff'; roundRect(x - w / 2, y - h / 2, w, h, h / 2); ctx.fill();
     plain(str, x, y + 1, size, color, 700);
+  }
+  // Each mode's badge colour (deep enough for white text), echoing its stop on the map.
+  const MODE_INK = { solo: '#b83268', duel: '#2b6aa8', team: '#1b7a60', death: '#5646d0' };
+  // A small white chip with an icon drawn at its left; returns its width (measure with draw = false).
+  function chip(str, x, y, icon, draw) {
+    ctx.font = `700 13px ${FONT}`;
+    const w = ctx.measureText(str).width + 46, h = 30;
+    if (draw === false) return w;
+    ctx.fillStyle = 'rgba(255,255,255,0.92)'; roundRect(x, y - h / 2, w, h, h / 2); ctx.fill();
+    icon(x + 17, y);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = INK; ctx.fillText(str, x + 30, y + 1);
+    return w;
+  }
+  function trophyIcon(x, y) {
+    ctx.fillStyle = '#f2b233';
+    ctx.beginPath(); ctx.moveTo(x - 6, y - 7); ctx.lineTo(x + 6, y - 7); ctx.lineTo(x + 5, y - 1); ctx.quadraticCurveTo(x, y + 4, x - 5, y - 1); ctx.closePath(); ctx.fill();
+    ctx.fillRect(x - 1.2, y + 1, 2.4, 4); roundRect(x - 4.5, y + 4.5, 9, 3, 1.5); ctx.fill();
+    ctx.strokeStyle = '#f2b233'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.arc(x - 6, y - 4, 2.6, Math.PI * 0.5, Math.PI * 1.5); ctx.stroke();
+    ctx.beginPath(); ctx.arc(x + 6, y - 4, 2.6, -Math.PI * 0.5, Math.PI * 0.5); ctx.stroke();
   }
   function pearlIcon(x, y) {
     ctx.fillStyle = '#ffcf6b'; ctx.beginPath(); ctx.arc(x, y, 6.5, 0, TAU); ctx.fill();
@@ -895,20 +919,30 @@
     } else if (state === READY) {
       // No big title here: the map header already names the game. Just what
       // kind of swim this is, the pet, and one clear call to action.
-      if (!match) text('Solo swim', cx, 200, 22, INK, 700);
-      else text(Online.enabled && MODES[mode].online ? MODES[mode].online : MODES[mode].blurb, cx, 200, 15, INK, 600);
+      // The mode as a coloured badge, what wins underneath in smaller type.
+      const M = MODES[mode], line = (Online.enabled && M.online) || M.blurb;
+      pill(M.label, cx, 192, 16, '#ffffff', MODE_INK[mode] || ACCENT);
+      text(match ? line.split(' · ').slice(1).join(' · ') : 'A reef adventure', cx, 228, 14, INK, 600);
       if (net && net.phase === 'count') {
-        text(String(Math.max(1, Math.ceil((net.startAt - Online.now()) / 1000))), cx, H * 0.66 - 6, 54, INK);
+        // the countdown number sits on a white disc, the line-up on a chip under it
+        const cy = H * 0.66;
+        ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(cx, cy - 4, 36, 0, TAU); ctx.fill();
+        plain(String(Math.max(1, Math.ceil((net.startAt - Online.now()) / 1000))), cx, cy - 2, 42, ACCENT, 800);
         const who = [];
         if (net.real) who.push(net.real + ' player' + (net.real === 1 ? '' : 's'));
         if (net.cpu) who.push(net.cpu + ' computer rival' + (net.cpu === 1 ? '' : 's'));
-        text('Against ' + who.join(' + '), cx, H * 0.66 + 40, 16, INK, 600);
+        pill('Against ' + who.join(' + '), cx, cy + 58, 13, INK, 'rgba(255,255,255,0.92)');
       } else {
         pill(!match ? 'Tap to swim' : Online.enabled ? 'Tap to enter the lobby' : 'Tap to fight', cx, H * 0.66, 19, ACCENT);
-        text('Slip through the coral · grab pearls for +2', cx, H * 0.66 + 46, 13, INK, 500);
-        const nm = window.Pets.nextMilestone();
-        if (nm) text('Next reward: pass ' + nm[0] + ' obstacles · +' + nm[1] + ' pearls', cx, H * 0.66 + 70, 13, INK, 600);
-        if (best > 0) text('Best ' + best, cx, H * 0.66 + (nm ? 96 : 72), 15, INK, 700);
+        // next reward and best score as two chips side by side
+        const nm = window.Pets.nextMilestone(), chips = [];
+        if (nm) chips.push(['+' + nm[1] + ' pearls at ' + nm[0], pearlIcon]);
+        if (best > 0) chips.push(['Best ' + best, trophyIcon]);
+        const cy = H * 0.66 + 52, gap = 8;
+        let x = cx - (chips.reduce((a, [t, i]) => a + chip(t, 0, 0, i, false), 0) + gap * (chips.length - 1)) / 2;
+        for (const [t, i] of chips) x += chip(t, x, cy, i) + gap;
+        // how to play, only while the player is new
+        if (best < 10) text('Tap to rise · slip through the coral', cx, cy + (chips.length ? 34 : 0), 12, 'rgba(45,42,69,0.78)', 600);
       }
     } else {
       const t = Math.min(1, (time - deadAt) * 2.5);

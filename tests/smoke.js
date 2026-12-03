@@ -177,16 +177,21 @@ function check(cond, what) { if (!cond) throw new Error(what); }
     check(r.map, '"Map" should open the map');
   });
 
-  await step('Style Shop: buy, wear, not enough pearls', async () => {
+  await step('Style Shop: try on, buy, wear, not enough pearls', async () => {
     const r = await run(`Pets.addPearls(30); StyleShop.open(); // every hat costs 25 pearls or less
       const tiles = () => [...document.querySelectorAll('#style-hats .tile')];
-      const before = Pets.state.pearls; tiles()[1].click();
+      const buy = document.getElementById('style-buy');
+      const before = Pets.state.pearls; tiles()[1].click(); // a tap only tries it on
+      const tried = Pets.state.pearls === before && !(Pets.current().style || {}).hat && !buy.disabled;
+      buy.click();
       const bought = Pets.state.pearls < before && !!(Pets.current().style || {}).hat;
       Pets.state.pearls = 0; tiles()[tiles().length - 1].click();
-      const msg = document.getElementById('style-msg').textContent; StyleShop.close();
-      return { bought, msg, pearls: Pets.state.pearls };`);
-    check(r.bought, 'buying a hat should take pearls and put it on');
-    check(/more pearl/.test(r.msg) && r.pearls === 0, 'buying with no pearls should be refused');
+      const refused = buy.disabled && /more pearl/.test(buy.textContent); buy.click();
+      StyleShop.close();
+      return { tried, bought, refused, pearls: Pets.state.pearls };`);
+    check(r.tried, 'tapping a hat should try it on without taking pearls');
+    check(r.bought, 'Buy should take pearls and put the hat on');
+    check(r.refused && r.pearls === 0, 'buying with no pearls should be refused');
   });
 
   await step('Pet Nursery: hatch and switch pets', async () => {
@@ -223,7 +228,7 @@ function check(cond, what) { if (!cond) throw new Error(what); }
     check(r.body === 'map-open', 'returning player should land on the map only, got "' + r.body + '"');
   });
 
-  await step('online (local stand-in): friend room, chat, fight, back to lobby', async () => {
+  await step('online (local stand-in): friend room, paste code, chat and filter, fight, back to lobby', async () => {
     await run(`localStorage.removeItem('jd_localnet'); localStorage.jd_mode = 'duel';`);
     await go(base + '/__two.html');
     const r = await run(`
@@ -234,11 +239,29 @@ function check(cond, what) { if (!cond) throw new Error(what); }
       for (const w of [A, B]) { w.ReefMap.close(); w.__jelly.press(); }
       $(A, 'lobby-create').click();
       const code = (await __until(() => $(A, 'lobby-code-line').querySelector('b'))).textContent;
-      $(B, 'lobby-code').value = code; $(B, 'lobby-join').click();
+      { // paste the code the way a friend might: inside a message, letters spaced out
+        const dt = new B.DataTransfer(); dt.setData('text/plain', 'Room code ' + code.split('').join(' ') + ' join me!');
+        $(B, 'lobby-code').dispatchEvent(new B.ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+        if ($(B, 'lobby-code').value !== code) throw new Error('pasted code came out as ' + $(B, 'lobby-code').value);
+      }
+      $(B, 'lobby-join').click();
       await __until(() => $(A, 'lobby-players').children.length === 2);
       A.document.querySelectorAll('#lobby-phrases button')[0].click(); // chat is preset phrases: [0] is 'Hi!'
       await __until(() => /Hi!/.test($(B, 'lobby-chat').textContent));
-      $(A, 'lobby-ready').click(); $(B, 'lobby-ready').click();
+      // typed chat: rude words are starred out, contact details are not sent
+      $(B, 'lobby-say').value = 'call me 0917 123 4567'; $(B, 'lobby-send').click();
+      if (!/Not sent/.test($(B, 'lobby-safe').textContent)) throw new Error('a phone number was not blocked');
+      $(B, 'lobby-say').value = 'what the fuck, good luck'; $(B, 'lobby-send').click();
+      await __until(() => $(A, 'lobby-chat').textContent.includes('what the ****, good luck'));
+      if (/0917/.test($(A, 'lobby-chat').textContent)) throw new Error('a phone number reached the other player');
+      // The host (A) starts the fight, and only once B is ready.
+      const early = $(A, 'lobby-start').disabled && !$(A, 'lobby-start').classList.contains('hidden');
+      $(B, 'lobby-ready').click();
+      await __until(() => !$(A, 'lobby-start').disabled);
+      if (!early || !$(B, 'lobby-start').classList.contains('hidden')) throw new Error('only the host should have Start, and only once all are ready');
+      await new Promise((ok) => setTimeout(ok, 600));
+      if (A.__jelly.net.phase !== 'lobby') throw new Error('the fight should wait for the host');
+      $(A, 'lobby-start').click();
       await __until(() => A.__jelly.net && A.__jelly.net.phase === 'live' && B.__jelly.net.phase === 'live', 8000);
       __pilot(A, true);
       await __until(() => A.__jelly.match.over && B.__jelly.match.over, 30000);
@@ -253,6 +276,31 @@ function check(cond, what) { if (!cond) throw new Error(what); }
     check(r.ra.win !== r.rb.win || (r.ra.draw && r.rb.draw), 'both players should agree on the winner: ' + JSON.stringify([r.ra, r.rb]));
     check(/Hi!/.test(r.chat), 'chat should still be there after the fight');
     return 'room ' + r.code + ', A ' + (r.ra.win ? 'won' : 'lost');
+  });
+
+  await step('online (local stand-in): host removes a player, who cannot rejoin', async () => {
+    await run(`localStorage.removeItem('jd_localnet'); localStorage.jd_mode = 'duel';`);
+    await go(base + '/__two.html');
+    const r = await run(`
+      const [A, B] = ['A', 'B'].map((id) => document.getElementById(id).contentWindow);
+      await __until(() => A.__jelly && B.__jelly && A.Online.uid && B.Online.uid);
+      await A.Online.ready; await B.Online.ready;
+      const $ = (w, id) => w.document.getElementById(id);
+      for (const w of [A, B]) { w.ReefMap.close(); w.__jelly.press(); }
+      $(A, 'lobby-create').click();
+      const code = (await __until(() => $(A, 'lobby-code-line').querySelector('b'))).textContent;
+      $(B, 'lobby-code').value = code; $(B, 'lobby-join').click();
+      await __until(() => $(A, 'lobby-players').children.length === 2);
+      if (B.document.querySelector('.lobby-kick')) throw new Error('only the host gets Remove buttons');
+      A.document.querySelector('.lobby-kick').click();
+      await __until(() => /removed you/.test($(B, 'lobby-msg').textContent));
+      await __until(() => $(A, 'lobby-players').children.length === 1);
+      $(B, 'lobby-code').value = code; $(B, 'lobby-join').click();
+      await __until(() => /removed you/.test($(B, 'lobby-msg').textContent) && !$(B, 'lobby-pick').classList.contains('hidden'));
+      await new Promise((ok) => setTimeout(ok, 400));
+      return { left: $(A, 'lobby-players').children.length, msg: $(B, 'lobby-msg').textContent };`);
+    check(r.left === 1, 'the removed player should stay out of the room');
+    return r.msg;
   });
 
   await step('no uncaught errors', async () => {

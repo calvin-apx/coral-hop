@@ -154,6 +154,7 @@
   // ---------- collection screen ----------
   let viewing = 0, raf = 0;
   let peek = null; // a past form tapped in the evolution line, shown big (null: the current form)
+  let clueId = null; // a locked pet whose mystery clue is showing (null: show the About card instead)
 
   function renderButton() {
     $('pets-label').textContent = s.pearls;
@@ -169,7 +170,7 @@
       const pet = s.owned[sp.id];
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = 'tile' + (pet ? '' : ' locked') + (sp.id === s.selected ? ' selected' : '') + (sp.id === viewing ? ' viewing' : '');
+      b.className = 'tile' + (pet ? '' : ' locked') + (sp.id === s.selected ? ' selected' : '') + (sp.id === (clueId === null ? viewing : clueId) ? ' viewing' : '');
       const cv = document.createElement('canvas');
       b.append(cv);
       if (pet) { // an undiscovered pet is just its silhouette, no label
@@ -181,10 +182,15 @@
         q.className = 'q'; q.textContent = '?'; q.setAttribute('aria-hidden', 'true');
         b.append(q);
       }
-      b.setAttribute('aria-label', pet ? nameOf(sp.id, pet.stage) : 'Undiscovered pet');
+      b.setAttribute('aria-label', pet ? nameOf(sp.id, pet.stage) : 'Mystery pet, tap for a clue');
       b.addEventListener('click', () => {
-        if (!s.owned[sp.id]) { msg('Hatch an egg to discover this pet.'); return; }
-        viewing = sp.id; peek = null; msg(''); render();
+        msg('');
+        if (!s.owned[sp.id]) { // locked: show its mystery clue, right above the grid
+          clueId = sp.id; render();
+          $('pet-clue').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+          return;
+        }
+        viewing = sp.id; peek = null; clueId = null; render();
       });
       grid.append(b);
       C.renderTo(cv, sp, pet ? pet.stage : 0, { size: 64, fit: true, pad: pet ? 0.06 : 0.12, silhouette: !pet, mark: false, style: pet && pet.style });
@@ -221,7 +227,8 @@
       if (unknown) slot.setAttribute('aria-label', 'Next form: still a mystery');
       slot.append(cv, label);
       line.append(slot);
-      C.renderTo(cv, sp, st, { size: 52, silhouette: unknown, style: st === pet.stage ? pet.style : null }); // the current form wears its Style Shop look
+      const look = st === pet.stage ? pet.style : null;
+      C.renderTo(cv, sp, st, { size: 52, silhouette: unknown, style: look, zoom: C.fitZoom(sp, st, { style: look, fill: 0.8 }) }); // the current form wears its Style Shop look
       if (st <= pet.stage && st < last) { const arrow = document.createElement('i'); arrow.textContent = '›'; line.append(arrow); }
     }
     line.scrollLeft = line.scrollWidth;
@@ -237,8 +244,22 @@
     egg.classList.toggle('hidden', !left);
     $('pets-done').classList.toggle('hidden', !!left);
     egg.disabled = !left || s.pearls < eggCost();
-    egg.textContent = `Hatch a mystery egg · ${eggCost()} pearls`;
+    egg.textContent = s.pearls < eggCost() ? `Collect ${eggCost()} pearls to hatch an egg` : `Hatch a mystery egg · ${eggCost()} pearls`;
     $('pets-count').textContent = `${C.SPECIES.length - left} / ${C.SPECIES.length} discovered · ${s.pearls} pearls`;
+
+    // About the pet you're looking at; or, after tapping a locked one, its mystery clue.
+    const all = window.PetInfo || {}, info = all[sp.type], clue = clueId !== null && all[species(clueId).type];
+    $('pet-about').classList.toggle('hidden', !info || !!clue);
+    $('pet-clue').classList.toggle('hidden', !clue);
+    if (clue) $('pet-clue-text').textContent = '"' + clue.clue + '"';
+    if (info) {
+      $('pet-about-title').textContent = 'About the ' + sp.label.toLowerCase();
+      $('pet-home').textContent = info.home;
+      $('pet-food').textContent = info.food;
+      const ul = $('pet-facts');
+      ul.textContent = '';
+      for (const fact of info.facts) { const li = document.createElement('li'); li.textContent = fact; ul.append(li); }
+    }
   }
 
   function render() { renderGrid(); renderDetail(); renderButton(); }
@@ -247,12 +268,13 @@
   function animate(now) {
     const pet = s.owned[viewing];
     const st = peek === null ? pet.stage : peek; // a past form is shown plain, without its Style Shop look
-    C.renderTo($('pet-big'), species(viewing), st, { size: 132, t: now / 1000, style: st === pet.stage ? pet.style : null });
+    const sp = species(viewing), look = st === pet.stage ? pet.style : null;
+    C.renderTo($('pet-big'), sp, st, { size: 132, t: now / 1000, style: look, zoom: C.fitZoom(sp, st, { style: look, fill: 0.58 }) });
     raf = requestAnimationFrame(animate);
   }
 
   function open() {
-    viewing = s.selected; peek = null; msg('');
+    viewing = s.selected; peek = null; clueId = null; msg('');
     document.body.classList.add('pets-open');
     render();
     cancelAnimationFrame(raf); raf = requestAnimationFrame(animate);
@@ -299,7 +321,8 @@
           : ev.to >= sp.stages - 1 ? `${sp.top} · its final form` : `${stageName(sp, ev.to)} · it has more growing to do`;
         $('evo-ok').classList.remove('hidden');
       }
-      C.renderTo(cv, sp, revealed ? ev.to : ev.from, { size: 180, t: now / 1000, style: s.owned[ev.id].style });
+      const est = revealed ? ev.to : ev.from, elook = s.owned[ev.id].style;
+      C.renderTo(cv, sp, est, { size: 180, t: now / 1000, style: elook, zoom: C.fitZoom(sp, est, { style: elook, fill: 0.56 }) });
       evoRaf = requestAnimationFrame(tick);
     };
     cancelAnimationFrame(evoRaf); evoRaf = requestAnimationFrame(tick);
@@ -378,8 +401,9 @@
       cv.classList.remove('hidden'); cv.classList.add('pop');
       btn.classList.add('hidden'); $('egg-ok').classList.remove('hidden');
       $('egg-title').textContent = 'It\'s ' + nameOf(id, 0) + '!';
-      $('egg-sub').textContent = 'A ' + species(id).label.toLowerCase() + ' · your very first pet. Swim well together and it will evolve.';
-      const tick = (now) => { C.renderTo(cv, species(id), 0, { size: 180, t: now / 1000 }); eggRaf = requestAnimationFrame(tick); };
+      const label = species(id).label.toLowerCase(), info = (window.PetInfo || {})[species(id).type];
+      $('egg-sub').textContent = (/^[aeiou]/.test(label) ? 'An ' : 'A ') + label + ' · your very first pet.' + (info ? ' Fun fact: ' + info.facts[0] : ' Swim well together and it will evolve.');
+      const tick = (now) => { C.renderTo(cv, species(id), 0, { size: 180, t: now / 1000, zoom: C.fitZoom(species(id), 0, { fill: 0.56 }) }); eggRaf = requestAnimationFrame(tick); };
       eggRaf = requestAnimationFrame(tick);
     };
     if (eggVideo) playEggHatch(reveal); else setTimeout(reveal, 1100);
@@ -402,7 +426,7 @@
   $('pet-hatch').addEventListener('click', () => {
     const id = hatch();
     if (id === null) return;
-    viewing = id; peek = null;
+    viewing = id; peek = null; clueId = null;
     render();
     msg(`The egg hatched… it's ${nameOf(id, 0)}!`);
     $('pets-panel').scrollTop = 0;
