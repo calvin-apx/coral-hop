@@ -35,7 +35,9 @@
   }
   const nextMilestone = () => MILESTONES.find(([at]) => !(s.milestones || {})[at]) || null;
 
-  function eggCost() { return 20 + 10 * (Object.keys(s.owned).length - 1); }
+  // Egg prices climb faster as the collection grows, so collecting all 30 pets takes
+  // about 6 months of ~20 minutes a day (pet #2 costs 20, #11 167, #30 849).
+  function eggCost() { const n = Object.keys(s.owned).length - 1; return 20 + 10 * n + Math.round(0.7 * n * n); }
 
   // What it takes to evolve *from* a given form (0-based) to the next. A staged
   // pet has three steps and then is done (null): its top form (Royal, Crown) is the goal.

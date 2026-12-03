@@ -129,9 +129,9 @@
   // now; each bot below is the seam where a real player's inputs will plug in.
   const MODES = {
     solo: { label: 'Solo swim', blurb: 'a reef adventure' },
-    duel: { label: '1 vs 1', blurb: '1 vs 1 · last pet swimming wins', online: '1 vs 1 · highest score wins', rivals: 1, allies: 0, bonus: 3 },
-    team: { label: 'Team fight', blurb: 'Team fight · 3 vs 3 · best total wins', rivals: 3, allies: 2, bonus: 5 },
-    death: { label: 'Survival', blurb: 'Survival · 8 pets · 1 survivor', online: 'Survival · up to 8 · highest score wins', rivals: 7, allies: 0, bonus: 8 },
+    duel: { label: '1 vs 1', blurb: '1 vs 1 · last pet swimming wins', online: '1 vs 1 · highest score wins', rivals: 1, allies: 0, bonus: 1 },
+    team: { label: 'Team fight', blurb: 'Team fight · 3 vs 3 · best total wins', rivals: 3, allies: 2, bonus: 2 },
+    death: { label: 'Survival', blurb: 'Survival · 8 pets · 1 survivor', online: 'Survival · up to 8 · highest score wins', rivals: 7, allies: 0, bonus: 3 },
   };
   const BOT_NAMES = ['Mako', 'Rin', 'Tide', 'Juno', 'Kai', 'Nori', 'Sol', 'Reef', 'Ola', 'Zed', 'Miso', 'Bex', 'Tavi', 'Lumi', 'Oki', 'Dune'];
   const FIGHT_SCALE = 1;
@@ -147,7 +147,7 @@
   // least BONUS_MIN_SCORE in it, and only BONUS_PER_DAY wins pay each day.
   // A fight ends the moment the last rival crashes, often early, so the bar is low
   // (it was 10, and most fairly won duels paid nothing); the daily limit stops farming.
-  const BONUS_MIN_SCORE = 5, BONUS_PER_DAY = 5;
+  const BONUS_MIN_SCORE = 5, BONUS_PER_DAY = 5; // with bonuses of 1-3, fights pay 15 pearls a day at most
   function today() { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
   function paidToday() { return fights.day === today() ? (fights.paid || 0) : 0; }
   try {

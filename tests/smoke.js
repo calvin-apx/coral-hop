@@ -188,7 +188,7 @@ function check(cond, what) { if (!cond) throw new Error(what); }
 
   await step('Style Shop: try on, buy, wear, not enough pearls', async () => {
     const r = await run(`Pets.state.items = {}; Pets.state.owned[Pets.state.selected].style = {}; Pets.state.pearls = 0;
-      Pets.addPearls(30); StyleShop.open(); // every hat costs 25 pearls or less
+      Pets.addPearls(60); StyleShop.open(); // every hat costs 50 pearls or less
       const tiles = () => [...document.querySelectorAll('#style-hats .tile')];
       const eyeTiles = () => [...document.querySelectorAll('#style-eyes .tile')];
       const buy = document.getElementById('style-buy'), msg = () => document.getElementById('style-msg').textContent;
