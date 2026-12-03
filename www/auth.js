@@ -72,19 +72,16 @@
     old.replaceWith(el);
   }
 
+  // The sign-in sheet. Signed in, the account lives in Shell House (the Profile tab) instead.
   function open() {
-    const signedIn = session && session.mode === 'user';
-    $('auth-signin').classList.toggle('hidden', signedIn);
-    $('auth-profile').classList.toggle('hidden', !signedIn);
-    if (signedIn) {
-      $('profile-name').textContent = session.name;
-      const via = PROVIDER_NAMES[session.provider] || 'your account';
-      $('profile-detail').textContent = (session.email ? session.email + ' · ' : '') + 'Signed in with ' + via;
-    }
+    if (session && session.mode === 'user') { if (window.ReefMap) window.ReefMap.show('profile'); return; }
     msg('');
     document.body.classList.add('auth-open');
   }
-  function close() { document.body.classList.remove('auth-open'); }
+  function close() {
+    document.body.classList.remove('auth-open');
+    if (window.ReefMap) window.ReefMap.render(); // Shell House shows the new account state
+  }
 
   // Offer sign-in to a player who has no session yet, but only after they have
   // swum once, and never on top of the egg or another screen.
@@ -147,7 +144,8 @@
     } catch (e) { console.warn('[auth] sign-out failed:', e); }
     busy(false);
     session = null;
-    save(); renderChip(); open();
+    save(); renderChip();
+    if (window.ReefMap) window.ReefMap.render();
   }
 
   // Trust the native layer over our cached copy: the account may have been
@@ -177,8 +175,6 @@
   $('btn-facebook').addEventListener('click', () => signIn('facebook.com'));
   $('btn-apple').addEventListener('click', () => signIn('apple.com'));
   $('btn-guest').addEventListener('click', playAsGuest);
-  $('btn-close').addEventListener('click', close);
-  $('btn-signout').addEventListener('click', signOut);
   $('account').addEventListener('click', open);
   // Keep taps on the sheet from reaching the game underneath.
   $('auth').addEventListener('pointerdown', (e) => e.stopPropagation());
@@ -203,6 +199,6 @@
   window.JellyAuth = {
     get session() { return session; },
     get isOpen() { return document.body.classList.contains('auth-open'); },
-    open, close, maybeAsk,
+    open, close, maybeAsk, signOut,
   };
 })();

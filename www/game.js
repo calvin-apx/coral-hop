@@ -1324,7 +1324,7 @@
   // The result card's buttons. "Map" leaves an online room too (reset does that).
   $('res-again').addEventListener('click', () => { if (resultReady()) { audio(); again(true); } });
   $('res-map').addEventListener('click', () => { if (resultReady()) { reset(); window.ReefMap.open(); } });
-  window.Game = { setMode, lobby, get mode() { return mode; }, get fights() { return fights; } };
+  window.Game = { setMode, lobby, newNickname, get nickname() { return playerName(); }, get mode() { return mode; }, get fights() { return fights; } };
 
   // Once we know real-player fights are on, clear the computer rivals off the start screen.
   Online.ready.then((on) => { if (on && state === READY && !net) reset(); renderFightMenu(); });

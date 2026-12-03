@@ -3,9 +3,12 @@
  * Only the places you play are on the map: Sunny Reef, Duel Rock, The Abyss and
  * Friends Cove (locked), in a loose zigzag that fits on one screen. Tapping a
  * place selects it (a ring, your pet glides over); the start button under the
- * map, or a second tap on the place, goes there. The Pet Nursery, Style Shop
- * and Shell House are reached from the tab bar at the bottom, as sheets over
- * the map; closing a sheet comes back here.
+ * map, or a second tap on the place, goes there.
+ *
+ * This is also the app shell: one centred column with a shared header (title
+ * and the one pearl pill) and a tab bar. The tab bar switches the whole screen
+ * between Map, Pet Nursery, Style Shop and Shell House; each keeps its own
+ * state (pet, category, scroll) while you are on another tab.
  */
 (() => {
   'use strict';
@@ -13,9 +16,13 @@
 
   const SPOTS = [
     { go: 'solo', name: 'Sunny Reef', cta: 'Swim at Sunny Reef', face: '#ffd6e7', art:
-      '<rect x="-31" y="-30" width="18" height="48" rx="9" fill="#d86fd0"/><circle cx="-22" cy="-30" r="12" fill="#ff9fe0"/><circle cx="-31" cy="-22" r="7" fill="#f08ad8"/>' +
-      '<rect x="13" y="-14" width="18" height="32" rx="9" fill="#e0664c"/><circle cx="22" cy="-14" r="12" fill="#ffb59f"/><circle cx="31" cy="-7" r="7" fill="#ff8a70"/>' +
-      '<circle cx="0" cy="-10" r="6" fill="#fff7d6"/><circle cx="-2" cy="-12" r="2" fill="#fff"/>' },
+      // two branching corals, drawn like the reef in the game: a rounded trunk, arms that turn upward, round tips
+      '<g fill="#ff7fa8"><rect x="-27" y="-24" width="12" height="42" rx="6"/><rect x="-37" y="-6" width="16" height="8" rx="4"/><rect x="-39" y="-22" width="8" height="22" rx="4"/>' +
+      '<rect x="-19" y="-14" width="14" height="8" rx="4"/><rect x="-11" y="-30" width="8" height="22" rx="4"/></g>' +
+      '<g fill="#ffc2d6"><circle cx="-21" cy="-25" r="6.5"/><circle cx="-35" cy="-23" r="5.5"/><circle cx="-7" cy="-31" r="5.5"/></g>' +
+      '<g fill="#ff9a62"><rect x="13" y="-10" width="12" height="28" rx="6"/><rect x="21" y="2" width="15" height="8" rx="4"/><rect x="29" y="-12" width="8" height="20" rx="4"/>' +
+      '<rect x="5" y="6" width="12" height="7" rx="3.5"/><rect x="5" y="-6" width="7" height="16" rx="3.5"/></g>' +
+      '<g fill="#ffd2b8"><circle cx="19" cy="-11" r="6.5"/><circle cx="33" cy="-13" r="5.5"/><circle cx="8.5" cy="-7" r="4.5"/></g>' },
     { go: 'duel', name: 'Duel Rock', cta: 'Duel at Duel Rock', face: '#d9ecff', art:
       '<path d="M-36 18 Q-32 -12 -8 -17 Q22 -22 36 18Z" fill="#5d7f95"/><path d="M-22 4 Q-14 -10 2 -12" stroke="#8fb0c4" stroke-width="4" fill="none" stroke-linecap="round"/>' +
       '<path d="M-10 -14 L-20 -42" stroke="#fff" stroke-width="3" stroke-linecap="round"/><path d="M-20 -42 L-38 -35 L-17 -30Z" fill="#7fe3ff"/>' +
@@ -23,7 +30,7 @@
     { go: 'death', name: 'The Abyss', cta: 'Dive into The Abyss', face: '#e3dcff', art:
       '<path d="M-40 18 Q-42 -36 0 -38 Q42 -36 40 18Z" fill="#2c3e55"/><path d="M-30 -8 Q-22 -28 -4 -31" stroke="#4a6585" stroke-width="4" fill="none" stroke-linecap="round"/>' +
       '<path d="M-22 18 Q-22 -16 0 -16 Q22 -16 22 18Z" fill="#04121d"/>' +
-      '<circle cx="-8" cy="-2" r="3.5" fill="#ff5a5a"/><circle cx="8" cy="-2" r="3.5" fill="#ff5a5a"/>' +
+      '<circle cx="-8" cy="-2" r="3.5" fill="#ffc94a"/><circle cx="8" cy="-2" r="3.5" fill="#ffc94a"/>' +
       '<path d="M-14 -13 l4 8 l4 -9 M2 -14 l4 9 l4 -8" stroke="#2c3e55" stroke-width="3" fill="none" stroke-linejoin="round"/>' },
     { go: 'soon', name: 'Friends Cove', face: '#e8ecf2', art:
       '<path d="M-34 18 Q-36 -6 -14 -10 Q-4 -24 12 -14 Q34 -12 34 18Z" fill="#9fb0bf"/>' +
@@ -31,12 +38,15 @@
       '<text x="0" y="-28.5" font-size="13" font-weight="800" text-anchor="middle" fill="#f3efe9">?</text>' },
   ];
   const GAME = { solo: 1, duel: 1, death: 1 };
-  const DISC = 76, BLOCK = 132; // a place: the 76px disc, its name capsule and caption
+  const DISC = 84, BLOCK = 140; // a place: the 84px disc, its name capsule and caption
   const PET = 60;               // the pet beside the selected place
   const reduce = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
 
-  let selected = 'solo', laid = [];
+  let selected = 'solo', laid = [], tab = 'map';
+  const TITLES = { map: 'Jelly Drift', nursery: 'Pet Nursery', shop: 'Style Shop', profile: 'Shell House' };
+  const SCROLLER = { nursery: 'pets-scroll', shop: 'style-scroll', profile: 'profile-scroll' };
+  const scrolled = {}; // each tab's scroll position, kept while you are on another tab
 
   function build() {
     const field = $('map-field');
@@ -52,13 +62,19 @@
       b.addEventListener('click', () => tap(p.go));
       field.insertBefore(b, $('map-pet-spot'));
     });
-    $('map-pet-spot').addEventListener('click', () => window.Pets.open()); // the pet's own page in the Nursery
+    $('map-pet-spot').addEventListener('click', () => show('nursery', { pet: window.Pets.selected })); // the pet's own page in the Nursery
     $('map-go').addEventListener('click', () => enter(selected));
     // the "coming soon" line clears on the next tap anywhere else
     $('map').addEventListener('pointerdown', (e) => { if (!e.target.closest('.spot.soon')) note(''); }, true);
     // tab bar
-    for (const t of document.querySelectorAll('#tabbar button')) t.addEventListener('click', () => openTab(t.dataset.tab));
-    new MutationObserver(syncTabs).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    for (const t of document.querySelectorAll('#tabbar button')) t.addEventListener('click', () => show(t.dataset.tab));
+    // Shell House
+    $('prof-signin').addEventListener('click', () => window.JellyAuth.open());
+    $('prof-rename').addEventListener('click', () => { window.Game.newNickname(); renderProfile(); });
+    $('prof-signout').addEventListener('click', () => document.body.classList.add('confirm-open'));
+    $('confirm-cancel').addEventListener('click', () => document.body.classList.remove('confirm-open'));
+    $('confirm-ok').addEventListener('click', () => { document.body.classList.remove('confirm-open'); window.JellyAuth.signOut(); });
+    $('confirm').addEventListener('pointerdown', (e) => e.stopPropagation());
     window.addEventListener('resize', layout);
     // the build number is for debugging only
     if (/[?&]debug\b/.test(location.search)) $('map-build').textContent = 'build ' + (window.JELLY_VERSION || '?');
@@ -69,7 +85,7 @@
     const field = $('map-field'), w = field.clientWidth, h = field.clientHeight;
     if (!w || !h) return;
     const dx = Math.min(84, w * 0.22);
-    const step = Math.max(64, Math.min(132, (h - BLOCK) / (SPOTS.length - 1)));
+    const step = Math.max(64, Math.min(170, (h - BLOCK) / (SPOTS.length - 1))); // evenly spread over the space
     const top = Math.max(0, (h - (step * (SPOTS.length - 1) + BLOCK)) / 2) + DISC / 2;
     laid = SPOTS.map((p, i) => ({ x: w / 2 + (i % 2 ? dx : -dx), y: top + i * step }));
     document.querySelectorAll('#map .spot').forEach((b, i) => { b.style.left = laid[i].x + 'px'; b.style.top = laid[i].y + 'px'; });
@@ -113,6 +129,27 @@
     const dot = window.StyleShop && window.StyleShop.newlyAffordable && window.StyleShop.newlyAffordable();
     $('tab-shop-dot').classList.toggle('hidden', !dot);
     $('tab-shop').setAttribute('aria-label', 'Shop' + (dot ? ', something new you can afford' : ''));
+    if (tab === 'profile') renderProfile();
+  }
+
+  // ---------- Shell House ----------
+  function renderProfile() {
+    const P = window.Pets, C = window.Creatures, auth = window.JellyAuth && window.JellyAuth.session;
+    const pet = P.current();
+    C.renderTo($('prof-pet'), pet.sp, pet.stage, { size: 110, style: pet.style, zoom: C.fitZoom(pet.sp, pet.stage, { style: pet.style, fill: 0.62 }) });
+    $('prof-nick').textContent = window.Game.nickname;
+    $('prof-with').textContent = 'Swimming with ' + P.nameOf(P.selected);
+    let best = 0;
+    try { best = parseInt(localStorage.getItem('jd_best') || '0', 10) || 0; } catch (e) {}
+    const f = window.Game.fights || {};
+    $('stat-best').textContent = best.toLocaleString('en-US');
+    $('stat-wins').textContent = ((f.duel || 0) + (f.team || 0) + (f.death || 0)).toLocaleString('en-US');
+    $('stat-pets').textContent = Object.keys(P.state.owned).length + ' of ' + C.SPECIES.length;
+    const signedIn = !!(auth && auth.mode === 'user');
+    $('prof-acct').classList.toggle('hidden', !signedIn);
+    $('prof-signin').classList.toggle('hidden', signedIn);
+    $('prof-out-card').classList.toggle('hidden', !signedIn);
+    if (signedIn) $('prof-via').textContent = 'Signed in with ' + ({ 'google.com': 'Google', 'facebook.com': 'Facebook', 'apple.com': 'Apple' }[auth.provider] || 'your account');
   }
 
   function note(text) { $('map-note').textContent = text; }
@@ -131,21 +168,27 @@
   }
 
   // ---------- tab bar: Map, Nursery, Shop, Profile ----------
-  // The three non-map tabs open their screen as a sheet over the map; its Done
-  // (or Shell House's own close) brings you back here, to the Map tab.
-  function openTab(tab) {
-    if (tab === 'nursery') window.Pets.open();
-    else if (tab === 'shop') window.StyleShop.open();
-    else if (tab === 'profile') window.JellyAuth.open();
-    syncTabs();
+  // A tab replaces the whole screen above the tab bar. opts.pet: open the
+  // Nursery on that pet, or dress that pet in the Shop.
+  function show(next, opts) {
+    opts = opts || {};
+    if (!document.body.classList.contains('map-open')) open();
+    if (SCROLLER[tab]) scrolled[tab] = $(SCROLLER[tab]).scrollTop;
+    const was = tab;
+    tab = TITLES[next] ? next : 'map';
+    if (was === 'shop' && tab !== 'shop') window.StyleShop.close(); // leaving takes off anything tried but not bought
+    if (was === 'nursery' && tab !== 'nursery') window.Pets.close();
+    $('map').dataset.tab = tab;
+    $('app-title').textContent = TITLES[tab];
+    $('app-sub').classList.toggle('hidden', tab !== 'map');
+    for (const t of document.querySelectorAll('#tabbar button')) t.setAttribute('aria-selected', String(t.dataset.tab === tab));
+    if (tab === 'nursery') window.Pets.open(opts.pet);
+    if (tab === 'shop') window.StyleShop.open(opts.pet);
+    if (tab === 'map') { layout(); placePet(false); }
+    render();
+    // back where you were on this tab, unless something new was asked for
+    if (SCROLLER[tab]) $(SCROLLER[tab]).scrollTop = opts.pet != null && tab !== was ? 0 : (scrolled[tab] || 0);
   }
-  function syncTabs() {
-    const c = document.body.classList;
-    const on = c.contains('pets-open') ? 'nursery' : c.contains('style-open') ? 'shop' : c.contains('auth-open') ? 'profile' : 'map';
-    for (const t of document.querySelectorAll('#tabbar button')) t.setAttribute('aria-selected', String(t.dataset.tab === on));
-    if (on === 'map' && c.contains('map-open')) render(); // pearls and badges may have changed on the sheet
-  }
-
   let raf = 0, zoomKey = '', zoom = 1;
   function animate(now) {
     const pet = window.Pets.current(), C = window.Creatures;
@@ -174,7 +217,8 @@
     selected = GAME[window.Game.mode] ? window.Game.mode : 'solo';
     note('');
     document.body.classList.add('map-open');
-    layout(); render(); syncTabs();
+    if (tab !== 'map') show('map');
+    layout(); render();
     const field = $('map-field');
     field.classList.remove('enter'); void field.offsetWidth; field.classList.add('enter');
     cancelAnimationFrame(raf); raf = requestAnimationFrame(animate);
@@ -182,6 +226,11 @@
     if (window.JellyAuth) window.JellyAuth.maybeAsk();
   }
   function close() {
+    if (tab === 'shop') window.StyleShop.close();
+    if (tab === 'nursery') window.Pets.close();
+    tab = 'map'; $('map').dataset.tab = 'map';
+    $('app-title').textContent = TITLES.map; $('app-sub').classList.remove('hidden');
+    for (const t of document.querySelectorAll('#tabbar button')) t.setAttribute('aria-selected', String(t.dataset.tab === 'map'));
     document.body.classList.remove('map-open');
     cancelAnimationFrame(raf);
   }
@@ -202,6 +251,6 @@
   build();
   bubbles();
 
-  window.ReefMap = { open, close, render, checkForUpdate, get selected() { return selected; } };
+  window.ReefMap = { open, close, render, show, checkForUpdate, get selected() { return selected; }, get tab() { return tab; } };
   open();
 })();

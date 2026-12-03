@@ -137,16 +137,17 @@
   #map-head .pearl-pill { flex: none; }
   /* the places */
   #map-field { position: relative; z-index: 1; flex: 1; min-height: 0; width: 100%; max-width: 480px; margin: 0 auto; }
-  .spot { position: absolute; width: 150px; margin-left: -75px; margin-top: -38px; padding: 0; border: 0; background: none;
+  .spot { position: absolute; width: 150px; margin-left: -75px; margin-top: -42px; padding: 0; border: 0; background: none;
     display: flex; flex-direction: column; align-items: center; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-  .spot .disc { position: relative; display: grid; place-items: center; width: 76px; height: 76px; border-radius: 50%; background: var(--face); }
-  .spot .disc svg { width: 58px; height: 58px; }
+  .spot .disc { position: relative; display: grid; place-items: center; width: 84px; height: 84px; border-radius: 50%; background: var(--face); }
+  .spot .disc svg { width: 64px; height: 64px; }
   .spot.on .disc { outline: 3px solid var(--accent); outline-offset: 3px; }
   .spot:focus-visible { outline: none; }
   .spot:focus-visible .disc { outline: 3px solid var(--accent-ink); outline-offset: 6px; }
   .spot .nm { margin-top: 10px; padding: 3px 12px; border-radius: 999px; background: #fff; font-size: 14px; font-weight: 500; line-height: 1.3; color: #12304a; white-space: nowrap; }
   .spot.on .nm { background: var(--accent); color: #fff; }
   .spot .sb { margin-top: 3px; font-size: 12px; font-weight: 400; color: #12304a; white-space: nowrap; }
+  .spot.on .sb { font-weight: 500; }
   .spot.soon { cursor: default; }
   .spot.soon .disc { background: #e3e7ed; }
   .spot.soon .disc svg { opacity: 0.5; filter: grayscale(1); }
@@ -162,7 +163,8 @@
   #map-pet { display: block; width: 60px; height: 60px; animation: map-bob 2.6s ease-in-out infinite alternate; }
   @keyframes map-bob { from { transform: translateY(-4px); } to { transform: translateY(4px); } }
   /* the one start button, and the line for Friends Cove */
-  #map-foot { position: relative; z-index: 1; flex: none; display: flex; flex-direction: column; align-items: center; padding: 0 16px 14px; }
+  /* the start button stays clear of the sand (its crest is 38px above the tab bar) with room to spare */
+  #map-foot { position: relative; z-index: 1; flex: none; display: flex; flex-direction: column; align-items: center; padding: 0 16px 46px; }
   #map-note { min-height: 20px; margin: 0 0 6px; font-size: 14px; color: #12304a; text-align: center; }
   #map-go { width: min(240px, 100%); height: 52px; margin: 0; padding: 0 20px; border: 0; border-radius: 26px; background: var(--accent); color: #fff;
     font: inherit; font-size: 17px; font-weight: 600; cursor: pointer; white-space: nowrap; }
@@ -335,7 +337,7 @@
   .mini { border-radius: 12px; background: var(--accent); color: #fff; font-weight: 600; font-size: 15px; }
 
   /* the sign-in sheet */
-  #auth { background: rgba(0, 0, 0, 0.35); }
+  #auth { background: rgba(0, 0, 0, 0.35); backdrop-filter: none; -webkit-backdrop-filter: none; }
   .sheet { border-top: 0; border-radius: 26px 26px 0 0; background: var(--card); color: var(--ink); box-shadow: 0 -8px 30px rgba(80, 70, 140, 0.2); }
   .sheet h1 { font-size: 22px; font-weight: 700; color: var(--ink); }
   .sheet p { color: var(--muted); }
@@ -713,6 +715,72 @@
   #pets .row .ico.crown { color: #e9a23b; }
   #pets #grow-done { font-size: 15px; }
   #pets #row-done { cursor: pointer; }
+
+  /* ---------- app shell: one centred column (no wider than a large phone) holding the
+     header, the screen for the chosen tab, and the tab bar. Tabs switch whole screens:
+     nothing is dimmed, blurred or slid up as a sheet. Plain colour outside the column. ---------- */
+  #map { background: #e8e4f3; }
+  #map-box { max-width: 430px; margin: 0 auto; background: var(--bg); }
+  #map[data-tab="map"] #map-box { background: linear-gradient(#e3f6fc 0%, #bfe9f7 35%, #9edcf2 75%, #8ad4ef 100%); }
+  #map:not([data-tab="map"]) #map-deco, #map:not([data-tab="map"]) #map-floor,
+  #map:not([data-tab="map"]) #map-field, #map:not([data-tab="map"]) #map-foot { display: none; }
+  /* one header on every tab: title top left, the one pearl pill top right, both in the same place */
+  #map-head { max-width: none; align-items: flex-start; padding: calc(env(safe-area-inset-top, 0px) + 14px) 16px 10px; }
+  #map-head h1 { font-size: 26px; line-height: 32px; font-weight: 500; color: #12304a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #map-head p { color: #12304a; }
+  #map-head .pearl-pill { margin-top: 0; }
+  #map-field { max-width: none; }
+  #map-floor .weed.l { left: 6px; }
+  #map-floor .weed.r { right: 6px; }
+  #tabbar button { font-size: 11px; }
+  /* the three screens that live in the column */
+  #map-box > .screen { position: relative; inset: auto; z-index: 1; display: none; flex: 1 1 0; min-height: 0; flex-direction: column; justify-content: flex-start; background: none; }
+  #map[data-tab="nursery"] #pets, #map[data-tab="shop"] #style, #map[data-tab="profile"] #profile { display: flex; }
+  #map-box #pets-panel, #map-box #style-panel { flex: 1 1 0; width: 100%; height: auto; max-height: none; min-height: 0; border-radius: 0; background: none; padding: 0; }
+  #map-box #pets-seg { margin: 0 16px 8px; }
+  #map-box #pets-scroll { padding-bottom: 24px; }
+  #map-box #pet-sub { border-radius: 0; }
+  #map-box #pet-sub .sub-scroll { padding-bottom: 24px; }
+  #map-box #style-scroll { padding-top: 0; }
+  #map-box #style-bar { padding-bottom: 10px; } /* sits right on the tab bar, which keeps the safe area */
+  /* Style Shop: a bigger preview, item art straight on the white tile */
+  #map-box #style-stage, #map-box #style-big { width: 150px; height: 150px; }
+  #map-box #style .tile canvas { width: 52px; height: 52px; border-radius: 0; background: none; }
+
+  /* Shell House */
+  #profile-scroll { flex: 1 1 0; min-height: 0; overflow-y: auto; touch-action: pan-y; -webkit-overflow-scrolling: touch; padding: 4px 16px 24px; }
+  #prof-hero { display: flex; flex-direction: column; align-items: center; margin: 0 0 18px; text-align: center; }
+  .prof-ring { display: block; width: 110px; height: 110px; border-radius: 50%; background: var(--sky-soft); overflow: hidden; }
+  #prof-pet { display: block; width: 110px; height: 110px; }
+  #prof-nick { margin: 10px 0 2px; font-size: 18px; font-weight: 500; color: var(--ink); }
+  #profile .cap { margin: 0; font-size: 13px; line-height: 1.35; color: var(--muted); }
+  .prof-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .stat { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 4px; border-radius: 14px; background: var(--card); }
+  .stat b { font-size: 22px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .stat span { font-size: 13px; color: var(--muted); }
+  #profile .sec { margin: 22px 4px 8px; font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--muted); }
+  #profile .group { margin: 0 0 16px; border-radius: 14px; background: var(--card); overflow: hidden; }
+  #profile .row { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 50px; box-sizing: border-box; padding: 10px 14px;
+    border: 0; background: none; font: inherit; font-size: 17px; color: var(--ink); text-align: left; }
+  #profile button.row { cursor: pointer; }
+  #profile button.row:active { background: #f1eefb; }
+  #profile .row + .row::before { content: ''; position: absolute; top: 0; left: 50px; right: 0; height: 1px; background: var(--line); }
+  #profile .row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+  #profile .row .ico { flex: none; width: 24px; height: 24px; color: var(--accent-ink); }
+  #profile .chev { flex: none; width: 16px; height: 16px; color: #a39dbd; }
+  #profile .row.out { justify-content: center; color: var(--bad-ink); text-align: center; }
+  #profile .hidden { display: none !important; }
+
+  /* an iOS alert: asks before something can't be taken back */
+  body.map-open #topbar { visibility: hidden; } /* the game's own pearl pill: one pill on screen at a time */
+  #confirm { position: fixed; inset: 0; z-index: 12; display: none; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.3); }
+  body.confirm-open #confirm { display: flex; }
+  .alert { width: 270px; border-radius: 14px; background: var(--card); text-align: center; overflow: hidden; }
+  .alert h2 { margin: 0; padding: 20px 16px 18px; font-size: 17px; font-weight: 600; color: var(--ink); }
+  .alert-btns { display: flex; border-top: 1px solid var(--line); }
+  .alert-btns button { flex: 1; min-height: 44px; border: 0; background: none; font: inherit; font-size: 17px; color: var(--accent-ink); cursor: pointer; }
+  .alert-btns button + button { border-left: 1px solid var(--line); }
+  #confirm-ok { color: var(--bad-ink); font-weight: 600; }
 </style>
 </head>
 <body>
@@ -803,7 +871,7 @@
   </div>
 </div>
 
-<div id="map" role="dialog" aria-modal="true" aria-label="Reef map">
+<div id="map" data-tab="map" aria-label="Jelly Drift">
   <div id="map-box">
     <div id="map-deco" aria-hidden="true"></div>
     <div id="map-floor" aria-hidden="true">
@@ -812,8 +880,8 @@
       <svg class="sand" viewBox="0 0 480 40" preserveAspectRatio="none"><path d="M0 40 L0 18 Q80 6 160 14 Q260 26 340 12 Q420 2 480 14 L480 40Z" fill="#f5dfa6"/></svg>
     </div>
     <header id="map-head">
-      <div class="grow"><h1>Jelly Drift</h1><p>Where to today?</p></div>
-      <div class="pearl-pill"><i class="pearl-ico" aria-hidden="true"></i><span id="map-pearls">0</span><span class="sr"> pearls</span></div>
+      <div class="grow"><h1 id="app-title">Jelly Drift</h1><p id="app-sub">Where to today?</p></div>
+      <div class="pearl-pill" id="app-pearls"><i class="pearl-ico" aria-hidden="true"></i><span id="map-pearls">0</span><span class="sr"> pearls</span></div>
     </header>
     <div id="map-field">
       <button id="map-pet-spot" type="button" aria-label="Your pet: open it in the Pet Nursery"><span class="flip"><canvas id="map-pet" width="60" height="60"></canvas></span></button>
@@ -823,125 +891,143 @@
       <button id="map-go" type="button">Swim at Sunny Reef</button>
       <p id="map-build"></p>
     </div>
+    <section id="pets" class="screen" role="tabpanel" aria-label="Pet Nursery">
+      <div id="pets-panel">
+        <div id="pets-seg" class="segmented" role="tablist" aria-label="Nursery">
+          <button type="button" role="tab" data-tab="mine" aria-controls="tab-mine">My pets</button>
+          <button type="button" role="tab" data-tab="all" aria-controls="tab-all">Collection</button>
+        </div>
+        <div id="pets-scroll">
+          <section id="tab-mine" role="tabpanel">
+            <div id="pet-strip" aria-label="Your pets"></div>
+            <div id="pet-hero">
+              <canvas id="pet-big"></canvas>
+              <h2 id="pet-name"></h2>
+              <p id="pet-stage" class="cap"></p>
+              <p id="pet-fact"></p>
+              <p id="pet-status" class="cap ok hidden"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Swimming with you</p>
+              <button class="btn primary" id="pet-use" type="button">Swim with me</button>
+            </div>
+            <div class="group">
+              <button class="row grow" id="row-grow" type="button">
+                <svg class="ico" id="grow-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21v-9m0 0c0-4 -3-6.5-7.5-6.5 0 4 3 6.5 7.5 6.5zm0-1.5c0-3.6 2.6-6 6.8-6 0 3.6-2.6 6-6.8 6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <svg class="ico crown hidden" id="grow-crown" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 8l4.3 3.6L12 5l4.2 6.6L20.5 8l-1.8 10H5.3z" fill="currentColor"/></svg>
+                <span class="row-main" id="grow-on"><span id="pet-progress"></span><span class="gbar"><span id="pet-bar-fill"></span></span><span id="pet-bar-text" class="cap"></span></span>
+                <span class="row-main hidden" id="grow-done"></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+              <button class="row" id="row-dress" type="button">
+                <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7.2a2 2 0 1 1 2-2.1c0 1-.8 1.5-2 2.4v1.3m0 0L3.4 15.1a1.5 1.5 0 0 0 .9 2.7h15.4a1.5 1.5 0 0 0 .9-2.7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <span class="row-main">Dress up</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+              <button class="row" id="row-about" type="button">
+                <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5zM5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3M9 7.5h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <span class="row-main" id="row-about-text">About</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+            </div>
+            <div class="group" id="egg-card">
+              <div class="row egg-row">
+                <span class="egg-ico" id="egg-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2.8c-3.9 0-7 6-7 10.4a7 7 0 0 0 14 0C19 8.8 15.9 2.8 12 2.8z" fill="#fff6dc"/><circle cx="9.6" cy="11" r="1.3" fill="#e9a23b"/><circle cx="14.2" cy="14.6" r="1.6" fill="#e9a23b"/><circle cx="13.4" cy="8.4" r="0.9" fill="#e9a23b"/></svg></span>
+                <span class="row-main"><b>Hatch a mystery egg</b><span id="egg-cap" class="cap">Always a new friend</span></span>
+                <button id="pet-hatch" class="price" type="button"><svg class="lock" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="currentColor"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" fill="none" stroke="currentColor" stroke-width="2.4"/></svg><i class="pearl-ico" aria-hidden="true"></i><span id="egg-price">30</span></button>
+              </div>
+            </div>
+            <div class="group hidden" id="done-card">
+              <button class="row egg-row" id="row-done" type="button">
+                <span class="egg-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 4h10v4.5a5 5 0 0 1-10 0zM7 6H4.5a3 3 0 0 0 3.2 4M17 6h2.5a3 3 0 0 1-3.2 4M12 13.5V17m-3.5 3.5h7a1.5 1.5 0 0 0-1.5-3.5h-4a1.5 1.5 0 0 0-1.5 3.5z" fill="#fff" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg></span>
+                <span class="row-main"><b id="done-title">All pets discovered</b><span class="cap">See your full collection</span></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+            </div>
+            <p id="pets-msg" class="cap" role="status"></p>
+          </section>
+          <section id="tab-all" role="tabpanel" class="hidden">
+            <div id="coll-top"><h2 id="coll-head"></h2><p id="coll-hint" class="cap" role="status"></p></div>
+            <div id="coll"></div>
+          </section>
+        </div>
+        <div id="pet-sub" class="hidden" role="region" aria-labelledby="sub-title">
+          <div class="sub-head"><button id="sub-back" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Back</button><h2 id="sub-title"></h2></div>
+          <div class="sub-scroll">
+            <div id="sub-grow">
+              <canvas id="grow-big"></canvas>
+              <p id="grow-name"></p>
+              <p id="grow-rule" class="cap"></p>
+              <div id="pet-line" aria-label="How it grows"></div>
+              <p class="cap">Tap a form you have reached to see it.</p>
+            </div>
+            <div id="sub-about" class="group">
+              <dl><dt>Lives</dt><dd id="pet-home"></dd><dt>Eats</dt><dd id="pet-food"></dd></dl>
+              <ul id="pet-facts"></ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section id="style" class="screen" role="tabpanel" aria-label="Style Shop">
+      <div id="style-panel">
+        <div id="style-scroll">
+          <div id="style-stage"><canvas id="style-big"></canvas></div>
+          <h2 id="style-name"></h2>
+          <p id="style-msg" role="status" aria-live="polite"></p>
+          <div id="style-seg" class="segmented" role="tablist" aria-label="Category">
+            <button type="button" role="tab" data-tab="hat">Hats</button>
+            <button type="button" role="tab" data-tab="eyes">Eyewear</button>
+            <button type="button" role="tab" data-tab="colour" id="style-seg-colour">Colour</button>
+          </div>
+          <div id="style-hats" class="shop-grid" role="tabpanel"></div>
+          <div id="style-eyes" class="shop-grid" role="tabpanel"></div>
+          <div id="style-colour" role="tabpanel">
+            <div id="style-hues" class="swatches" aria-label="Colour"></div>
+            <div id="style-patterns" class="chips" aria-label="Pattern"></div>
+          </div>
+        </div>
+        <div id="style-bar" class="hidden">
+          <button class="btn use" id="style-buy" type="button"></button>
+          <div class="style-bar-row">
+            <span id="style-left"></span>
+            <button id="style-cancel" type="button">Remove</button>
+          </div>
+        </div>
+        <div id="style-fx" aria-hidden="true"></div>
+      </div>
+    </section>
+    <section id="profile" class="screen" role="tabpanel" aria-label="Shell House">
+      <div id="profile-scroll">
+        <div id="prof-hero">
+          <span class="prof-ring"><canvas id="prof-pet" width="110" height="110" aria-hidden="true"></canvas></span>
+          <h2 id="prof-nick"></h2>
+          <p id="prof-with" class="cap"></p>
+        </div>
+        <div class="prof-stats">
+          <div class="stat"><b id="stat-best">0</b><span>Best swim</span></div>
+          <div class="stat"><b id="stat-wins">0</b><span>Wins</span></div>
+          <div class="stat"><b id="stat-pets">0</b><span>Pets</span></div>
+        </div>
+        <h3 class="sec">Account</h3>
+        <div class="group">
+          <div class="row" id="prof-acct">
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5.5c0 4.4-3 8.1-7 9.5-4-1.4-7-5.1-7-9.5V6z M8.8 12.2l2.3 2.3 4.3-4.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span class="row-main"><span id="prof-via"></span><span class="cap" id="prof-saved">Your progress is saved</span></span>
+          </div>
+          <button class="row" id="prof-signin" type="button">
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5.5c0 4.4-3 8.1-7 9.5-4-1.4-7-5.1-7-9.5V6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+            <span class="row-main"><span>Sign in</span><span class="cap">Playing as guest</span></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <button class="row" id="prof-rename" type="button">
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8m0-4v4h4M4 13a8 8 0 0 0 14.3 4.9L20 16m0 4v-4h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span class="row-main">Change nickname</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
+        <div class="group" id="prof-out-card">
+          <button class="row out" id="prof-signout" type="button">Sign out</button>
+        </div>
+      </div>
+    </section>
     <nav id="tabbar" role="tablist" aria-label="Sections">
       <button type="button" role="tab" data-tab="map" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4.5L3.5 6.5v13L9 17.5l6 2 5.5-2v-13L15 6.5z M9 4.5v13 M15 6.5v13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>Map</button>
       <button type="button" role="tab" data-tab="nursery" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c-3.9 0-7 6-7 10.4a7 7 0 0 0 14 0C19 9 15.9 3 12 3z" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>Nursery</button>
       <button type="button" role="tab" data-tab="shop" id="tab-shop" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7.2a2 2 0 1 1 2-2.1c0 1-.8 1.5-2 2.4v1.3m0 0L3.4 15.1a1.5 1.5 0 0 0 .9 2.7h15.4a1.5 1.5 0 0 0 .9-2.7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Shop<span class="badge hidden" id="tab-shop-dot" aria-hidden="true"></span></button>
       <button type="button" role="tab" data-tab="profile" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4.5 20.5c.8-4 3.8-6 7.5-6s6.7 2 7.5 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Profile</button>
     </nav>
-  </div>
-</div>
-
-<div id="pets" role="dialog" aria-modal="true" aria-label="Pet Nursery">
-  <div id="pets-panel">
-    <div class="grabber" aria-hidden="true"></div>
-    <div class="pets-head style-head">
-      <h1>Pet Nursery</h1>
-      <div id="pets-pearls" class="pearl-pill"><i class="pearl-ico" aria-hidden="true"></i><span id="pets-count">0</span><span class="sr"> pearls</span></div>
-      <button id="pets-close" type="button">Done</button>
-    </div>
-    <div id="pets-seg" class="segmented" role="tablist" aria-label="Nursery">
-      <button type="button" role="tab" data-tab="mine" aria-controls="tab-mine">My pets</button>
-      <button type="button" role="tab" data-tab="all" aria-controls="tab-all">Collection</button>
-    </div>
-    <div id="pets-scroll">
-      <section id="tab-mine" role="tabpanel">
-        <div id="pet-strip" aria-label="Your pets"></div>
-        <div id="pet-hero">
-          <canvas id="pet-big"></canvas>
-          <h2 id="pet-name"></h2>
-          <p id="pet-stage" class="cap"></p>
-          <p id="pet-fact"></p>
-          <p id="pet-status" class="cap ok hidden"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Swimming with you</p>
-          <button class="btn primary" id="pet-use" type="button">Swim with me</button>
-        </div>
-        <div class="group">
-          <button class="row grow" id="row-grow" type="button">
-            <svg class="ico" id="grow-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21v-9m0 0c0-4 -3-6.5-7.5-6.5 0 4 3 6.5 7.5 6.5zm0-1.5c0-3.6 2.6-6 6.8-6 0 3.6-2.6 6-6.8 6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            <svg class="ico crown hidden" id="grow-crown" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 8l4.3 3.6L12 5l4.2 6.6L20.5 8l-1.8 10H5.3z" fill="currentColor"/></svg>
-            <span class="row-main" id="grow-on"><span id="pet-progress"></span><span class="gbar"><span id="pet-bar-fill"></span></span><span id="pet-bar-text" class="cap"></span></span>
-            <span class="row-main hidden" id="grow-done"></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          </button>
-          <button class="row" id="row-dress" type="button">
-            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7.2a2 2 0 1 1 2-2.1c0 1-.8 1.5-2 2.4v1.3m0 0L3.4 15.1a1.5 1.5 0 0 0 .9 2.7h15.4a1.5 1.5 0 0 0 .9-2.7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            <span class="row-main">Dress up</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          </button>
-          <button class="row" id="row-about" type="button">
-            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5zM5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3M9 7.5h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            <span class="row-main" id="row-about-text">About</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          </button>
-        </div>
-        <div class="group" id="egg-card">
-          <div class="row egg-row">
-            <span class="egg-ico" id="egg-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2.8c-3.9 0-7 6-7 10.4a7 7 0 0 0 14 0C19 8.8 15.9 2.8 12 2.8z" fill="#fff6dc"/><circle cx="9.6" cy="11" r="1.3" fill="#e9a23b"/><circle cx="14.2" cy="14.6" r="1.6" fill="#e9a23b"/><circle cx="13.4" cy="8.4" r="0.9" fill="#e9a23b"/></svg></span>
-            <span class="row-main"><b>Hatch a mystery egg</b><span id="egg-cap" class="cap">Always a new friend</span></span>
-            <button id="pet-hatch" class="price" type="button"><svg class="lock" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="currentColor"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" fill="none" stroke="currentColor" stroke-width="2.4"/></svg><i class="pearl-ico" aria-hidden="true"></i><span id="egg-price">30</span></button>
-          </div>
-        </div>
-        <div class="group hidden" id="done-card">
-          <button class="row egg-row" id="row-done" type="button">
-            <span class="egg-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 4h10v4.5a5 5 0 0 1-10 0zM7 6H4.5a3 3 0 0 0 3.2 4M17 6h2.5a3 3 0 0 1-3.2 4M12 13.5V17m-3.5 3.5h7a1.5 1.5 0 0 0-1.5-3.5h-4a1.5 1.5 0 0 0-1.5 3.5z" fill="#fff" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg></span>
-            <span class="row-main"><b id="done-title">All pets discovered</b><span class="cap">See your full collection</span></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          </button>
-        </div>
-        <p id="pets-msg" class="cap" role="status"></p>
-      </section>
-      <section id="tab-all" role="tabpanel" class="hidden">
-        <div id="coll-top"><h2 id="coll-head"></h2><p id="coll-hint" class="cap" role="status"></p></div>
-        <div id="coll"></div>
-      </section>
-    </div>
-    <div id="pet-sub" class="hidden" role="region" aria-labelledby="sub-title">
-      <div class="sub-head"><button id="sub-back" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Back</button><h2 id="sub-title"></h2></div>
-      <div class="sub-scroll">
-        <div id="sub-grow">
-          <canvas id="grow-big"></canvas>
-          <p id="grow-name"></p>
-          <p id="grow-rule" class="cap"></p>
-          <div id="pet-line" aria-label="How it grows"></div>
-          <p class="cap">Tap a form you have reached to see it.</p>
-        </div>
-        <div id="sub-about" class="group">
-          <dl><dt>Lives</dt><dd id="pet-home"></dd><dt>Eats</dt><dd id="pet-food"></dd></dl>
-          <ul id="pet-facts"></ul>
-        </div>
-      </div>
-    </div>
-  </div>
-</div>
-
-<div id="style" role="dialog" aria-modal="true" aria-label="Style Shop">
-  <div id="style-panel">
-    <div class="grabber" aria-hidden="true"></div>
-    <div class="pets-head style-head">
-      <h1>Style Shop</h1>
-      <div id="style-pearls" class="pearl-pill"><i class="pearl-ico" aria-hidden="true"></i><span id="style-count">0</span><span class="sr"> pearls</span></div>
-      <button id="style-close" type="button">Done</button>
-    </div>
-    <div id="style-scroll">
-      <div id="style-stage"><canvas id="style-big"></canvas></div>
-      <h2 id="style-name"></h2>
-      <p id="style-msg" role="status" aria-live="polite"></p>
-      <div id="style-seg" class="segmented" role="tablist" aria-label="Category">
-        <button type="button" role="tab" data-tab="hat">Hats</button>
-        <button type="button" role="tab" data-tab="eyes">Eyewear</button>
-        <button type="button" role="tab" data-tab="colour" id="style-seg-colour">Colour</button>
-      </div>
-      <div id="style-hats" class="shop-grid" role="tabpanel"></div>
-      <div id="style-eyes" class="shop-grid" role="tabpanel"></div>
-      <div id="style-colour" role="tabpanel">
-        <div id="style-hues" class="swatches" aria-label="Colour"></div>
-        <div id="style-patterns" class="chips" aria-label="Pattern"></div>
-      </div>
-    </div>
-    <div id="style-bar" class="hidden">
-      <button class="btn use" id="style-buy" type="button"></button>
-      <div class="style-bar-row">
-        <span id="style-left"></span>
-        <button id="style-cancel" type="button">Remove</button>
-      </div>
-    </div>
-    <div id="style-fx" aria-hidden="true"></div>
   </div>
 </div>
 
@@ -975,6 +1061,13 @@
   </div>
 </div>
 
+<div id="confirm" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title">
+  <div class="alert">
+    <h2 id="confirm-title">Sign out of Jelly Drift?</h2>
+    <div class="alert-btns"><button id="confirm-cancel" type="button">Cancel</button><button id="confirm-ok" type="button">Sign out</button></div>
+  </div>
+</div>
+
 <div id="auth" role="dialog" aria-modal="true" aria-labelledby="auth-title">
   <div class="sheet">
     <!-- signed out -->
@@ -997,13 +1090,6 @@
       <button class="btn guest" id="btn-guest" type="button">Play as guest</button>
     </div>
 
-    <!-- signed in -->
-    <div id="auth-profile" class="hidden">
-      <h1 id="profile-name">Player</h1>
-      <p id="profile-detail"></p>
-      <button class="btn guest" id="btn-close" type="button">Back to the reef</button>
-      <button class="btn signout" id="btn-signout" type="button">Sign out</button>
-    </div>
 
     <div id="auth-msg" role="status"></div>
   </div>

@@ -108,11 +108,11 @@
   // ---------- pearl balance: counts down when something is bought ----------
   let showing = null, countRaf = 0;
   function setCount(target, instant) {
-    const el = $('style-count');
+    const el = $('map-pearls'); // the one pearl pill, in the app's header
     cancelAnimationFrame(countRaf);
     if (instant || showing === null || target >= showing) { showing = target; el.textContent = target.toLocaleString('en-US'); return; }
     const from = showing, t0 = performance.now(), dur = Math.min(900, 300 + (from - target) * 20);
-    $('style-pearls').classList.remove('drop'); void $('style-pearls').offsetWidth; $('style-pearls').classList.add('drop');
+    $('app-pearls').classList.remove('drop'); void $('app-pearls').offsetWidth; $('app-pearls').classList.add('drop');
     const step = (now) => {
       const k = Math.min(1, (now - t0) / dur);
       showing = Math.round(from + (target - from) * (1 - Math.pow(1 - k, 2)));
@@ -339,12 +339,12 @@
   }
   function open(id) {
     markSeen();
-    forId = id == null ? null : id;
-    trying = {}; flash = null; tab = 'hat'; // start with nothing on trial
+    // The Shop tab keeps its category between visits; id: dress that pet (else the last one dressed).
+    if (id != null) forId = id;
+    trying = {}; flash = null; // start with nothing on trial
     showing = null;
     document.body.classList.add('style-open');
     render();
-    $('style-scroll').scrollTop = 0;
     cancelAnimationFrame(raf); raf = requestAnimationFrame(animate);
   }
   function close() {
@@ -355,16 +355,6 @@
     if (window.ReefMap) window.ReefMap.render();
     if (window.Pets && Pets.refresh) Pets.refresh(); // the nursery under it shows the new look
   }
-  // Done while something unbought is on: put the worn outfit back first, and say so.
-  function done() {
-    const list = tried();
-    if (!list.length) return close();
-    trying = {};
-    flash = names(list) + ' not bought';
-    render();
-  }
-
-  $('style-close').addEventListener('click', done);
   $('style-buy').addEventListener('click', buy);
   $('style-cancel').addEventListener('click', remove);
   for (const b of document.querySelectorAll('#style-seg button')) b.addEventListener('click', () => { tab = b.dataset.tab; renderTabs(!!Pets.currentOf(petId()).sp.flat); });

@@ -181,10 +181,10 @@
   }
   // The balance in the header; it counts down after a hatch.
   function setPearls(animate) {
-    const el = $('pets-count'), to = s.pearls;
+    const el = $('map-pearls'), to = s.pearls; // the one pearl pill, in the app's header
     cancelAnimationFrame(countRaf);
     if (!animate || shownPearls === null || reduceMotion()) { shownPearls = to; el.textContent = fmt(to); return; }
-    const from = shownPearls, t0 = performance.now(), pill = $('pets-pearls');
+    const from = shownPearls, t0 = performance.now(), pill = $('app-pearls');
     pill.classList.remove('drop'); void pill.offsetWidth; pill.classList.add('drop');
     const step = (now) => {
       const k = Math.min(1, (now - t0) / 650);
@@ -366,11 +366,18 @@
     raf = requestAnimationFrame(animate);
   }
 
-  function open() {
-    viewing = s.selected; peek = null; hintId = null; sub = null; tab = 'mine'; revealAt = 0; msg('');
+  // The Nursery tab. It keeps its state (pet, My pets or Collection, a detail
+  // page) between visits; id: open on that pet's page instead.
+  let opened = false;
+  function open(id) {
+    if (!opened || (id != null && s.owned[id])) {
+      viewing = id != null && s.owned[id] ? id : s.selected; peek = null; hintId = null; sub = null; tab = 'mine'; msg('');
+      opened = true;
+    }
+    if (!s.owned[viewing]) viewing = s.selected;
+    revealAt = 0;
     document.body.classList.add('pets-open');
-    render();
-    $('pets-scroll').scrollTop = 0;
+    render(); renderSub();
     cancelAnimationFrame(raf); raf = requestAnimationFrame(animate);
   }
   function close() {
@@ -535,8 +542,7 @@
   renderButton();
   $('evo-video').src = 'video/evolve.mp4'; // small; loaded early so the evolution starts on time
   if (needsFirstEgg) { document.body.classList.add('egg-open'); startEggVideo(); }
-  $('pets-btn').addEventListener('click', open);
-  $('pets-close').addEventListener('click', close);
+  $('pets-btn').addEventListener('click', () => window.ReefMap.show('nursery')); // the pearl pill over the game
   $('pet-use').addEventListener('click', () => {
     s.selected = viewing; save(); renderMine(true); renderButton();
     msg(`${nameOf(viewing, s.owned[viewing].stage)} is swimming with you now`);
@@ -548,8 +554,8 @@
   $('row-done').addEventListener('click', () => { tab = 'all'; hintId = null; msg(''); renderTabs(); renderCollection(); $('pets-scroll').scrollTop = 0; });
   $('row-about').addEventListener('click', () => openSub('about'));
   $('sub-back').addEventListener('click', closeSub);
-  // Dress up: the Style Shop opens on top, for the pet you're looking at; the nursery redraws when it closes.
-  $('row-dress').addEventListener('click', () => { if (window.StyleShop) window.StyleShop.open(viewing); });
+  // Dress up: switch to the Shop tab, dressing the pet you're looking at.
+  $('row-dress').addEventListener('click', () => window.ReefMap.show('shop', { pet: viewing }));
   $('evo-ok').addEventListener('click', closeEvolution);
   for (const id of ['pets', 'evo']) $(id).addEventListener('pointerdown', (e) => e.stopPropagation());
 

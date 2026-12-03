@@ -136,14 +136,54 @@ function check(cond, what) { if (!cond) throw new Error(what); }
     return 'build ' + r.ver;
   });
 
-  await step('map: tabs open their sheets, places select then enter', async () => {
-    await run(`
+  await step('app shell: tabs switch whole screens, one header and pearl pill, nothing under the tab bar', async () => {
+    const r = await run(`
       const tab = (t) => document.querySelector('#tabbar [data-tab="' + t + '"]').click();
+      const seen = (el) => !!el && el.offsetParent !== null && getComputedStyle(el).visibility !== 'hidden';
+      const out = {};
+      const pill0 = document.getElementById('app-pearls').getBoundingClientRect();
+      for (const [t, id] of [['nursery', 'pets'], ['shop', 'style'], ['profile', 'profile'], ['map', 'map-field']]) {
+        tab(t); await new Promise((ok) => setTimeout(ok, 60));
+        const bar = document.getElementById('tabbar').getBoundingClientRect(), box = document.getElementById(id).getBoundingClientRect();
+        const pill = document.getElementById('app-pearls').getBoundingClientRect();
+        out[t] = {
+          shown: seen(document.getElementById(id)), mapHidden: t === 'map' || !seen(document.getElementById('map-field')),
+          pills: [...document.querySelectorAll('.pearl-pill')].filter(seen).length, pillStill: pill.top === pill0.top && pill.left === pill0.left,
+          clear: box.bottom <= bar.top + 0.5, sheetChrome: !!document.querySelector('.grabber, #pets-close, #style-close'),
+          title: document.getElementById('app-title').textContent, sheets: /(auth|pets-sheet)-open/.test(document.body.className),
+          email: /@[a-z]/i.test(document.getElementById('map').innerText),
+        };
+      }
+      // Dress up lands on the Shop tab with that pet
+      tab('nursery'); document.querySelectorAll('#pet-strip .av')[0].click();
+      const pet = document.getElementById('pet-name').textContent; document.getElementById('row-dress').click();
+      out.dress = ReefMap.tab === 'shop' && document.getElementById('style-name').textContent === pet;
+      // each tab keeps its state
+      document.querySelector('#style-seg [data-tab="eyes"]').click(); tab('nursery'); document.querySelector('#pets-seg [data-tab="all"]').click();
+      tab('profile'); tab('shop'); out.keepShop = document.querySelector('#style-seg [aria-selected="true"]').dataset.tab === 'eyes';
+      tab('nursery'); out.keepNursery = document.querySelector('#pets-seg [aria-selected="true"]').dataset.tab === 'all';
+      document.querySelector('#pets-seg [data-tab="mine"]').click(); document.querySelector('#style-seg [data-tab="hat"]').click();
+      tab('map');
+      const w = document.getElementById('map-box').getBoundingClientRect().width, tw = document.getElementById('tabbar').getBoundingClientRect().width;
+      out.width = w <= 430 && tw <= w;
+      return out;`);
+    for (const t of ['nursery', 'shop', 'profile', 'map']) {
+      const o = r[t];
+      check(o.shown && o.mapHidden, t + ': its screen should replace the map');
+      check(o.pills === 1 && o.pillStill, t + ': exactly one pearl pill, in the same place');
+      check(o.clear, t + ': nothing should sit under the tab bar');
+      check(!o.sheetChrome && !o.sheets, t + ': no grabber, Done or sheet');
+      check(!o.email, t + ': no email address on screen');
+    }
+    check(r.profile.title === 'Shell House' && r.nursery.title === 'Pet Nursery' && r.shop.title === 'Style Shop', 'tab titles');
+    check(r.dress, 'Dress up should land on the Shop tab with that pet');
+    check(r.keepShop && r.keepNursery, 'each tab should keep its state');
+    check(r.width, 'the column and tab bar should be no wider than 430px');
+  });
+
+  await step('map: places select then enter', async () => {
+    await run(`
       const spot = (go) => document.querySelector('#map .spot[data-go="' + go + '"]');
-      tab('nursery'); await __until(() => document.body.classList.contains('pets-open')); document.getElementById('pets-close').click();
-      tab('shop'); await __until(() => document.body.classList.contains('style-open')); document.getElementById('style-close').click();
-      tab('profile'); await __until(() => document.body.classList.contains('auth-open')); document.getElementById('btn-guest').click();
-      await __until(() => document.querySelector('#tabbar [aria-selected="true"]').dataset.tab === 'map', 2000); // closing a sheet comes back to the Map tab
       spot('soon').click();
       if (ReefMap.selected === 'soon') throw new Error('Friends Cove should not be selectable');
       if (!/coming soon/.test(document.getElementById('map-note').textContent)) throw new Error('Friends Cove should say it is coming soon');
@@ -188,7 +228,7 @@ function check(cond, what) { if (!cond) throw new Error(what); }
 
   await step('Style Shop: try on, buy, wear, not enough pearls', async () => {
     const r = await run(`Pets.state.items = {}; Pets.state.owned[Pets.state.selected].style = {}; Pets.state.pearls = 0;
-      Pets.addPearls(30); StyleShop.open(); // every hat costs 25 pearls or less
+      Pets.addPearls(30); ReefMap.show('shop'); // every hat costs 25 pearls or less
       const tiles = () => [...document.querySelectorAll('#style-hats .tile')];
       const eyeTiles = () => [...document.querySelectorAll('#style-eyes .tile')];
       const buy = document.getElementById('style-buy'), msg = () => document.getElementById('style-msg').textContent;
@@ -198,9 +238,9 @@ function check(cond, what) { if (!cond) throw new Error(what); }
       // a hat and eyewear together: the Buy button adds both prices up
       const sum = price(tiles()[1]) + price(eyeTiles()[1]); eyeTiles()[1].click();
       const both = msg() === 'Trying on 2 items' && (sum > before ? buy.textContent.includes('Need ' + (sum - before) + ' more') : buy.textContent.includes(String(sum)));
-      // Done with unbought items on puts the worn outfit back
-      document.getElementById('style-close').click();
-      const reverted = document.body.classList.contains('style-open') && /not bought/.test(msg()) && !(Pets.current().style || {}).hat && document.getElementById('style-bar').classList.contains('hidden');
+      // leaving the Shop tab with unbought items on puts the worn outfit back
+      ReefMap.show('profile'); ReefMap.show('shop');
+      const reverted = document.body.classList.contains('style-open') && !(Pets.current().style || {}).hat && document.getElementById('style-bar').classList.contains('hidden');
       tiles()[1].click(); buy.click();
       const bought = Pets.state.pearls < before && !!(Pets.current().style || {}).hat && /bought/.test(msg());
       const one = (id) => document.querySelectorAll('#' + id + ' .note.wearing').length === 1;
@@ -210,11 +250,11 @@ function check(cond, what) { if (!cond) throw new Error(what); }
       Pets.state.pearls = 0; tiles()[tiles().length - 1].click();
       const refused = !buy.disabled && /more pearl/.test(buy.textContent); buy.click();
       const hint = /earn more pearls/.test(msg());
-      StyleShop.close();
+      ReefMap.close();
       return { tried, both, reverted, bought, wearing, locked, refused, hint, pearls: Pets.state.pearls };`);
     check(r.tried, 'tapping a hat should try it on without taking pearls');
     check(r.both, 'trying a hat and eyewear should add up both prices');
-    check(r.reverted, 'Done with unbought items should put the worn outfit back');
+    check(r.reverted, 'leaving the Shop with unbought items should put the worn outfit back');
     check(r.bought, 'Buy should take pearls and put the hat on');
     check(r.wearing, 'each category should show exactly one Wearing caption');
     check(r.locked, 'items costing more than the balance should be locked');
@@ -222,8 +262,8 @@ function check(cond, what) { if (!cond) throw new Error(what); }
   });
 
   await step('Pet Nursery: hatch and switch pets', async () => {
-    const r = await run(`Pets.addPearls(100); Pets.open(); document.getElementById('pet-hatch').click();
-      document.getElementById('pet-use').click(); const sel = Pets.state.selected; Pets.close();
+    const r = await run(`Pets.addPearls(100); ReefMap.show('nursery'); document.getElementById('pet-hatch').click();
+      document.getElementById('pet-use').click(); const sel = Pets.state.selected; ReefMap.close();
       return { owned: Object.keys(Pets.state.owned).length, sel };`);
     check(r.owned === 2, 'hatching should add a second pet');
   });
