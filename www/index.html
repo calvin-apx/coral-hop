@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#5cc9ec">
+<meta name="theme-color" content="#e3f6fc">
 <title>Jelly Drift</title>
 <style>
   html, body {
     margin: 0; height: 100%; overflow: hidden;
-    background: #021521;
+    background: #bfe9f7; /* the pastel reef blue, so wide screens get no dark bars */
     touch-action: none;
     -webkit-user-select: none; user-select: none;
     -webkit-touch-callout: none;
@@ -330,6 +330,7 @@
     --pink: #ff8fb1; --pink-soft: #ffe6ef; --pink-ink: #d9457f;
     --mint-soft: #dff7ef; --peach-soft: #ffeede; --sky-soft: #e3f3ff;
     --good: #35c29b; --warn: #f58a4b; --bad: #f0577c;
+    --warn-ink: #c2410c; /* warn orange dark enough to read as text (5.2:1 on white) */
   }
   html, body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, system-ui, sans-serif; }
 
@@ -380,7 +381,7 @@
   .sheet p { color: var(--muted); }
   .divider { color: var(--muted); }
   .divider::before, .divider::after { background: var(--line); }
-  #auth-msg { color: var(--warn); }
+  #auth-msg { color: var(--warn-ink); }
 
   /* full-screen panels: pets, style shop, lobby */
   #pets, #evo, #style, #lobby, #egg { background: rgba(0, 0, 0, 0.4); }
@@ -408,18 +409,26 @@
   #pets-grid .tile.locked { background: rgba(255, 255, 255, 0.55); }
   #pets-grid .tile { position: relative; }
   #pets-grid .tile canvas { width: 64px; height: 64px; }
+  #pets-grid .tile span { white-space: normal; text-overflow: clip; line-height: 1.2; text-align: center; padding: 0 4px; } /* long names wrap to two lines instead of being cut off */
   #pets-grid .tile .q { position: absolute; top: 6px; right: 7px; width: 20px; height: 20px; border-radius: 10px; background: #ece8fd; color: var(--accent); font: 800 12px/20px inherit; font-family: inherit; font-style: normal; text-align: center; }
   #pet-line .slot { font-size: 12px; }
+  #pet-line button.slot { border: 0; padding: 0; background: none; font-family: inherit; cursor: pointer; }
+  #pet-line .slot canvas { width: 52px; height: 52px; }
+  #pet-line i { line-height: 52px; }
+  #pet-line .slot.peek canvas { outline: 2px solid var(--pink); }
+  #pet-line .slot.peek span { color: var(--pink-ink); font-weight: 600; }
   #pet-status { display: flex; align-items: center; justify-content: center; gap: 8px; height: 50px; margin: 0 0 10px; border-radius: 14px;
     background: var(--mint-soft); color: #1b7a60; font-size: 16px; font-weight: 600; }
   #pet-status svg { width: 18px; height: 18px; flex: none; }
+  #pets-done { display: flex; align-items: center; justify-content: center; height: 50px; margin: 0 0 10px; border-radius: 14px;
+    background: var(--pink-soft); color: var(--pink-ink); font-size: 16px; font-weight: 600; }
   .tile.viewing { border-color: var(--accent); }
   .tile.selected { background: var(--pink-soft); }
   .tile small { color: var(--muted); }
   .tile.on { border-color: var(--accent); background: var(--fill); }
 
   /* style shop */
-  #style-msg { color: var(--warn); }
+  #style-msg { color: var(--warn-ink); }
   #style-panel h3 { font-size: 13px; font-weight: 700; letter-spacing: 0.02em; color: var(--accent); }
   .swatch { border: 2px solid #fff; box-shadow: 0 0 0 1px var(--line); }
   .swatch.on { border-color: #fff; box-shadow: 0 0 0 3px var(--accent); }
@@ -429,7 +438,7 @@
   /* lobby and chat */
   .lobby-join input, #lobby-form input { border: 1px solid var(--line); background: var(--card); color: var(--ink); font-weight: 500; }
   .lobby-join input::placeholder, #lobby-form input::placeholder { color: var(--faint); font-weight: 500; }
-  #lobby-msg { color: var(--warn); }
+  #lobby-msg { color: var(--warn-ink); }
   #lobby-code-line { color: var(--muted); }
   #lobby-code-line b { color: var(--ink); }
   #lobby-players li { border-radius: 12px; background: var(--card); color: var(--ink); font-weight: 600; }
@@ -577,6 +586,7 @@
     <button class="btn use" id="pet-use" type="button"></button>
     <div id="pet-status" class="hidden" role="status"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Swimming with you</div>
     <button class="btn egg" id="pet-hatch" type="button"></button>
+    <div id="pets-done" class="hidden" role="status">Every pet discovered!</div>
     <div id="pets-msg" role="status"></div>
     <div id="pets-grid"></div>
   </div>

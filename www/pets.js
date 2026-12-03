@@ -153,6 +153,7 @@
 
   // ---------- collection screen ----------
   let viewing = 0, raf = 0;
+  let peek = null; // a past form tapped in the evolution line, shown big (null: the current form)
 
   function renderButton() {
     $('pets-label').textContent = s.pearls;
@@ -183,7 +184,7 @@
       b.setAttribute('aria-label', pet ? nameOf(sp.id, pet.stage) : 'Undiscovered pet');
       b.addEventListener('click', () => {
         if (!s.owned[sp.id]) { msg('Hatch an egg to discover this pet.'); return; }
-        viewing = sp.id; msg(''); render();
+        viewing = sp.id; peek = null; msg(''); render();
       });
       grid.append(b);
       C.renderTo(cv, sp, pet ? pet.stage : 0, { size: 64, fit: true, pad: pet ? 0.06 : 0.12, silhouette: !pet, mark: false, style: pet && pet.style });
@@ -191,9 +192,9 @@
   }
 
   function renderDetail() {
-    const pet = s.owned[viewing], sp = species(viewing);
-    $('pet-name').textContent = nameOf(viewing, pet.stage);
-    $('pet-stage').textContent = (sp.stages ? stageName(sp, Math.min(pet.stage, sp.stages - 1)) : `Form ${pet.stage + 1}`) + ` · ${sp.label}`;
+    const pet = s.owned[viewing], sp = species(viewing), shown = peek === null ? pet.stage : peek;
+    $('pet-name').textContent = nameOf(viewing, shown);
+    $('pet-stage').textContent = (sp.stages ? stageName(sp, Math.min(shown, sp.stages - 1)) : `Form ${shown + 1}`) + ` · ${sp.label}`;
     const p = progress(viewing);
     $('pet-progress').textContent = p ? `Next form: score ${p.score}+ in a run` : `Fully evolved. This is its ${sp.top} form.`;
     $('pet-bar-fill').style.width = (p ? Math.round((p.passes / p.runs) * 100) : 100) + '%';
@@ -206,15 +207,21 @@
     const last = sp.stages ? Math.min(pet.stage + 1, sp.stages - 1) : pet.stage + 1; // nothing comes after the top stage
     for (let st = first; st <= last; st++) {
       const unknown = st > pet.stage;
-      const slot = document.createElement('div');
-      slot.className = 'slot' + (st === pet.stage ? ' now' : '');
+      // a form you have reached is a button: tap it to see it big (tap again, or the current form, to go back)
+      const slot = document.createElement(unknown ? 'div' : 'button');
+      slot.className = 'slot' + (st === pet.stage ? ' now' : '') + (peek === st && st !== pet.stage ? ' peek' : '');
+      if (!unknown) {
+        slot.type = 'button';
+        slot.setAttribute('aria-pressed', String(st === (peek === null ? pet.stage : peek)));
+        slot.addEventListener('click', () => { peek = (st === pet.stage || peek === st) ? null : st; renderDetail(); });
+      }
       const cv = document.createElement('canvas');
       const label = document.createElement('span');
       label.textContent = unknown ? '' : nameOf(viewing, st);
       if (unknown) slot.setAttribute('aria-label', 'Next form: still a mystery');
       slot.append(cv, label);
       line.append(slot);
-      C.renderTo(cv, sp, st, { size: 46, silhouette: unknown, style: st === pet.stage ? pet.style : null }); // the current form wears its Style Shop look
+      C.renderTo(cv, sp, st, { size: 52, silhouette: unknown, style: st === pet.stage ? pet.style : null }); // the current form wears its Style Shop look
       if (st <= pet.stage && st < last) { const arrow = document.createElement('i'); arrow.textContent = '›'; line.append(arrow); }
     }
     line.scrollLeft = line.scrollWidth;
@@ -226,8 +233,11 @@
     use.textContent = 'Swim with ' + nameOf(viewing, pet.stage);
 
     const left = unowned().length, egg = $('pet-hatch');
+    // with every pet found, a status label replaces the egg button (not a disabled button)
+    egg.classList.toggle('hidden', !left);
+    $('pets-done').classList.toggle('hidden', !!left);
     egg.disabled = !left || s.pearls < eggCost();
-    egg.textContent = left ? `Hatch a mystery egg · ${eggCost()} pearls` : 'Every pet discovered!';
+    egg.textContent = `Hatch a mystery egg · ${eggCost()} pearls`;
     $('pets-count').textContent = `${C.SPECIES.length - left} / ${C.SPECIES.length} discovered · ${s.pearls} pearls`;
   }
 
@@ -236,12 +246,13 @@
 
   function animate(now) {
     const pet = s.owned[viewing];
-    C.renderTo($('pet-big'), species(viewing), pet.stage, { size: 132, t: now / 1000, style: pet.style });
+    const st = peek === null ? pet.stage : peek; // a past form is shown plain, without its Style Shop look
+    C.renderTo($('pet-big'), species(viewing), st, { size: 132, t: now / 1000, style: st === pet.stage ? pet.style : null });
     raf = requestAnimationFrame(animate);
   }
 
   function open() {
-    viewing = s.selected; msg('');
+    viewing = s.selected; peek = null; msg('');
     document.body.classList.add('pets-open');
     render();
     cancelAnimationFrame(raf); raf = requestAnimationFrame(animate);
@@ -391,7 +402,7 @@
   $('pet-hatch').addEventListener('click', () => {
     const id = hatch();
     if (id === null) return;
-    viewing = id;
+    viewing = id; peek = null;
     render();
     msg(`The egg hatched… it's ${nameOf(id, 0)}!`);
     $('pets-panel').scrollTop = 0;

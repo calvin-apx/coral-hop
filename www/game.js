@@ -174,7 +174,8 @@
   // (not even the one on their Google account). It is kept on the phone and can
   // be re-rolled in the lobby.
   const NICK_A = ['Sunny', 'Bubbly', 'Zippy', 'Sleepy', 'Happy', 'Brave', 'Speedy', 'Wiggly', 'Sparkly', 'Jolly', 'Swift', 'Cosy', 'Lucky', 'Breezy', 'Glowy', 'Tiny'];
-  const NICK_B = ['Squid', 'Shrimp', 'Crab', 'Clam', 'Puffer', 'Jelly', 'Seal', 'Otter', 'Ray', 'Eel', 'Snail', 'Star', 'Guppy', 'Coral', 'Kelp', 'Pearl'];
+  // the animals are the game's own pets (the 30 famous aquarium animals)
+  const NICK_B = ['Jelly', 'Clownfish', 'Tang', 'Goby', 'Blenny', 'Mandarin', 'Chromis', 'Wrasse', 'Firefish', 'Foxface', 'Lionfish', 'Angelfish', 'Seahorse', 'Shrimp', 'Crab', 'Cardinal'];
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
   function newNickname() {
     const name = pick(NICK_A) + ' ' + pick(NICK_B);
@@ -184,6 +185,8 @@
   function playerName() {
     let name = '';
     try { name = localStorage.getItem('jd_nick') || ''; } catch (e) {}
+    // a nickname from before the pets changed (e.g. 'Cosy Squid') gets a new one
+    if (name && !NICK_B.includes(name.split(' ').pop())) name = '';
     return name || newNickname();
   }
   // A computer rival for an online fight (the host's phone swims it).
