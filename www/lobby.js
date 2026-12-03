@@ -257,7 +257,7 @@
     bots.textContent = i.cap > 2 ? 'Play computer rivals instead' : 'Play a computer rival instead';
     startBtn.classList.toggle('hidden', !(i.host && i.canStart));
     bots.classList.toggle('hidden', !(i.host && !i.canStart && n < 2 && i.bots));
-    // Players say they're ready; only the host starts (and may start before everyone is).
+    // Players say they're ready; once everyone is, the host gets Start.
     const me = i.players.find((p) => p.me);
     const readyBtn = $('lobby-ready'), amReady = !!(me && me.ready);
     readyBtn.classList.toggle('hidden', !!i.host || !me || me.away || me.old);
@@ -267,7 +267,7 @@
     const away = i.players.some((p) => p.away);
     let status = '';
     if (n < 2 && away) status = 'Waiting for the others to finish their ' + noun + '…';
-    else if (i.host && guests.length) status = set === guests.length ? 'Everyone is ready' : set + ' of ' + guests.length + ' ready';
+    else if (i.host && guests.length) status = set === guests.length ? 'Everyone is ready' : set + ' of ' + guests.length + ' ready · Start shows when everyone is';
     else if (!i.host && n >= 2) status = amReady ? 'Waiting for the host to start' : "Tap I'm ready, then the host starts";
     $('lobby-status').textContent = status;
     $('lobby-status').classList.toggle('hidden', !status);

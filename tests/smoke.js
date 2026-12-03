@@ -414,13 +414,15 @@ function check(cond, what) { if (!cond) throw new Error(what); }
       const ph = $(A, 'lobby-phrases').getBoundingClientRect();
       if ([...A.document.querySelectorAll('#lobby-phrases button')].some((b) => { const r = b.getBoundingClientRect(); return r.right > ph.right + 1 || r.left < ph.left - 1; })) throw new Error('every phrase should be visible without scrolling');
       const before = names(A);
-      // both seats filled: the host starts, the guest waits
-      if (!shown(A, 'lobby-start') || shown(A, 'lobby-bots')) throw new Error('the host should now have Start the duel');
+      // both seats filled: no Start until the guest is ready (and no computer rival offer)
+      if (shown(A, 'lobby-start') || shown(A, 'lobby-bots')) throw new Error('the host cannot start before the guest is ready');
+      if (A.Online.start(false)) throw new Error('starting before everyone is ready should be refused');
       if (shown(B, 'lobby-start') || shown(A, 'lobby-ready') || !shown(B, 'lobby-ready')) throw new Error('the guest gets I am ready, the host gets Start');
-      if ($(A, 'lobby-status').textContent !== '0 of 1 ready') throw new Error('the host sees who is ready: ' + $(A, 'lobby-status').textContent);
+      if (!/^0 of 1 ready/.test($(A, 'lobby-status').textContent)) throw new Error('the host sees who is ready: ' + $(A, 'lobby-status').textContent);
       // the guest says they're ready: both screens show it; only the host can start
       $(B, 'lobby-ready').click();
       await __until(() => /Ready/.test(A.document.querySelectorAll('#lobby-players .lb-seat')[1].textContent));
+      await __until(() => shown(A, 'lobby-start'));
       if ($(A, 'lobby-status').textContent !== 'Everyone is ready') throw new Error('host status: ' + $(A, 'lobby-status').textContent);
       if (!/You · Ready/.test($(B, 'lobby-players').textContent) || $(B, 'lobby-ready').getAttribute('aria-pressed') !== 'true') throw new Error('the guest sees themself ready');
       if (shown(B, 'lobby-start') || !/Waiting for the host to start/.test($(B, 'lobby-status').textContent)) throw new Error('the guest should wait for the host');
@@ -447,6 +449,7 @@ function check(cond, what) { if (!cond) throw new Error(what); }
       const after = names(A);
       if (JSON.stringify(before) !== JSON.stringify(after)) throw new Error('names changed: ' + before + ' → ' + after);
       if (!before.includes(them)) throw new Error('the result card should name the rival as the room did: ' + them);
+      if (shown(A, 'lobby-start') || $(B, 'lobby-ready').getAttribute('aria-pressed') === 'true') throw new Error('after a fight everyone says ready again');
       return { code, ra, rb };`);
     check(r.ra.win !== r.rb.win || (r.ra.draw && r.rb.draw), 'both players should agree on the winner: ' + JSON.stringify([r.ra, r.rb]));
     return 'room ' + r.code + ', A ' + (r.ra.win ? 'won' : 'lost');
@@ -495,6 +498,24 @@ function check(cond, what) { if (!cond) throw new Error(what); }
       return { left: seats(A), msg: $(B, 'lobby-msg').textContent };`);
     check(r.left === 1, 'the removed player should stay out of the room');
     return r.msg;
+  });
+
+  await step('online (local stand-in): two players in a Survival room swim with no computer rivals', async () => {
+    await run(`localStorage.removeItem('jd_localnet'); localStorage.jd_mode = 'death';`);
+    await go(base + '/__two.html');
+    const r = await run(LOBBY_HELPERS + `
+      enterCode(B, code);
+      await __until(() => seats(A) === 2 && seats(B) === 2);
+      $(B, 'lobby-ready').click();
+      await __until(() => shown(A, 'lobby-start'));
+      $(A, 'lobby-start').click();
+      await __until(() => A.__jelly.match && A.__jelly.match.online && B.__jelly.match && B.__jelly.match.online, 8000);
+      const who = (w) => w.__jelly.match.bots.map((b) => (b.cpu ? 'cpu' : 'human'));
+      const out = { a: who(A), b: who(B) };
+      A.__jelly.reset && A.__jelly.reset(); B.__jelly.reset && B.__jelly.reset();
+      return out;`);
+    check(r.a.join() === 'human' && r.b.join() === 'human', 'each phone should face only the other player: ' + JSON.stringify(r));
+    return 'A vs B, no computer rivals';
   });
 
   await step('nickname: the lobby shows the name the room gets', async () => {

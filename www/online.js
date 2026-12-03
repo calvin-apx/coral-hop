@@ -232,12 +232,14 @@
   // Who would swim if the host started now, or null if it can't start yet.
   // Players still away in the last fight, or on another build (an old copy can
   // still get in with a code), are left out. Alone, the host can only start by
-  // choosing computer rivals (bots: true); nobody is asked to say they're ready.
+  // choosing computer rivals (bots: true). With others in, every one of them must
+  // have said they're ready before the host can start.
   function lineUp(r, bots) {
     const ids = Object.keys(r.players).filter((id) => (r.players[id].ver || 0) === VER && r.players[id].here !== false)
       .sort((a, b) => r.players[a].j - r.players[b].j).slice(0, r.cap);
     if (!ids.includes(be.uid)) return null;
     if (ids.length < 2 && !(bots && r.h.bot)) return null;
+    if (ids.length >= 2 && ids.some((id) => id !== be.uid && !r.players[id].ready)) return null;
     return ids;
   }
 
@@ -266,11 +268,13 @@
     clearInterval(r.beat);
     clearOpen(r);
     const roster = ids.map((id, i) => ({ id, name: r.players[id].name, pet: r.players[id].pet, team: i % 2 }));
-    // Fill the empty seats with computer rivals. The host's phone swims them and
-    // publishes their moves like a player's, so everyone sees the same fight.
+    // Real players swim only with each other. Computer rivals fill the seats only when
+    // the host chose them (alone), or add one to even up a team fight with an odd count.
+    // The host's phone swims them and publishes their moves like a player's.
+    const want = bots ? r.cap : r.mode === 'team' && roster.length % 2 ? roster.length + 1 : roster.length;
     if (r.h.bot) {
       const taken = new Set(roster.map((e) => e.name));
-      for (let i = 0; roster.length < r.cap; i++) {
+      for (let i = 0; roster.length < want; i++) {
         const b = r.h.bot(taken);
         taken.add(b.name);
         roster.push({ id: 'bot' + i, name: b.name, pet: b.pet, team: roster.length % 2, bot: true });
