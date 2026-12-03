@@ -95,6 +95,9 @@
   let time = 0;
   let jelly, reefs, pearls, bubbles, sparks, score, scroll, deadAt, newBest, shake, runPearls, runResult;
   let cleared = 0, runReward = 0, toast = null; // obstacles passed this swim, milestone pearls won, the banner
+  // Every PAY_EVERY obstacles passed in a swim pays a pearl, on top of pearls picked up.
+  const PAY_EVERY = 5;
+  const swimPay = () => Math.floor(cleared / PAY_EVERY);
   let reefCount = 0, won = false, evoPending = false;
 
   // ---------- fights ----------
@@ -159,7 +162,6 @@
   const FIRST_REEF = 560, SEND_EVERY = 0.08, STALE = 4;
   const PREDICT_MAX = 0.4; // seconds of network delay we are willing to predict across
   let net = null; // { phase: 'lobby' | 'count' | 'live', startAt, real, sentAt }
-  let guestName = '';
   function seeded(a) {
     return () => {
       a = (a + 0x6D2B79F5) | 0;
@@ -168,12 +170,35 @@
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
   }
+  // Online, everyone is known by a made-up reef nickname, never their real name
+  // (not even the one on their Google account). It is kept on the phone and can
+  // be re-rolled in the lobby.
+  const NICK_A = ['Sunny', 'Bubbly', 'Zippy', 'Sleepy', 'Happy', 'Brave', 'Speedy', 'Wiggly', 'Sparkly', 'Jolly', 'Swift', 'Cosy', 'Lucky', 'Breezy', 'Glowy', 'Tiny'];
+  const NICK_B = ['Squid', 'Shrimp', 'Crab', 'Clam', 'Puffer', 'Jelly', 'Seal', 'Otter', 'Ray', 'Eel', 'Snail', 'Star', 'Guppy', 'Coral', 'Kelp', 'Pearl'];
+  const pick = (a) => a[Math.floor(Math.random() * a.length)];
+  function newNickname() {
+    const name = pick(NICK_A) + ' ' + pick(NICK_B);
+    try { localStorage.setItem('jd_nick', name); } catch (e) {}
+    return name;
+  }
   function playerName() {
-    let u = window.JellyAuth && window.JellyAuth.session;
-    if (typeof u === 'function') u = u();
-    const first = u && u.mode === 'user' && u.name ? String(u.name).trim().split(/\s+/)[0].slice(0, 12) : '';
-    if (!guestName) guestName = 'Guest' + (100 + Math.floor(Math.random() * 900));
-    return first || guestName;
+    let name = '';
+    try { name = localStorage.getItem('jd_nick') || ''; } catch (e) {}
+    return name || newNickname();
+  }
+  // A computer rival for an online fight (the host's phone swims it).
+  function makeBot(taken) {
+    const all = window.Creatures.SPECIES, mine = window.Pets.current().stage;
+    const names = BOT_NAMES.filter((n) => !taken.has(n));
+    const sp = pick(all);
+    return {
+      name: names.length ? pick(names) : 'Rival',
+      pet: {
+        id: sp.id,
+        stage: Math.max(0, Math.min((sp.stages || 99) - 1, mine + Math.floor(Math.random() * 3) - 1)),
+        style: Math.random() < 0.4 ? { hat: pick(BOT_HATS) } : {},
+      },
+    };
   }
   function onlineMatch(info) {
     const me = info.roster.find((r) => r.id === Online.uid);
@@ -182,7 +207,7 @@
       if (r === me) continue;
       const i = bots.length, off = TRAIL_BACK[i % TRAIL_BACK.length], home = JELLY_X - off;
       bots.push({
-        id: r.id, name: r.name, human: !r.bot, remote: !(r.bot && info.host === Online.uid),
+        id: r.id, name: r.name, human: !r.bot, cpu: !!r.bot, remote: !(r.bot && info.host === Online.uid),
         ally: mode === 'team' && r.team === me.team,
         x: home, home, y: FIGHT_Y, ty: FIGHT_Y, d: null, vy: 0, squash: 0, tilt: 0,
         alive: true, deadAt: 0, score: 0, lastN: -1, aim: 0, aimN: -1, seen: 0, trail: [], off, back: off,
@@ -218,7 +243,8 @@
         start(info) {
           if (!inLobby()) return;
           match = onlineMatch(info);
-          net = { phase: 'count', startAt: info.at, real: info.roster.length - 1, sentAt: 0 };
+          const cpu = info.roster.filter((r) => r.bot).length;
+          net = { phase: 'count', startAt: info.at, real: info.roster.length - 1 - cpu, cpu, sentAt: 0 };
           window.Lobby.close();
           document.body.classList.add('playing');
         },
@@ -229,6 +255,7 @@
           window.Lobby.open(MODES[mode].label, mine.buttons);
           window.Lobby.pick(LOBBY_MESSAGES[why] || LOBBY_MESSAGES.error);
         },
+        bot: makeBot, // computer rivals for empty seats (asked for by the host's phone only)
         state(id, v) {
           const b = match && match.online && match.bots.find((x) => x.id === id && x.remote);
           if (!b) return;
@@ -244,7 +271,9 @@
       create: () => enter({ kind: 'create' }),
       join: (code) => enter({ kind: 'code', code }),
       ready: (on) => Online.setReady(on),
-      say: (text) => Online.say(text),
+      say: (n) => Online.say(n),
+      name: playerName,
+      rename: newNickname,
       leave() { Online.cancel(); room = null; net = null; window.Lobby.close(); },
     };
     window.Lobby.open(MODES[mode].label, mine.buttons);
@@ -441,9 +470,9 @@
 
   // Solo and bot fights get harder with your score. Online everyone must face
   // the same reef at the same pace, so there it follows distance swum instead.
-  function pace() { return match && match.online ? Math.max(0, (match.dist - (FIRST_REEF - JELLY_X)) / SPACING) * 1.9 : score; }
+  function pace() { return match && match.online ? Math.max(0, (match.dist - (FIRST_REEF - JELLY_X)) / SPACING) * 1.9 : cleared; } // obstacles passed: grabbing pearls must not make the swim harder
   function speed() { return Math.min(SPEED_MAX, SPEED_START + pace() * 2.2); }
-  function gapSize() { return Math.max(GAP_MIN, GAP_START - (match && match.online ? reefCount * 1.9 : score) * 1.3); }
+  function gapSize() { return Math.max(GAP_MIN, GAP_START - (match && match.online ? reefCount * 1.9 : cleared) * 1.3); }
 
   function spawnReef(x) {
     // Online fights draw from the room's shared seed so every player gets the same reef.
@@ -540,7 +569,7 @@
   function endRun() {
     if (score > best) { best = score; newBest = true; saveBest(); }
     if (newBest && !match && window.Celebrate) window.Celebrate.play(); // a solo new best gets confetti
-    runResult = window.Pets.recordRun(score, runPearls);
+    runResult = window.Pets.recordRun(score, runPearls + swimPay());
     try { localStorage.setItem('jd_ran', '1'); } catch (e) {} // sign-in is offered after the first run (auth.js)
     if (runResult.evolved) {
       // The reveal waits a moment so the crash can be seen. Until it shows, a
@@ -771,6 +800,7 @@
         if (mode !== 'death' || b.human) {
           ctx.font = '700 10px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
           ctx.fillText(b.name, 0, -37 - up);
+          if (b.cpu) { ctx.font = '700 8px ' + FONT; ctx.fillText('CPU', 0, -48 - up); } // online, say which rivals are the computer
         }
       }
       ctx.rotate(b.alive ? b.tilt : Math.PI * 0.9 * Math.min(1, (time - b.deadAt) * 2));
@@ -866,13 +896,16 @@
       else text(Online.enabled && MODES[mode].online ? MODES[mode].online : MODES[mode].blurb, cx, 200, 15, INK, 600);
       if (net && net.phase === 'count') {
         text(String(Math.max(1, Math.ceil((net.startAt - Online.now()) / 1000))), cx, H * 0.66 - 6, 54, INK);
-        text('Against ' + net.real + ' player' + (net.real === 1 ? '' : 's'), cx, H * 0.66 + 40, 16, INK, 600);
+        const who = [];
+        if (net.real) who.push(net.real + ' player' + (net.real === 1 ? '' : 's'));
+        if (net.cpu) who.push(net.cpu + ' computer rival' + (net.cpu === 1 ? '' : 's'));
+        text('Against ' + who.join(' + '), cx, H * 0.66 + 40, 16, INK, 600);
       } else {
         pill(!match ? 'Tap to swim' : Online.enabled ? 'Tap to enter the lobby' : 'Tap to fight', cx, H * 0.66, 19, ACCENT);
         text('Slip through the coral · grab pearls for +2', cx, H * 0.66 + 46, 13, INK, 500);
         const nm = window.Pets.nextMilestone();
         if (nm) text('Next reward: pass ' + nm[0] + ' obstacles · +' + nm[1] + ' pearls', cx, H * 0.66 + 70, 13, INK, 600);
-        if (best > 0) text('Best ' + best, cx, H * 0.66 + 72, 15, INK, 700);
+        if (best > 0) text('Best ' + best, cx, H * 0.66 + (nm ? 96 : 72), 15, INK, 700);
       }
     } else {
       const t = Math.min(1, (time - deadAt) * 2.5);
@@ -918,7 +951,7 @@
       for (const [kind, ry] of rows) {
         if (kind === 'detail') plain(detail, cx, py + ry, 14, won || newBest ? GOOD : INK, 600);
         else if (kind === 'pearls') {
-          const all = runPearls + bonus + runReward;
+          const all = runPearls + swimPay() + bonus + runReward;
           const str = '+' + all + ' pearl' + (all === 1 ? '' : 's') + (runReward ? ' (reward +' + runReward + ')' : '') + (bonus ? ' (win +' + bonus + ')' : '');
           ctx.font = `600 14px ${FONT}`;
           const w = ctx.measureText(str).width;

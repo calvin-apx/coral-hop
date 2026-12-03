@@ -19,10 +19,10 @@
   // Which list of pet ids a save uses. 2: the list after the old glossy pets were
   // removed (2026-12-03). A save without it is moved over once by moveToNewIds().
   const IDS = 2;
-  // Eggs get dearer with every pet you already own: 30, 50, 70 ... 590 for the last one.
+  // Eggs get dearer with every pet you already own: 20, 30, 40 ... 300 for the last one.
   // One-time rewards for obstacles passed in a single swim. Each pays once per
   // player, ever: reaching 50 again (or 90, short of 100) pays nothing.
-  const MILESTONES = [[50, 5], [100, 10], [150, 15], [200, 20], [250, 25], [300, 30]];
+  const MILESTONES = [[10, 2], [25, 3], [50, 5], [100, 10], [150, 15], [200, 20], [250, 25], [300, 30]];
   function milestone(n) {
     const m = MILESTONES.find(([at]) => at === n);
     s.milestones = s.milestones || {};
@@ -33,7 +33,7 @@
   }
   const nextMilestone = () => MILESTONES.find(([at]) => !(s.milestones || {})[at]) || null;
 
-  function eggCost() { return 30 + 20 * (Object.keys(s.owned).length - 1); }
+  function eggCost() { return 20 + 10 * (Object.keys(s.owned).length - 1); }
 
   // What it takes to evolve *from* a given form (0-based) to the next. A staged
   // pet has three steps and then is done (null): its top form (Royal, Crown) is the goal.

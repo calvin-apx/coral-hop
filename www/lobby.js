@@ -14,7 +14,7 @@
   }
   function busy(on) { for (const b of document.querySelectorAll('#lobby-pick button')) b.disabled = on; }
 
-  /** h: quick() · create() · join(code) · ready(on) · say(text) · leave() */
+  /** h: quick() · create() · join(code) · ready(on) · say(phraseNumber) · leave() · name() · rename() */
   // keep: coming back to the room we were already in, so show it (and its chat) as it was.
   function open(title, handlers, keep) {
     h = handlers;
@@ -27,6 +27,7 @@
   /** Back to the three ways in, with an optional message. */
   function pick(message) {
     show(false); busy(false);
+    if (h && h.name) $('lobby-nick').textContent = h.name();
     $('lobby-msg').textContent = message || '';
     $('lobby-chat').textContent = '';
     ready = false;
@@ -58,9 +59,14 @@
     const current = info.players.filter((p) => !p.old && !p.away);
     const away = info.players.some((p) => p.away);
     const n = current.length, waiting = current.filter((p) => !p.ready).length;
-    $('lobby-status').textContent = n < 2 ? (away ? 'Waiting for the others to finish their fight…' : 'Waiting for another player… (' + n + ' of ' + info.cap + ')')
-      : waiting ? 'The fight starts when everyone is ready (' + n + ' of ' + info.cap + ' here)'
-      : 'Everyone is ready. Starting…';
+    let status;
+    if (n < 2 && away) status = 'Waiting for the others to finish their fight…';
+    else if (n < 2 && info.bots && info.botsIn != null) status = 'Waiting for another player… computer rivals join in ' + info.botsIn + ' s';
+    else if (n < 2 && info.bots) status = "Tap I'm ready. If nobody turns up, computer rivals join in.";
+    else if (n < 2) status = 'Waiting for another player… (' + n + ' of ' + info.cap + ')';
+    else if (waiting) status = 'The fight starts when everyone is ready (' + n + ' of ' + info.cap + ' here)';
+    else status = 'Everyone is ready. Starting…';
+    $('lobby-status').textContent = status;
     const btn = $('lobby-ready');
     btn.textContent = ready ? 'Not ready after all' : "I'm ready";
     btn.classList.toggle('egg', ready); btn.classList.toggle('use', !ready);
@@ -87,12 +93,20 @@
     h.join(code);
   });
   $('lobby-ready').addEventListener('click', () => { if (h) h.ready(!ready); });
-  $('lobby-form').addEventListener('submit', (e) => {
-    e.preventDefault();
-    const box = $('lobby-text');
-    if (h && box.value.trim()) h.say(box.value);
-    box.value = '';
+  // Chat is a row of friendly phrases (Online.PHRASES); there is nowhere to type.
+  const phrases = $('lobby-phrases');
+  (window.Online && window.Online.PHRASES || []).forEach((words, n) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = words;
+    b.addEventListener('click', () => {
+      if (!h || phrases.classList.contains('wait')) return;
+      if (h.say(n) === false) return;
+      phrases.classList.add('wait'); // a short pause between phrases, so nobody floods the room
+      setTimeout(() => phrases.classList.remove('wait'), 1500);
+    });
+    phrases.append(b);
   });
+  $('lobby-rename').addEventListener('click', () => { if (h && h.rename) $('lobby-nick').textContent = h.rename(); });
   $('lobby-leave').addEventListener('click', () => { if (h) h.leave(); });
   $('lobby').addEventListener('pointerdown', (e) => e.stopPropagation());
 

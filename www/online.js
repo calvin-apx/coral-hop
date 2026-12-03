@@ -1,4 +1,5 @@
-/* Jelly Drift — real-player fights: lobbies, chat and live play. No bots.
+/* Jelly Drift — real-player fights: lobbies, chat and live play. Empty seats
+ * are filled with computer rivals that the host's phone swims.
  *
  * A fight happens in a room. Players get into one of three ways:
  *  - Quick match: join the open public room for that fight mode, or open one.
@@ -23,7 +24,13 @@
   const BEAT = 2500;      // how often a public room's host says "still open"
   const FRESH = 8000;     // a public room whose host has been quiet this long is ignored
   const COUNTDOWN = 3500; // line-up frozen → fight starts
-  const CHAT_MAX = 80;
+  // Someone alone in a room who is ready gets computer rivals after this long,
+  // so a fight never waits forever. Empty seats in any fight are filled with them too.
+  const BOT_WAIT = 10000;
+  // Chat is a fixed set of friendly phrases: players send a phrase's number and
+  // every phone shows its own copy of the words, so nobody can type anything else.
+  const PHRASES = ['Hi!', 'Good luck!', 'Have fun!', 'Ready?', 'Wait for me!', 'Let\'s go!', 'GG!', 'Nice swim!', 'Wow!', 'So close!', 'Again?', 'Bye!'];
+  const CHAT_GAP = 1500; // at most one phrase per this many ms
   const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // no I or O: easy to read aloud
   const VER = window.JELLY_VERSION || 0; // players on different builds are kept apart
   const room$ = (id) => 'rooms/' + id;
@@ -157,14 +164,22 @@
         if (r.players[r.hostId]) r.sawHost = true;
         else if (!r.host && r.sawHost) return none(r, 'host'); // the host left
         const ids = Object.keys(r.players).sort((a, b) => r.players[a].j - r.players[b].j);
+        if (r.host) launch(r); // first, so the lobby can show how long until computer rivals join
+        if (r.launched) return;
         h.lobby({
-          code: r.code, mode: r.mode, cap: r.cap, host: r.host,
+          code: r.code, mode: r.mode, cap: r.cap, host: r.host, bots: !!h.bot && !r.code,
+          botsIn: r.readySince ? Math.max(0, Math.ceil((r.readySince + BOT_WAIT - be.now()) / 1000)) : null,
           players: ids.map((id) => ({ name: r.players[id].name, ready: !!r.players[id].ready, me: id === be.uid, host: id === r.hostId, away: r.players[id].here === false, old: (r.players[id].ver || 0) !== VER })),
         });
-        if (r.host) launch(r);
       };
       r.offs.push(be.on(base + '/p', r.onPlayers));
-      r.offs.push(be.onChild(base + '/chat', (key, m) => { if (m && room === r) h.chat({ name: m.n, text: m.t, mine: m.u === be.uid }); }));
+      // Only known phrase numbers are shown; anything else (typed text from an old or altered copy) is dropped.
+      r.offs.push(be.onChild(base + '/chat', (key, m) => {
+        if (!m || room !== r || !Number.isInteger(m.p) || !PHRASES[m.p]) return;
+        h.chat({ name: String(m.n || '').slice(0, 16), text: PHRASES[m.p], mine: m.u === be.uid });
+      }));
+      // The host checks every second whether computer rivals are due, and updates the countdown.
+      if (r.host) r.tick = setInterval(() => { if (room === r && !r.started && r.onPlayers) r.onPlayers(r.players); }, 1000);
       r.offs.push(be.on(base + '/start', (info) => { if (info && room === r && !r.started) started(r, info); }));
     }).catch((e) => {
       const why = e && /^(nocode|full|version)$/.test(e.message) ? e.message : 'error';
@@ -192,11 +207,27 @@
     // A player on another build (an old copy can still get in with a code) is left out.
     const ids = Object.keys(r.players).filter((id) => (r.players[id].ver || 0) === VER && r.players[id].here !== false)
       .sort((a, b) => r.players[a].j - r.players[b].j).slice(0, r.cap);
-    if (ids.length < 2 || !ids.every((id) => r.players[id].ready)) return;
-    r.launched = true;
+    const allReady = ids.length > 0 && ids.every((id) => r.players[id].ready);
+    // Alone and ready: computer rivals join once BOT_WAIT has passed with nobody else turning up.
+    if (allReady && ids.length < 2 && r.h.bot && !r.code) { // not in a friend room: a friend may still be typing the code
+      if (!r.readySince) r.readySince = be.now();
+    } else r.readySince = 0;
+    if (!allReady) return;
+    if (ids.length < 2 && !(r.readySince && be.now() - r.readySince >= BOT_WAIT)) return;
+    r.launched = true; r.readySince = 0;
     clearInterval(r.beat);
     clearOpen(r);
     const roster = ids.map((id, i) => ({ id, name: r.players[id].name, pet: r.players[id].pet, team: i % 2 }));
+    // Fill the empty seats with computer rivals. The host's phone swims them and
+    // publishes their moves like a player's, so everyone sees the same fight.
+    if (r.h.bot) {
+      const taken = new Set(roster.map((e) => e.name));
+      for (let i = 0; roster.length < r.cap; i++) {
+        const b = r.h.bot(taken);
+        taken.add(b.name);
+        roster.push({ id: 'bot' + i, name: b.name, pet: b.pet, team: roster.length % 2, bot: true });
+      }
+    }
     be.update(room$(r.id), { ts: be.now() }); // a room in use is not tidied away as an old one
     be.set(room$(r.id) + '/start', { at: be.now() + COUNTDOWN, seed: Math.floor(Math.random() * 2147483647), host: be.uid, roster });
   }
@@ -216,7 +247,7 @@
   function backToLobby() {
     const r = room;
     if (!r || !r.mine || !r.started) return false;
-    r.started = false; r.launched = false;
+    r.started = false; r.launched = false; r.readySince = 0;
     if (r.stateOff) { r.stateOff(); r.stateOff = null; }
     const base = room$(r.id);
     be.update(r.mine, { ready: false, here: true });
@@ -237,7 +268,7 @@
     const r = room;
     if (!r) return;
     room = null;
-    clearInterval(r.beat);
+    clearInterval(r.beat); clearInterval(r.tick);
     r.offs.forEach((off) => off());
     if (r.stateOff) r.stateOff();
     if (!r.id || !r.mine) return;
@@ -249,11 +280,16 @@
 
   function setReady(on) { if (room && room.mine && !room.started) be.set(room.mine + '/ready', !!on); }
 
-  function say(text) {
-    text = String(text || '').replace(/\s+/g, ' ').trim().slice(0, CHAT_MAX);
-    if (!text || !room || !room.mine) return;
-    const key = be.now().toString(36) + Math.random().toString(36).slice(2, 6);
-    be.set(room$(room.id) + '/chat/' + key, { u: be.uid, n: room.me.name, t: text });
+  /** Say one of the PHRASES, by its number. False if it can't be sent yet. */
+  let lastSaid = 0;
+  function say(n) {
+    if (!Number.isInteger(n) || !PHRASES[n] || !room || !room.mine) return false;
+    const now = be.now();
+    if (now - lastSaid < CHAT_GAP) return false; // no spamming
+    lastSaid = now;
+    const key = now.toString(36) + Math.random().toString(36).slice(2, 6);
+    be.set(room$(room.id) + '/chat/' + key, { u: be.uid, n: room.me.name, p: n });
+    return true;
   }
 
   /** Publish states keyed by player id. */
@@ -276,6 +312,6 @@
     get uid() { return be && be.uid; },
     now: () => (be ? be.now() : Date.now()),
     get inRoom() { return !!(room && room.mine); },
-    join, cancel, leave: cancel, backToLobby, setReady, say, send,
+    PHRASES, join, cancel, leave: cancel, backToLobby, setReady, say, send,
   };
 })();

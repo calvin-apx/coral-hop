@@ -236,8 +236,8 @@ function check(cond, what) { if (!cond) throw new Error(what); }
       const code = (await __until(() => $(A, 'lobby-code-line').querySelector('b'))).textContent;
       $(B, 'lobby-code').value = code; $(B, 'lobby-join').click();
       await __until(() => $(A, 'lobby-players').children.length === 2);
-      $(A, 'lobby-text').value = 'hello'; $(A, 'lobby-form').requestSubmit();
-      await __until(() => /hello/.test($(B, 'lobby-chat').textContent));
+      A.document.querySelectorAll('#lobby-phrases button')[0].click(); // chat is preset phrases: [0] is 'Hi!'
+      await __until(() => /Hi!/.test($(B, 'lobby-chat').textContent));
       $(A, 'lobby-ready').click(); $(B, 'lobby-ready').click();
       await __until(() => A.__jelly.net && A.__jelly.net.phase === 'live' && B.__jelly.net.phase === 'live', 8000);
       __pilot(A, true);
@@ -251,7 +251,7 @@ function check(cond, what) { if (!cond) throw new Error(what); }
       await __until(() => $(A, 'lobby-players').children.length === 2 && !/fight/.test($(A, 'lobby-players').textContent), 5000);
       return { code, ra, rb, chat: $(A, 'lobby-chat').textContent };`);
     check(r.ra.win !== r.rb.win || (r.ra.draw && r.rb.draw), 'both players should agree on the winner: ' + JSON.stringify([r.ra, r.rb]));
-    check(/hello/.test(r.chat), 'chat should still be there after the fight');
+    check(/Hi!/.test(r.chat), 'chat should still be there after the fight');
     return 'room ' + r.code + ', A ' + (r.ra.win ? 'won' : 'lost');
   });
 
