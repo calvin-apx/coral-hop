@@ -328,7 +328,17 @@
     }
   }
 
+  // The Shop tab's dot: an item you don't own costs more than the pearls you had at
+  // your last visit but no more than you have now.
+  const SEEN = 'jd_shop_seen';
+  function seenPearls() { try { return parseInt(localStorage.getItem(SEEN) || '0', 10) || 0; } catch (e) { return 0; } }
+  function markSeen() { try { localStorage.setItem(SEEN, String(st().pearls)); } catch (e) {} }
+  function newlyAffordable() {
+    const was = seenPearls(), now = st().pearls;
+    return ALL_HATS.concat(ALL_EYES).some(([id, , price]) => !owns(id) && price > was && price <= now);
+  }
   function open(id) {
+    markSeen();
     forId = id == null ? null : id;
     trying = {}; flash = null; tab = 'hat'; // start with nothing on trial
     showing = null;
@@ -338,6 +348,7 @@
     cancelAnimationFrame(raf); raf = requestAnimationFrame(animate);
   }
   function close() {
+    markSeen();
     document.body.classList.remove('style-open');
     trying = {}; flash = null; // leaving takes off anything not bought
     cancelAnimationFrame(raf);
@@ -359,5 +370,5 @@
   for (const b of document.querySelectorAll('#style-seg button')) b.addEventListener('click', () => { tab = b.dataset.tab; renderTabs(!!Pets.currentOf(petId()).sp.flat); });
   $('style').addEventListener('pointerdown', (e) => e.stopPropagation());
 
-  window.StyleShop = { open, close };
+  window.StyleShop = { open, close, newlyAffordable };
 })();

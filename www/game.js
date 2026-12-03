@@ -124,7 +124,7 @@
     solo: { label: 'Solo swim', blurb: 'a reef adventure' },
     duel: { label: '1 vs 1', blurb: '1 vs 1 · last pet swimming wins', online: '1 vs 1 · highest score wins', rivals: 1, allies: 0, bonus: 1 },
     team: { label: 'Team fight', blurb: 'Team fight · 3 vs 3 · best total wins', rivals: 3, allies: 2, bonus: 2 },
-    death: { label: 'Death match', blurb: 'Death match · 8 pets · 1 survivor', online: 'Death match · up to 8 · highest score wins', rivals: 7, allies: 0, bonus: 3 },
+    death: { label: 'Survival', blurb: 'Survival · 8 pets · 1 survivor', online: 'Survival · up to 8 · highest score wins', rivals: 7, allies: 0, bonus: 3 },
   };
   const BOT_NAMES = ['Mako', 'Rin', 'Tide', 'Juno', 'Kai', 'Nori', 'Sol', 'Reef', 'Ola', 'Zed', 'Miso', 'Bex', 'Tavi', 'Lumi', 'Oki', 'Dune'];
   const FIGHT_SCALE = 1;

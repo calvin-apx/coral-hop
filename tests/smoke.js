@@ -136,16 +136,25 @@ function check(cond, what) { if (!cond) throw new Error(what); }
     return 'build ' + r.ver;
   });
 
-  await step('map steps open and close their screens', async () => {
+  await step('map: tabs open their sheets, places select then enter', async () => {
     await run(`
-      const visit = (go) => document.querySelector('#map .step[data-go="' + go + '"]').click();
-      visit('pets'); await __until(() => document.body.classList.contains('pets-open')); document.getElementById('pets-close').click();
-      visit('style'); await __until(() => document.body.classList.contains('style-open')); document.getElementById('style-close').click();
-      visit('account'); await __until(() => document.body.classList.contains('auth-open')); document.getElementById('btn-guest').click();
-      if (document.querySelector('#map .step[data-go="soon"]').disabled !== true) throw new Error('Friends Cove should be disabled');
-      visit('duel'); await __until(() => !document.body.classList.contains('map-open') && Game.mode === 'duel', 3000);
+      const tab = (t) => document.querySelector('#tabbar [data-tab="' + t + '"]').click();
+      const spot = (go) => document.querySelector('#map .spot[data-go="' + go + '"]');
+      tab('nursery'); await __until(() => document.body.classList.contains('pets-open')); document.getElementById('pets-close').click();
+      tab('shop'); await __until(() => document.body.classList.contains('style-open')); document.getElementById('style-close').click();
+      tab('profile'); await __until(() => document.body.classList.contains('auth-open')); document.getElementById('btn-guest').click();
+      await __until(() => document.querySelector('#tabbar [aria-selected="true"]').dataset.tab === 'map', 2000); // closing a sheet comes back to the Map tab
+      spot('soon').click();
+      if (ReefMap.selected === 'soon') throw new Error('Friends Cove should not be selectable');
+      if (!/coming soon/.test(document.getElementById('map-note').textContent)) throw new Error('Friends Cove should say it is coming soon');
+      spot('duel').click();
+      if (!document.body.classList.contains('map-open') || ReefMap.selected !== 'duel') throw new Error('a first tap should select, not enter');
+      if (document.getElementById('map-go').textContent !== 'Duel at Duel Rock') throw new Error('the button should name the selected place');
+      spot('duel').click(); await __until(() => !document.body.classList.contains('map-open') && Game.mode === 'duel', 3000);
       document.getElementById('fight-btn').click(); await __until(() => document.body.classList.contains('map-open'));
-      visit('solo'); await __until(() => !document.body.classList.contains('map-open') && Game.mode === 'solo', 3000);`);
+      spot('solo').click(); document.getElementById('map-go').click();
+      await __until(() => !document.body.classList.contains('map-open') && Game.mode === 'solo', 3000);
+      if (/Death match|build [0-9]/.test(document.getElementById('map').innerText)) throw new Error('no "Death match" or build number on the map');`);
   });
 
   await step('solo swim: score, crash, result, retry', async () => {
