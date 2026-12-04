@@ -3114,6 +3114,11 @@
   }
 
 
+  // How a hat sits on a pet seen side-on: its size, a shift (in hat units) and a forward tip.
+  // A fish's hat is sunk onto the head; the seahorse's small upright head takes a smaller
+  // hat set higher and further back, clear of its eye.
+  const HAT_FIT = { fish: { k: 0.74, dx: -0.6, dy: 2.4, tip: 0.12 }, seahorse: { k: 0.58, dx: -2.2, dy: -1.2, tip: 0.05 } };
+
   /** Draw a pet centred on the current origin. o: { squash, tilt, dead, scale, style } */
   function draw(ctx, sp, stage, t, o) {
     o = o || {};
@@ -3142,10 +3147,10 @@
     crest(ctx, f.crest, top[0], top[1] + lift(f.crest), P, t, top[2]);
     if (baseM) ctx.setTransform(baseM); // hats and eyewear go in the plain frame, at the spots the body reported
     if (st && st.hat) {
-      if (st.hat === 'headphones' && lastFace && lastFace[4] && lastHead) sidePhones(ctx, lastFace, lastHead);
+      if (st.hat === 'headphones' && lastFace && lastFace[4] && lastHead) sidePhones(ctx, lastFace, sp.type === 'seahorse' ? [lastHead[0], lastHead[1], lastHead[2] * 0.65, lastHead[3]] : lastHead);
       else if (lastHead && lastFace && lastFace[4]) { // a side-view fish: a smaller hat, sunk onto the head and tipped forward, so it sits on rather than perches
-        const k = lastHead[2] * 0.74;
-        hat(ctx, st.hat, lastHead[0] - 0.6 * k, lastHead[1] + 2.4 * k, k, lastHead[3] * 0.6 + 0.12);
+        const fit = HAT_FIT[sp.type] || HAT_FIT.fish, k = lastHead[2] * fit.k;
+        hat(ctx, st.hat, lastHead[0] + fit.dx * k, lastHead[1] + fit.dy * k, k, lastHead[3] * 0.6 + fit.tip);
       }
       else if (lastHead) hat(ctx, st.hat, lastHead[0], lastHead[1], lastHead[2], lastHead[3] * 0.6);
       else hat(ctx, st.hat, topQ[0], topQ[1] + 1.6 * topQ[2], (top[2] || 1) * topQ[2]); // a little lower, so it rests on the bell
