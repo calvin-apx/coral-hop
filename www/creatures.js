@@ -2826,6 +2826,10 @@
     if (baseM) ctx.setTransform(baseM); // hats and eyewear go in the plain frame, at the spots the body reported
     if (st && st.hat) {
       if (st.hat === 'headphones' && lastFace && lastFace[4] && lastHead) sidePhones(ctx, lastFace, lastHead);
+      else if (lastHead && lastFace && lastFace[4]) { // a side-view fish: a smaller hat, sunk onto the head and tipped forward, so it sits on rather than perches
+        const k = lastHead[2] * 0.74;
+        hat(ctx, st.hat, lastHead[0] - 0.6 * k, lastHead[1] + 2.4 * k, k, lastHead[3] * 0.6 + 0.12);
+      }
       else if (lastHead) hat(ctx, st.hat, lastHead[0], lastHead[1], lastHead[2], lastHead[3] * 0.6);
       else hat(ctx, st.hat, topQ[0], topQ[1] + 1.6 * topQ[2], (top[2] || 1) * topQ[2]); // a little lower, so it rests on the bell
     }
