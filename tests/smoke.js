@@ -470,7 +470,15 @@ function check(cond, what) { if (!cond) throw new Error(what); }
       await __until(() => /hello/.test(A.document.getElementById('lobby-chat').textContent), 3000);
       const panel = A.document.getElementById('lobby-panel').getBoundingClientRect();
       const who = (A.document.querySelector('#lobby-chat .lb-msg.mine .lb-name') || {}).textContent || '';
-      return { typing, code, roomy, sent, who, bottom: Math.round(panel.bottom), h: A.innerHeight, top: Math.round(panel.top) };`);
+      // a stranger joins by Quick match: the host gets no Remove button in a public room
+      const B = document.getElementById('B').contentWindow;
+      await __until(() => B.__jelly && B.Online.uid); await B.Online.ready;
+      B.ReefMap.close(); B.__jelly.press();
+      B.document.getElementById('lobby-quick').click();
+      await __until(() => A.document.querySelectorAll('#lobby-players .lb-seat:not(.empty)').length === 2, 8000);
+      const kick = !!A.document.querySelector('.lobby-kick') || !!A.Online.kick(B.Online.uid);
+      return { typing, code, roomy, sent, who, kick, bottom: Math.round(panel.bottom), h: A.innerHeight, top: Math.round(panel.top) };`);
+    check(!r.kick, 'no Remove in a public room');
     check(r.typing && r.sent && !r.code && r.roomy, 'a public room: a text field that sends, no code row: ' + JSON.stringify(r));
     check(/^.+:$/.test(r.who), 'each message line starts with the sender name: ' + JSON.stringify(r.who));
     check(r.bottom === r.h && r.top >= 0, 'the sheet should sit on the bottom edge: ' + JSON.stringify(r));

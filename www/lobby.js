@@ -206,7 +206,10 @@
     g.append(b);
     if (sub.textContent) g.append(sub);
     row.append(av, g);
-    if (info && info.host && !p.me && !p.away) { // the host can take anyone else out of the room
+    // In a friend room the host can take anyone else out. Not in a public room: there
+    // Quick match would only send them straight back (or move the host to them), and
+    // strangers can simply leave.
+    if (info && info.host && info.code && !p.me && !p.away) {
       const out = document.createElement('button');
       out.type = 'button'; out.className = 'lb-text lobby-kick'; out.textContent = 'Remove';
       out.setAttribute('aria-label', 'Remove ' + p.name);

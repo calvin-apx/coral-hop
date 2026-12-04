@@ -273,7 +273,7 @@
     full: 'That room is full.',
     version: 'You and your friend have different versions of the game. Both reload the page, then try again.',
     host: 'The host left the room.',
-    kicked: 'The host removed you from the room.',
+    kicked: 'The host removed you from the room. Ask the host for a new room.',
     error: 'Could not connect. Check your internet and try again.',
   };
   let room = null; // the room we are in, from getting in until leaving it (it outlives a fight)

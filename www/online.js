@@ -253,7 +253,7 @@
   /** Host only: take a player out of the lobby. They can't come back with the code. */
   function kick(id) {
     const r = room;
-    if (!r || !r.host || !r.mine || r.started || id === be.uid || !r.players[id]) return false;
+    if (!r || !r.host || !r.mine || !r.code || r.started || id === be.uid || !r.players[id]) return false; // friend rooms only
     const base = room$(r.id);
     be.set(base + '/kick/' + id, true);
     be.remove(base + '/p/' + id);
