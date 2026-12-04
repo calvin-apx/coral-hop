@@ -197,12 +197,12 @@
   const KID_STAGES = ['Baby', 'Kid', 'Grown-up'];
   const kidStage = (sp, st) => (st >= sp.stages - 1 ? sp.top : KID_STAGES[st]);
   const FAMILIES = [
-    ['Fish', ['clownfish', 'bluetang', 'gramma', 'firefish', 'banggai', 'goby', 'blenny', 'mandarin', 'yellowtang', 'chromis', 'pajama', 'tailspot', 'sixline', 'flasher', 'flame', 'beauty', 'foxface', 'lionfish', 'angel', 'seahorse', 'puffer', 'boxfish']],
-    ['Shrimp and crabs', ['cleaner', 'fireshrimp', 'peppermint', 'anemone', 'pistol', 'crab', 'coralband', 'bumblebee']],
-    ['Jellies', ['jelly', 'upsidedown', 'blubber', 'nettle', 'friedegg', 'lagoon', 'purplestripe', 'flowerhat']],
+    ['Fish', ['clownfish', 'bluetang', 'gramma', 'firefish', 'banggai', 'goby', 'blenny', 'mandarin', 'yellowtang', 'chromis', 'pajama', 'tailspot', 'sixline', 'flasher', 'flame', 'beauty', 'foxface', 'lionfish', 'angel', 'seahorse', 'puffer', 'boxfish', 'idol', 'trigger']],
+    ['Shrimp and crabs', ['cleaner', 'fireshrimp', 'peppermint', 'anemone', 'pistol', 'crab', 'coralband', 'bumblebee', 'boxer', 'porcelain', 'camel', 'peacock']],
+    ['Jellies', ['jelly', 'upsidedown', 'blubber', 'nettle', 'friedegg', 'lagoon', 'purplestripe', 'flowerhat', 'lionsmane', 'crystal', 'comb', 'boxjelly']],
   ];
   // "About the blue tang", but "About the Pacific sea nettle": place names keep their capital.
-  const animalName = (sp) => (/^(Pacific|Banggai)\b/.test(sp.label) ? sp.label : sp.label.charAt(0).toLowerCase() + sp.label.slice(1));
+  const animalName = (sp) => (/^(Pacific|Banggai|Moorish)\b/.test(sp.label) ? sp.label : sp.label.charAt(0).toLowerCase() + sp.label.slice(1));
   const SHADE = '#9d94c4'; // undiscovered pets: a silhouette clearly darker than the white tile
 
   const fmt = (n) => Number(n).toLocaleString('en-US'); // 100,022
