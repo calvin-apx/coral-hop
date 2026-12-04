@@ -248,17 +248,17 @@ window.PetInfo = {
     food: "Crabs, shellfish and sea urchins",
     facts: ["It can lock a spine on its back upright to wedge itself into a hiding hole.", "Its strong teeth crunch through shells."],
   },
-  boxer: {
-    clue: "I hold a tiny sea anemone in each claw and wave them like pom-poms.",
-    home: "Coral reefs of the Indian and Pacific Oceans",
-    food: "Tiny scraps it catches with its anemones",
-    facts: ["It waves its stinging anemones to keep fish away.", "It is also called the boxer crab."],
+  squat: {
+    clue: "I am a little orange shrimp with white spots, and I wiggle my tail up in the air.",
+    home: "Sea anemones and corals on warm reefs around the world",
+    food: "Bits of food and slime from its anemone",
+    facts: ["It dances by waving its raised tail up and down.", "It lives safely among an anemone's stinging arms."],
   },
-  porcelain: {
-    clue: "I am a white crab with red spots, and I live in a sea anemone.",
-    home: "Sea anemones on reefs of the Indian and Pacific Oceans",
-    food: "Plankton it sweeps from the water",
-    facts: ["It catches food with feathery fans near its mouth.", "It is closer kin to squat lobsters than to true crabs."],
+  marble: {
+    clue: "I am a green shrimp with brown marbles and hairy tufts on my back.",
+    home: "Rocky reefs of the Indian and Pacific Oceans",
+    food: "Small scraps it finds at night",
+    facts: ["Grown-up males have very long thin front claws.", "It hides in cracks by day and comes out at night."],
   },
   camel: {
     clue: "I am a red shrimp with white stripes and a bump on my back, like a camel.",

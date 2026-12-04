@@ -198,7 +198,7 @@
   const kidStage = (sp, st) => (st >= sp.stages - 1 ? sp.top : KID_STAGES[st]);
   const FAMILIES = [
     ['Fish', ['clownfish', 'bluetang', 'gramma', 'firefish', 'banggai', 'goby', 'blenny', 'mandarin', 'yellowtang', 'chromis', 'pajama', 'tailspot', 'sixline', 'flasher', 'flame', 'beauty', 'foxface', 'lionfish', 'angel', 'seahorse', 'puffer', 'boxfish', 'idol', 'trigger']],
-    ['Shrimp and crabs', ['cleaner', 'fireshrimp', 'peppermint', 'anemone', 'pistol', 'crab', 'coralband', 'bumblebee', 'boxer', 'porcelain', 'camel', 'peacock']],
+    ['Shrimp and crabs', ['cleaner', 'fireshrimp', 'peppermint', 'anemone', 'pistol', 'crab', 'coralband', 'bumblebee', 'squat', 'marble', 'camel', 'peacock']],
     ['Jellies', ['jelly', 'upsidedown', 'blubber', 'nettle', 'friedegg', 'lagoon', 'purplestripe', 'flowerhat', 'lionsmane', 'crystal', 'comb', 'boxjelly']],
   ];
   // "About the blue tang", but "About the Pacific sea nettle": place names keep their capital.
