@@ -3235,54 +3235,46 @@
       return head;
     },
 
-    // Peacock mantis shrimp, flat style, side view: a smooth green body that tapers
-    // to a fan tail, a big round head with two eyes on short stalks, and a red club
-    // claw folded under its chin. Baby: a small green shrimp. Juvenile: orange legs,
-    // orange feeler paddles and the red club. Adult: a blue and purple tail fan with
-    // red tips and leopard spots on its head. Royal: a crown.
+    // Peacock mantis shrimp, flat style, side view: a long green shrimp made of
+    // segments, with big eyes on stalks and folded club claws. Baby: a small green
+    // shrimp. Juvenile: orange legs and red club claws. Adult: a rainbow tail fan
+    // and leopard spots on its head. Royal: a crown.
     peacock(ctx, f, P, t, o) {
       const T = Math.max(0, Math.min(3, f.tier != null ? f.tier : f.grow));
-      const L = [10, 12, 13.5, 14.5][T], Hh = [6, 7, 7.8, 8.2][T];
-      const GRN = '#3fc27c', GRND = '#2b9d62', ORA = '#ff8a3d', RED = '#ef4a5a', BLU = '#4a7cf0', PUR = '#9a6cf0', INK = '#2b2440', WH = '#ffffff';
-      const kick = Math.sin(t * 8), wig = Math.sin(t * 3) * 0.08;
-      // tail fan: three rounded paddles
-      ctx.save(); ctx.translate(-L * 0.95, Hh * 0.05); ctx.rotate(wig);
-      for (const a of [-0.5, 0, 0.5]) { ctx.save(); ctx.rotate(Math.PI + a); ctx.fillStyle = T >= 2 ? (a ? PUR : BLU) : GRND; E(ctx, 4, 0, 4.4, 2.1); if (T >= 2) { ctx.fillStyle = RED; E(ctx, 6.6, 0, 1, 1); } ctx.restore(); }
+      const L = [11, 13.5, 15.5, 16.5][T], Hh = [5.5, 6.5, 7.2, 7.6][T];
+      const GRN = '#3fbf7a', GRND = '#2a9a5f', ORA = '#ff8a3d', RED = '#e8414f', BLU = '#4a7cf0', PUR = '#a06bf0', INK = '#2b2440', WH = '#ffffff';
+      const kick = Math.sin(t * 8), wig = Math.sin(t * 3) * 0.06;
+      ctx.save(); ctx.translate(-L * 0.95, Hh * 0.1); ctx.rotate(wig); // tail fan
+      for (const a of [-0.6, -0.2, 0.2, 0.6]) { ctx.save(); ctx.rotate(Math.PI + a); ctx.fillStyle = T >= 2 ? (Math.abs(a) > 0.3 ? PUR : BLU) : GRND; E(ctx, 4.2, 0, 4.6, 1.9); if (T >= 2) { ctx.fillStyle = RED; E(ctx, 6.6, 0, 1, 1); } ctx.restore(); }
       ctx.restore();
-      // little legs under the body
-      ctx.strokeStyle = T >= 1 ? ORA : GRND; ctx.lineWidth = 1.4; ctx.lineCap = 'round';
-      for (let i = 0; i < 4; i++) { const x = L * (0.15 - i * 0.24), sw = (i % 2 ? kick : -kick) * 0.8; ctx.beginPath(); ctx.moveTo(x, Hh * 0.55); ctx.lineTo(x + 0.6 + sw, Hh + 1.8); ctx.stroke(); }
-      // feeler paddles: two little orange ovals up in front (from the juvenile on)
-      if (T >= 1) { ctx.fillStyle = ORA; for (const [dx, a] of [[0, -0.5], [1.4, -0.2]]) { ctx.save(); ctx.translate(L * 0.95 + dx, -Hh * 0.55); ctx.rotate(a + Math.sin(t * 4 + dx) * 0.1); E(ctx, 1.5, -2.6, 1.3, 2.6); ctx.restore(); } }
-      // the body: smooth and tapering, with soft segment lines
-      const body = () => { ctx.beginPath(); ctx.moveTo(-L * 0.95, -Hh * 0.35); ctx.bezierCurveTo(-L * 0.5, -Hh * 0.95, L * 0.3, -Hh * 1.0, L * 0.55, -Hh * 0.75);
-        ctx.lineTo(L * 0.55, Hh * 0.6); ctx.bezierCurveTo(L * 0.2, Hh * 0.85, -L * 0.5, Hh * 0.75, -L * 0.95, Hh * 0.35); ctx.closePath(); };
-      ctx.fillStyle = GRN; body(); ctx.fill();
-      ctx.save(); body(); ctx.clip(); ctx.strokeStyle = 'rgba(43,157,98,0.55)'; ctx.lineWidth = 0.9;
-      for (let i = 0; i < 3; i++) { const x = -L * 0.6 + i * L * 0.32; ctx.beginPath(); ctx.moveTo(x, -Hh); ctx.quadraticCurveTo(x + 1.2, 0, x, Hh); ctx.stroke(); }
-      ctx.restore();
-      // the head: a big round front end
-      const hx = L * 0.72, hy = -Hh * 0.05, hr = Hh * 0.95;
-      ctx.fillStyle = GRN; E(ctx, hx, hy, hr * 1.05, hr);
-      if (T >= 2) { ctx.fillStyle = GRND; [[-0.55, -0.55], [-0.2, -0.7], [-0.6, -0.1], [-0.3, 0.3], [0.1, -0.45]].forEach(([x, y]) => E(ctx, hx + hr * x, hy + hr * y, 0.9, 0.9)); }
-      // the club claw folded under the chin
-      ctx.fillStyle = T >= 1 ? RED : GRND; E(ctx, hx + hr * 0.1, hy + hr * 1.0, 2.2, 1.5, 0.3);
-      ctx.strokeStyle = T >= 1 ? RED : GRND; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(hx - hr * 0.3, hy + hr * 0.8); ctx.lineTo(hx + hr * 0.1, hy + hr * 1.0); ctx.stroke();
-      // two eyes on short stalks on top of the head
-      const er = 2.1, blink = (t % 3.4) < 0.12 ? 0.15 : 1, eyes = [[hx + hr * 0.15, hy - hr * 1.45], [hx + hr * 0.75, hy - hr * 1.25]];
-      ctx.strokeStyle = GRND; ctx.lineWidth = 1.7;
-      for (const [ex, ey] of eyes) { ctx.beginPath(); ctx.moveTo(ex - 0.5, hy - hr * 0.7); ctx.lineTo(ex, ey + 1.5); ctx.stroke(); }
-      headAt(ctx, hx - hr * 0.55, hy - hr * 0.95, -0.15, [0.78, 0.86, 0.94, 1][T]);
-      if (T === 3 && !o.noCrown) tinyCrown(ctx, hx - hr * 0.6, hy - hr * 0.9, -0.2, 0.85);
-      for (const [ex, ey] of eyes) {
-        ctx.fillStyle = WH; E(ctx, ex, ey, er + 0.9, er + 0.9);
-        if (o.dead) { ctx.strokeStyle = INK; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(ex - 1.6, ey - 1.6); ctx.lineTo(ex + 1.6, ey + 1.6); ctx.moveTo(ex + 1.6, ey - 1.6); ctx.lineTo(ex - 1.6, ey + 1.6); ctx.stroke(); }
-        else { ctx.fillStyle = INK; E(ctx, ex, ey, er, er * 1.1 * blink); if (blink === 1) { ctx.fillStyle = WH; E(ctx, ex + er * 0.3, ey - er * 0.38, er * 0.32, er * 0.32); } }
+      ctx.strokeStyle = T >= 1 ? ORA : GRND; ctx.lineWidth = 1.3; ctx.lineCap = 'round';
+      for (let i = 0; i < 6; i++) { const x = L * (0.35 - i * 0.2), sw = (i % 2 ? kick : -kick) * 0.8; ctx.beginPath(); ctx.moveTo(x, Hh * 0.6); ctx.lineTo(x + 0.6 + sw, Hh + 2); ctx.stroke(); }
+      ctx.fillStyle = GRND; E(ctx, 0, Hh * 0.15, L, Hh * 0.9); // the body: segments overlapping, tail to head
+      ctx.fillStyle = GRN;
+      for (let i = 0; i < 6; i++) { const x = -L * 0.82 + i * L * 0.3; E(ctx, x, -Hh * 0.05, L * 0.2, Hh * (0.75 + Math.min(i, 3) * 0.06)); }
+      if (T >= 1) { ctx.strokeStyle = GRND; ctx.lineWidth = 0.9; for (let i = 0; i < 5; i++) { const x = -L * 0.67 + i * L * 0.3; ctx.beginPath(); ctx.moveTo(x, -Hh * 0.7); ctx.quadraticCurveTo(x + 1.2, 0, x, Hh * 0.6); ctx.stroke(); } }
+      ctx.fillStyle = GRN; E(ctx, L * 0.85, -Hh * 0.25, L * 0.3, Hh * 0.85); // the head
+      if (T >= 2) { ctx.fillStyle = GRND; [[0.72, -0.6], [0.9, -0.75], [0.8, -0.2], [1.0, -0.4], [0.66, -0.1]].forEach(([x, y]) => E(ctx, L * x, Hh * y, 0.8, 0.8)); }
+      // a folded club claw tucked under the head
+      ctx.save(); ctx.translate(L * 0.78, Hh * 0.45); ctx.rotate(kick * 0.03);
+      ctx.strokeStyle = T >= 1 ? RED : GRND; ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(1.5, 3.2); ctx.lineTo(-1.2, 4.2); ctx.stroke();
+      ctx.fillStyle = T >= 1 ? RED : GRND; E(ctx, -1.6, 4.3, 1.5, 1.3); ctx.restore();
+      // big eyes on short stalks, set high
+      const ex = L * 1.0, ey = -Hh * 1.3, er = 2.4, blink = (t % 3.4) < 0.12 ? 0.15 : 1;
+      ctx.strokeStyle = GRND; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(L * 0.92, -Hh * 0.8); ctx.lineTo(ex, ey + 1.5); ctx.stroke();
+      headAt(ctx, L * 0.72, -Hh * 1.05, 0.2, [0.8, 0.9, 1, 1.05][T]);
+      if (T === 3 && !o.noCrown) tinyCrown(ctx, L * 0.66, -Hh * 1.02, -0.1, 0.95);
+      ctx.fillStyle = WH; E(ctx, ex, ey, er + 0.9, er + 0.9);
+      if (o.dead) { ctx.strokeStyle = INK; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(ex - 1.8, ey - 1.8); ctx.lineTo(ex + 1.8, ey + 1.8); ctx.moveTo(ex + 1.8, ey - 1.8); ctx.lineTo(ex - 1.8, ey + 1.8); ctx.stroke(); }
+      else {
+        ctx.fillStyle = INK; E(ctx, ex, ey, er, er * 1.1 * blink);
+        if (blink === 1) { ctx.fillStyle = WH; E(ctx, ex + er * 0.3, ey - er * 0.38, er * 0.32, er * 0.32); }
+        ctx.strokeStyle = INK; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.arc(L * 1.08, Hh * 0.05, 1.3, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
       }
-      if (!o.dead) { ctx.strokeStyle = INK; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(hx + hr * 0.62, hy + hr * 0.2, 1.4, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke(); }
-      ctx.fillStyle = 'rgba(255,110,140,0.5)'; E(ctx, hx + hr * 0.15, hy + hr * 0.25, 1.7, 1.1);
-      lastFace = faceAt(ctx, [eyes[1][0], eyes[1][1], 0, 1, true]);
-      return [hx - hr * 0.6, hy - hr * 1.0];
+      ctx.fillStyle = 'rgba(255,110,140,0.5)'; E(ctx, L * 0.9, Hh * 0.15, 1.6, 1.1);
+      lastFace = faceAt(ctx, [ex, ey, 0, 1, true]);
+      return [L * 0.66, -Hh * 1.1];
     },
 
     // Lion's mane jellyfish, flat style, front view: a red-orange bell with a
