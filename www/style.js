@@ -22,7 +22,8 @@
   // The whole catalogue: [id, name, price in pearls].
   const ALL_HATS = [['bow', 'Bow', 20], ['flower', 'Flower', 20], ['cap', 'Cap', 30], ['party', 'Party hat', 30], ['tophat', 'Top hat', 50],
     ['beanie', 'Beanie', 24], ['pirate', 'Pirate hat', 40], ['chef', 'Chef hat', 30], ['headphones', 'Headphones', 40], ['sailor', 'Sailor cap', 24],
-    ['wizard', 'Wizard hat', 50], ['cowboy', 'Cowboy hat', 36], ['viking', 'Viking helmet', 44], ['straw', 'Straw hat', 24]];
+    ['wizard', 'Wizard hat', 50], ['cowboy', 'Cowboy hat', 36], ['viking', 'Viking helmet', 44], ['straw', 'Straw hat', 24],
+    ['starfish', 'Starfish clip', 24], ['shell', 'Shell crown', 36], ['tiara', 'Pearl tiara', 44], ['coral', 'Coral antlers', 30]]; // the last four: sea things, made for the reef
   const ALL_EYES = [['round', 'Glasses', 30], ['shades', 'Shades', 40], ['star', 'Star shades', 50], ['heart', 'Heart shades', 36],
     ['monocle', 'Monocle', 40], ['patch', 'Eye patch', 24], ['goggles', 'Goggles', 36]];
   const KEYS = ['hat', 'eyes'];

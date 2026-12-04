@@ -469,7 +469,7 @@
       }
       ctx.fillStyle = '#c93677'; ctx.beginPath(); ctx.arc(0, -3, 3, 0, TAU); ctx.fill();
     } else if (kind === 'flower') {
-      ctx.fillStyle = '#fff';
+      ctx.fillStyle = '#ff8fc8'; // pink petals: a white flower vanished on white tiles and pale pets
       for (let i = 0; i < 5; i++) {
         const a = -Math.PI / 2 + (i * TAU) / 5;
         ctx.beginPath(); ctx.arc(4 + Math.cos(a) * 5, -5 + Math.sin(a) * 5, 4, 0, TAU); ctx.fill();
@@ -540,6 +540,40 @@
       ctx.fillStyle = '#f0d48a'; ctx.beginPath(); ctx.ellipse(0, -0.5, 16.5, 3.8, 0, 0, TAU); ctx.fill();
       ctx.fillStyle = '#e6c264'; ctx.beginPath(); ctx.arc(0, -1.5, 8.5, Math.PI, 0); ctx.closePath(); ctx.fill();
       ctx.fillStyle = '#ff6b6b'; ctx.beginPath(); ctx.rect(-8.4, -4.4, 16.8, 2.4); ctx.fill();
+    // ---- sea things, made for the reef ----
+    } else if (kind === 'starfish') { // a starfish clipped on at a jaunty angle
+      ctx.translate(2, -6); ctx.rotate(0.25);
+      ctx.fillStyle = '#ff8a4c'; ctx.strokeStyle = '#d9622a'; ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, r = i % 2 ? 4 : 9.5; ctx[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); }
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#ffd2b0'; for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + (i * TAU) / 5; ctx.beginPath(); ctx.arc(Math.cos(a) * 5, Math.sin(a) * 5, 1, 0, TAU); ctx.fill(); }
+      ctx.beginPath(); ctx.arc(0, 0, 1.4, 0, TAU); ctx.fill();
+    } else if (kind === 'shell') { // a scallop shell worn like a crown
+      ctx.fillStyle = '#f7a48b'; ctx.strokeStyle = '#d9735a'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(-3.5, 0);
+      for (let i = 0; i <= 6; i++) { const a = Math.PI + 0.2 + (i * (Math.PI - 0.4)) / 6, b = Math.PI + 0.2 + ((i + 0.5) * (Math.PI - 0.4)) / 6; ctx.lineTo(Math.cos(a) * 12, -2 + Math.sin(a) * 13); if (i < 6) ctx.quadraticCurveTo(Math.cos(b) * 14.5, -2 + Math.sin(b) * 15.5, Math.cos(a + (Math.PI - 0.4) / 6) * 12, -2 + Math.sin(a + (Math.PI - 0.4) / 6) * 13); }
+      ctx.lineTo(3.5, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 1.1;
+      for (let i = 1; i < 6; i++) { const a = Math.PI + 0.2 + (i * (Math.PI - 0.4)) / 6; ctx.beginPath(); ctx.moveTo(0, -1); ctx.lineTo(Math.cos(a) * 11, -2 + Math.sin(a) * 12); ctx.stroke(); }
+      ctx.fillStyle = '#d9735a'; ctx.beginPath(); ctx.rect(-4.5, -1.5, 9, 3); ctx.fill();
+    } else if (kind === 'tiara') { // a gold band set with pearls
+      ctx.strokeStyle = '#e0a82e'; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.arc(0, 9, 12, Math.PI * 1.22, Math.PI * 1.78); ctx.stroke();
+      const P = [[-8, -2, 2.2], [-4.4, -4.6, 2.6], [0, -7, 3.6], [4.4, -4.6, 2.6], [8, -2, 2.2]];
+      for (const [x, y, r] of P) {
+        ctx.fillStyle = '#d9cfee'; ctx.beginPath(); ctx.arc(x, y, r + 0.7, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#fffaf0'; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x - r * 0.35, y - r * 0.35, r * 0.35, 0, TAU); ctx.fill();
+      }
+    } else if (kind === 'coral') { // two little branches of pink coral, like antlers
+      ctx.strokeStyle = '#ff6fae'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      for (const s of [-1, 1]) {
+        ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(s * 3, 0); ctx.quadraticCurveTo(s * 5, -8, s * 9, -15); ctx.stroke();
+        ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(s * 5.4, -7); ctx.quadraticCurveTo(s * 10, -8, s * 12.5, -11); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(s * 7.4, -11.5); ctx.lineTo(s * 5.5, -16); ctx.stroke();
+        ctx.fillStyle = '#ffb3d6'; for (const [x, y] of [[9, -15], [12.5, -11], [5.5, -16]]) { ctx.beginPath(); ctx.arc(s * x, y, 1.8, 0, TAU); ctx.fill(); }
+      }
     }
     ctx.restore();
   }
