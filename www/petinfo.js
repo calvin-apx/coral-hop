@@ -200,4 +200,40 @@ window.PetInfo = {
     food: 'Algae and tiny animals',
     facts: ['Its body is covered in hard plates, like armour.', 'It swims by buzzing its small fins, like a little boat.', 'Its bright colours warn fish that it tastes bad.'],
   },
+  coralband: {
+    clue: 'I am a pale shrimp with bright red bands, long white feelers and long claws.',
+    home: 'Coral reefs in warm seas around the world',
+    food: 'Leftover food, and tiny pests it picks off fish',
+    facts: ['Its third pair of legs ends in big claws, much longer than the rest.', 'Pairs often live together and stay partners for a long time.', 'Fish visit it to have their skin cleaned.'],
+  },
+  bumblebee: {
+    clue: 'I am a tiny shrimp with dark and yellow stripes, just like a bee.',
+    home: 'Shallow, warm reefs, hiding under rocks',
+    food: 'The tiny tube feet of sea urchins and starfish',
+    facts: ['A grown-up is only about 2 centimetres long.', 'It is shy and spends a lot of time hiding.'],
+  },
+  friedegg: {
+    clue: 'From above I look just like a fried egg: white all round, with a yellow dome in the middle.',
+    home: 'The Mediterranean Sea',
+    food: 'Plankton, plus food made by tiny algae living inside it',
+    facts: ['Its sting is so weak that it is harmless to people.', 'Little fish often swim under its bell for shelter.'],
+  },
+  lagoon: {
+    clue: 'I am a brown jellyfish covered in white spots, and I love the sunshine.',
+    home: 'Warm lagoons of the western Pacific, like Palau',
+    food: 'Plankton, and food made by tiny algae in its body',
+    facts: ['Tiny algae live inside it and make food from sunlight.', 'In Jellyfish Lake in Palau, millions of them follow the sun across the lake every day.'],
+  },
+  purplestripe: {
+    clue: 'My pale bell has purple stripes spreading out like the spokes of a wheel.',
+    home: 'The Pacific coast of California',
+    food: 'Plankton, fish eggs and other jellies',
+    facts: ['Its bell can grow to about 70 centimetres across.', 'Young crabs sometimes ride along on its bell.'],
+  },
+  flowerhat: {
+    clue: 'Colourful curly tentacles stick out all over my bell, like flowers on a hat.',
+    home: 'Coastal waters off Brazil, Argentina and southern Japan',
+    food: 'Small fish',
+    facts: ['It rests near the sea floor in the day and swims up at night.', 'Its tentacles are tipped with bright pink and green.'],
+  },
 };

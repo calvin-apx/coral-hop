@@ -332,7 +332,7 @@
     h.create();
   });
   $('lobby-join').addEventListener('click', () => { if (h && !busy) codeView(''); });
-  $('lobby-rename').addEventListener('click', () => { if (h && h.rename) $('lobby-nick').textContent = h.rename(); });
+  $('lobby-rename').addEventListener('click', () => { window.ReefMap.rename((name) => { $('lobby-nick').textContent = name; }); });
   $('lobby-code-show').addEventListener('click', () => { if (info && info.code) copyCode(info.code); });
   $('lobby-share').addEventListener('click', () => { if (info && info.code) shareCode(info.code); });
   $('lobby-start').addEventListener('click', () => { if (h && h.start) h.start(false); });

@@ -1,8 +1,9 @@
 /* Jelly Drift — the pets.
  *
- * 32 species, each its own animal: the list of 30 famous aquarium animals,
+ * 38 species, each its own animal: the list of 30 famous aquarium animals,
  * with Mochi the moon jellyfish (the mascot, once called Pip) among them,
- * plus the pufferfish and yellow boxfish (added 2026-12-03 to fill the grid).
+ * plus the pufferfish and yellow boxfish (added 2026-12-03 to fill the grid), and
+ * two more shrimp and four more jellies (added 2026-12-04).
  * Every one is drawn in the flat style with four
  * designed stages (Baby, Juvenile, Adult, then Royal or another top title).
  *
@@ -49,6 +50,13 @@
     // added after the list, so every earlier pet keeps its id
     ['puffer', ['Puffy', 'Pufflet', 'Puffora', 'Royal Puffora'], 40, 35, 'none'],
     ['boxfish', ['Boxy', 'Boxlet', 'Boxora', 'Royal Boxora'], 50, 210, 'none'],
+    // added 2026-12-04 to fill the shrimp and jelly rows
+    ['coralband', ['Bandi', 'Bandit', 'Bandora', 'Royal Bandora'], 352, 255, 'none'],
+    ['bumblebee', ['Bumble', 'Bumblet', 'Bumbora', 'Royal Bumbora'], 48, 255, 'none'],
+    ['friedegg', ['Yolky', 'Yolklet', 'Yolkora', 'Royal Yolkora'], 42, 45, 'none'],
+    ['lagoon', ['Dotty', 'Dotlet', 'Dottora', 'Royal Dottora'], 30, 35, 'none'],
+    ['purplestripe', ['Violet', 'Violette', 'Violora', 'Royal Violora'], 285, 300, 'none'],
+    ['flowerhat', ['Posy', 'Poslet', 'Posora', 'Royal Posora'], 195, 330, 'none'],
   ];
   // Saves made before 2026-12-03 used the ids of this older list (the old glossy pets
   // were removed then). pets.js uses it to move those saves over to the new ids.
@@ -58,7 +66,7 @@
   const RETIRED = { dumbo: 'upsidedown', firefly: 'firefish', mantis: 'pistol', cuttlefish: 'mandarin', seaangel: 'blubber', krill: 'fireshrimp', scallop: 'anemone', copepod: 'cleaner', bobtail: 'banggai', seahare: 'blenny', conch: 'yellowtang', clam: 'gramma', yeti: 'crab', spidercrab: 'peppermint', squid: 'nettle', octopus: 'lionfish', slug: 'flasher', vampire: 'beauty', isopod: 'goby', lobster: 'flame', snail: 'tailspot', fiddler: 'sixline', nautilus: 'foxface', barnacle: 'chromis', limpet: 'pajama', cowrie: 'bluetang', shrimp: 'clownfish', harlequin: 'angel', hermit: 'seahorse' };
   // Pets redrawn in the flat style with a fixed number of designed stages
   // (Baby, Juvenile, Adult, then a top stage). They stop evolving at the last one.
-  const STAGED = { clownfish: 4, jelly: 4, bluetang: 4, gramma: 4, banggai: 4, firefish: 4, blenny: 4, goby: 4, mandarin: 4, angel: 4, seahorse: 4, yellowtang: 4, chromis: 4, pajama: 4, tailspot: 4, sixline: 4, flasher: 4, flame: 4, beauty: 4, foxface: 4, lionfish: 4, cleaner: 4, fireshrimp: 4, peppermint: 4, anemone: 4, pistol: 4, crab: 4, upsidedown: 4, blubber: 4, nettle: 4, puffer: 4, boxfish: 4 };
+  const STAGED = { clownfish: 4, jelly: 4, bluetang: 4, gramma: 4, banggai: 4, firefish: 4, blenny: 4, goby: 4, mandarin: 4, angel: 4, seahorse: 4, yellowtang: 4, chromis: 4, pajama: 4, tailspot: 4, sixline: 4, flasher: 4, flame: 4, beauty: 4, foxface: 4, lionfish: 4, cleaner: 4, fireshrimp: 4, peppermint: 4, anemone: 4, pistol: 4, crab: 4, upsidedown: 4, blubber: 4, nettle: 4, puffer: 4, boxfish: 4, coralband: 4, bumblebee: 4, friedegg: 4, lagoon: 4, purplestripe: 4, flowerhat: 4 };
   // What the top stage is called, when 'Royal' doesn't fit the animal.
   const TOPS = { jelly: 'Crown', gramma: 'Regal', mandarin: 'Emperor', angel: 'Imperial' };
   const CRESTS = ['crown', 'horns', 'halo', 'lure', 'wings'];
@@ -111,6 +119,12 @@
     nettle: 'Pacific sea nettle',
     puffer: 'Pufferfish',
     boxfish: 'Yellow boxfish',
+    coralband: 'Coral banded shrimp',
+    bumblebee: 'Bumblebee shrimp',
+    friedegg: 'Fried egg jellyfish',
+    lagoon: 'Spotted lagoon jellyfish',
+    purplestripe: 'Purple-striped jellyfish',
+    flowerhat: 'Flower hat jellyfish',
   };
 
   // A few animals are known for their eyes, so those are not left to the usual rotation.
@@ -578,7 +592,7 @@
     ctx.restore();
   }
   // Pets whose crown sits well clear of their eyes keep it under eyewear.
-  const CROWN_CLEAR = { jelly: 1, blubber: 1, nettle: 1 };
+  const CROWN_CLEAR = { jelly: 1, blubber: 1, nettle: 1, friedegg: 1, lagoon: 1, purplestripe: 1, flowerhat: 1 };
   // Headphones on a pet seen side-on: one cup over the ear behind the eye, the band over the head.
   function sidePhones(ctx, fc, hd) {
     const sc = hd[2], cx = fc[0] - 10 * sc, cy = fc[1] - 1 * sc;
@@ -2829,7 +2843,276 @@
       lastFace = faceAt(ctx, [0, ey, g, 1, false]);
       return [0, top - 1];
     },
+
+    // Coral banded shrimp, flat style, side view: a pale shrimp with bold red bands,
+    // lilac legs and long claws held out in front. Baby: a small pale shrimp with
+    // two pink bands. Juvenile: bold red bands and small claws. Adult: long banded
+    // claws and long white feelers. Royal: a crown.
+    coralband(ctx, f, P, t, o) {
+      const T = Math.max(0, Math.min(3, f.tier != null ? f.tier : f.grow));
+      const L = [11, 13.5, 15.5, 17][T], Hh = [7, 8.5, 9.5, 10][T];
+      const BOD = '#fff1ec', BODD = '#ecd3cf', RED = '#d8344a', PINK = '#f3a3ae', LEG = '#a497e6';
+      const kick = Math.sin(t * 8), wav = Math.sin(t * 2.5) * 0.15;
+      shrimpFeelers(ctx, L, Hh, T, wav, BODD, '#ffffff', 3);
+      ctx.save(); ctx.translate(-L * 0.82, Hh * 0.05); // tail fan, red-tipped once banded
+      for (const a of [-0.55, 0, 0.55]) { ctx.save(); ctx.rotate(Math.PI + a + Math.sin(t * 5) * 0.08); ctx.fillStyle = BODD; E(ctx, 4.8, 0, 5.2, 2.5); ctx.fillStyle = T ? RED : PINK; E(ctx, 6.6, 0, 1.8, 1.6); ctx.restore(); }
+      ctx.restore();
+      ctx.strokeStyle = LEG; ctx.lineWidth = 1.2; ctx.lineCap = 'round'; // thin lilac walking legs
+      for (let i = 0; i < 5; i++) { const x = L * (0.4 - i * 0.2), sw = (i % 2 ? kick : -kick); ctx.beginPath(); ctx.moveTo(x, Hh * 0.4); ctx.lineTo(x + 0.8 + sw, Hh * 0.75 + 2.4); ctx.stroke(); }
+      const body = shrimpBody(ctx, L, Hh);
+      ctx.fillStyle = BOD; body(); ctx.fill();
+      ctx.save(); body(); ctx.clip(); // wide bands across the body
+      ctx.strokeStyle = T ? RED : PINK; ctx.lineWidth = Hh * (T ? 0.42 : 0.3);
+      for (const x of (T ? [-0.62, -0.28, 0.06, 0.38] : [-0.45, 0.02])) { ctx.beginPath(); ctx.moveTo(L * x - 1, -Hh * 1.3); ctx.quadraticCurveTo(L * x + 2.5, 0, L * x - 0.5, Hh * 1.2); ctx.stroke(); }
+      ctx.restore();
+      // claws: a stub on a baby, small on a juvenile, then long banded claws held out front
+      const len = [3, 6, 13, 14.5][T], ang = -0.3 + kick * 0.04;
+      for (const far of (T >= 2 ? [1, 0] : [0])) {
+        const ax = L * 0.55 - far * 1.5, ay = Hh * 0.45, bx = L * (T >= 2 ? 1.0 : 0.8) - far * 1.5, by = Hh * 0.8 - far;
+        ctx.strokeStyle = far ? BODD : BOD; ctx.lineWidth = T >= 2 ? 2.2 : 1.8; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+        ctx.save(); ctx.translate(bx, by); ctx.rotate(ang - far * 0.15);
+        ctx.fillStyle = far ? BODD : BOD; E(ctx, len * 0.45, 0, len * 0.45, T >= 2 ? 2.2 : 1.8);
+        E(ctx, len * 0.92, -0.9, len * 0.2, 0.75, -0.2); E(ctx, len * 0.92, 0.9, len * 0.2, 0.75, 0.2);
+        if (T >= 1) { ctx.fillStyle = RED; E(ctx, len * 0.3, 0, len * 0.08, 1.85); if (T >= 2) E(ctx, len * 0.66, 0, len * 0.07, 1.6); }
+        ctx.restore();
+      }
+      return shrimpHead(ctx, L, Hh, T, t, o, { ring: false, nose: BODD });
+    },
+
+    // Bumblebee shrimp, flat style, side view: a tiny chubby dark shrimp striped
+    // yellow like a bee. Baby: a small dark shrimp with one yellow band. Juvenile:
+    // yellow bands all along and a yellow tail. Adult: little white dots, orange claw
+    // tips and long feelers. Royal: a crown.
+    bumblebee(ctx, f, P, t, o) {
+      const T = Math.max(0, Math.min(3, f.tier != null ? f.tier : f.grow));
+      const L = [9.5, 11, 12.5, 13.5][T], Hh = [7.5, 8.8, 9.8, 10.3][T];
+      const BOD = '#3d3552', BODD = '#2c2640', YEL = '#ffd23f', WH = '#ffffff', ORA = '#ff8a3d';
+      const kick = Math.sin(t * 8), wav = Math.sin(t * 2.5) * 0.15;
+      shrimpFeelers(ctx, L, Hh, T, wav, BODD, ORA, 2);
+      ctx.save(); ctx.translate(-L * 0.82, Hh * 0.05); // tail fan: dark, then yellow
+      for (const a of [-0.55, 0, 0.55]) { ctx.save(); ctx.rotate(Math.PI + a + Math.sin(t * 5) * 0.08); ctx.fillStyle = T ? YEL : BODD; E(ctx, 4.4, 0, 4.8, 2.4); ctx.restore(); }
+      ctx.restore();
+      ctx.strokeStyle = BODD; ctx.lineWidth = 1.3; ctx.lineCap = 'round';
+      for (let i = 0; i < 5; i++) { const x = L * (0.45 - i * 0.2), sw = (i % 2 ? kick : -kick); ctx.beginPath(); ctx.moveTo(x, Hh * 0.4); ctx.lineTo(x + 0.8 + sw, Hh * 0.75 + 2); ctx.stroke(); }
+      const body = shrimpBody(ctx, L, Hh);
+      ctx.fillStyle = BOD; body(); ctx.fill();
+      ctx.save(); body(); ctx.clip();
+      ctx.strokeStyle = YEL; ctx.lineWidth = Hh * 0.34;
+      for (const x of (T ? [-0.6, -0.22, 0.16] : [-0.2])) { ctx.beginPath(); ctx.moveTo(L * x - 1, -Hh * 1.3); ctx.quadraticCurveTo(L * x + 2.5, 0, L * x - 0.5, Hh * 1.2); ctx.stroke(); }
+      if (T >= 2) { ctx.fillStyle = WH; [[-0.42, -0.45], [-0.02, -0.6], [-0.42, 0.15], [0.32, -0.75], [-0.8, -0.1]].forEach(([x, y]) => E(ctx, L * x, Hh * y, 0.8, 0.8)); }
+      ctx.restore();
+      ctx.save(); ctx.translate(L * 0.62, Hh * 0.85); ctx.rotate(0.5 + kick * 0.1); // a chubby little claw
+      ctx.fillStyle = BODD; E(ctx, 2.4, 0, 2.8, 1.5); if (T >= 2) { ctx.fillStyle = ORA; E(ctx, 4.6, 0, 1.1, 1.1); }
+      ctx.restore();
+      return shrimpHead(ctx, L, Hh, T, t, o, { ring: true, smile: '#fff3c4', nose: BODD });
+    },
+
+    // Fried egg jellyfish, flat style, front view: a creamy white disc with a big
+    // yellow "yolk" dome in the middle and short stubby arms underneath.
+    // Baby: a small disc with a little yolk and three stubs. Juvenile: a big round
+    // yolk and a row of stubby arms. Adult: purple knobs on the arms and a ring of
+    // dots round the yolk. Royal: a crown.
+    friedegg(ctx, f, P, t, o) {
+      const T = Math.max(0, Math.min(3, f.tier != null ? f.tier : f.grow));
+      const W = [12, 14.5, 16.5, 17.5][T], H = [4.5, 5.5, 6, 6.5][T], Y = [6.2, 7.6, 8.4, 8.8][T], rim = 3;
+      const BELL = '#fff4d8', BELLD = '#ecd49c', YOLK = '#ffb732', YOLKD = '#f0961c', ARM = '#efd497', KNOB = '#8f7ee8', DOT = '#e9c372';
+      const pulse = 1 + Math.sin(t * 3) * 0.04, sw = (o.tilt || 0) * 6;
+      const xs = T === 0 ? [-0.4, 0, 0.4] : [-0.7, -0.42, -0.14, 0.14, 0.42, 0.7], len = [4, 7, 8, 8.5][T];
+      ctx.lineCap = 'round';
+      xs.forEach((cx, i) => { // stubby arms, each ending in a knob
+        const x0 = W * cx, x1 = x0 + Math.sin(t * 2.4 + i) * 1.2 - sw, y1 = rim + 1.5 + len - Math.abs(cx) * 2;
+        ctx.strokeStyle = ARM; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x0, rim + 1); ctx.quadraticCurveTo(x0 * 1.05, rim + len * 0.6, x1, y1); ctx.stroke();
+        ctx.fillStyle = T >= 2 ? KNOB : ARM; E(ctx, x1, y1 + 0.6, 2, 2);
+        if (T >= 2) { ctx.fillStyle = '#ffffff'; E(ctx, x1 - 0.5, y1, 0.6, 0.6); }
+      });
+      ctx.save(); ctx.translate(0, rim); ctx.scale(1, pulse);
+      ctx.fillStyle = BELLD; E(ctx, 0, 0.4, W * 0.92, 2.4);
+      ctx.fillStyle = BELL; ctx.beginPath(); ctx.moveTo(W, 0); // a wide, low disc
+      ctx.bezierCurveTo(W * 1.02, -H * 1.35, -W * 1.02, -H * 1.35, -W, 0); ctx.quadraticCurveTo(0, 2.2, W, 0); ctx.fill();
+      if (T >= 2) { ctx.fillStyle = DOT; for (let i = 0; i < 8; i++) { const a = Math.PI + (i + 0.5) * Math.PI / 8; E(ctx, Math.cos(a) * (Y + 3.2), -H * 0.55 + Math.sin(a) * 2.2 + 0.8, 1, 0.8); } }
+      ctx.fillStyle = YOLKD; E(ctx, 0, -H * 0.72, Y, Y * 0.82); // the yolk dome
+      ctx.fillStyle = YOLK; E(ctx, 0, -H * 0.88, Y * 0.97, Y * 0.8);
+      ctx.fillStyle = 'rgba(255,255,255,0.55)'; E(ctx, -Y * 0.45, -H * 0.88 - Y * 0.45, Y * 0.22, Y * 0.13, -0.5);
+      ctx.restore();
+      const top = rim + (-H * 0.88 - Y * 0.8) * pulse;
+      if (T === 3 && !o.noCrown) tinyCrown(ctx, 0, top + 1.5, 0, 1.1);
+      jellyFace(ctx, Y * 0.42, rim - H * 0.8 * pulse, t, o, { er: 1.8, cheek: 'rgba(255,90,90,0.4)' });
+      return [0, top - 1];
+    },
+
+    // Spotted lagoon jellyfish, flat style, front view: a round tan bell covered in
+    // white spots, over a chunky bundle of frilly arms that end in little clubs.
+    // Baby: a small plain tan bell with stubby arms. Juvenile: white spots and
+    // frilly arms. Adult: more spots and white clubs on the arm tips. Royal: a crown.
+    lagoon(ctx, f, P, t, o) {
+      const T = Math.max(0, Math.min(3, f.tier != null ? f.tier : f.grow));
+      const W = [11, 13.5, 15, 16][T], H = [11, 13, 14.5, 15.5][T], rim = 1;
+      const BELL = '#c99766', BELLD = '#a57447', SPOT = '#fff5e4', ARM = '#b07f52', FRILL = '#dcb88c', CLUB = '#fbefd9';
+      const pulse = 1 + Math.sin(t * 3) * 0.04, sw = (o.tilt || 0) * 6;
+      const xs = T === 0 ? [-0.3, 0.3] : [-0.5, -0.17, 0.17, 0.5], len = [6, 11, 13, 14][T];
+      xs.forEach((cx, i) => {
+        const pts = [];
+        for (let j = 0; j <= 6; j++) { const k = j / 6; pts.push([W * cx * (1 - k * 0.3) + Math.sin(t * 2.2 + i * 1.4 + k * 4) * 1.3 * k - sw * k, rim + 1 + k * len]); }
+        if (T >= 1) { ctx.fillStyle = FRILL; pts.forEach(([x, y], j) => { if (j > 0 && j < 6) { const r = 1.9 * (1 - j / 10); E(ctx, x - 1.8, y, r, r); E(ctx, x + 1.8, y + 0.8, r, r); } }); }
+        ctx.strokeStyle = ARM; ctx.lineWidth = 3.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.beginPath(); pts.forEach(([x, y], j) => (j ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke();
+        if (T >= 2) { const [x, y] = pts[6]; ctx.fillStyle = CLUB; E(ctx, x, y + 2, 1.9, 3); }
+      });
+      ctx.save(); ctx.translate(0, rim); ctx.scale(1, pulse);
+      ctx.fillStyle = BELLD; E(ctx, 0, 0.3, W * 0.9, 2.5);
+      ctx.fillStyle = BELL; ctx.beginPath(); ctx.moveTo(W, 0);
+      ctx.bezierCurveTo(W * 1.06, -H * 1.33, -W * 1.06, -H * 1.33, -W, 0); ctx.quadraticCurveTo(0, 2.4, W, 0); ctx.fill();
+      if (T >= 1) {
+        ctx.fillStyle = SPOT;
+        const sp = [[-0.6, -0.25, 1.6], [0.62, -0.28, 1.5], [-0.3, -0.75, 1.4], [0.32, -0.78, 1.5], [0, -0.95, 1.2], [-0.8, -0.55, 1.1], [0.8, -0.55, 1.1]];
+        const more = [[-0.12, -0.55, 0.9], [0.5, -0.55, 0.9], [-0.5, -0.5, 0.9], [-0.85, -0.15, 0.8], [0.85, -0.15, 0.8], [0.15, -0.3, 0.8]];
+        sp.concat(T >= 2 ? more : []).forEach(([x, y, r]) => { if (Math.abs(y + 0.4) > 0.12 || Math.abs(x) > 0.45) E(ctx, W * x, H * y, r, r); });
+      }
+      ctx.restore();
+      const top = rim - H * 1.0 * pulse;
+      if (T === 3 && !o.noCrown) tinyCrown(ctx, 0, top + 1.5, 0, 1.1);
+      jellyFace(ctx, W * 0.3, rim - H * 0.4 * pulse, t, o, { cheek: 'rgba(255,90,110,0.45)' });
+      return [0, top - 1];
+    },
+
+    // Purple-striped jellyfish, flat style, front view: a pale lilac bell with purple
+    // stripes spreading from the top like wheel spokes, dark purple tentacles and
+    // frilly pink arms. Baby: a small pale bell with short tentacles. Juvenile: the
+    // purple stripes. Adult: long tentacles and long frilly pink arms. Royal: a crown.
+    purplestripe(ctx, f, P, t, o) {
+      const T = Math.max(0, Math.min(3, f.tier != null ? f.tier : f.grow));
+      const W = [11, 13, 15, 16][T], H = [10, 12, 13.5, 14.5][T], rim = 0;
+      const BELL = '#ead6f3', BELLD = '#cfb2e0', STRIPE = '#9349bd', TENT = '#7b2f7e', RIB = '#f9d3e8', RIBD = '#eeb0d3';
+      const pulse = 1 + Math.sin(t * 3) * 0.05, sw = (o.tilt || 0) * 6;
+      const nt = [4, 6, 8, 8][T], tl = [8, 14, 24, 26][T];
+      ctx.strokeStyle = TENT; ctx.lineWidth = T ? 1.2 : 1.6; ctx.lineCap = 'round';
+      for (let i = 0; i < nt; i++) {
+        const x0 = -W * 0.85 + (i * 2 * W * 0.85) / (nt - 1);
+        ctx.beginPath(); ctx.moveTo(x0, rim + 1);
+        for (let k = 1; k <= 8; k++) { const q = k / 8; ctx.lineTo(x0 * (1 + q * 0.1) + Math.sin(t * 2.2 + i * 1.7 + q * 6) * 2.6 * q - sw * q, rim + 1 + q * tl); }
+        ctx.stroke();
+      }
+      if (T >= 2) { // long frilly pink arms down the middle
+        [-0.2, 0.2].forEach((cx, i) => {
+          const pts = [], len = [0, 0, 21, 23][T];
+          for (let k = 0; k <= 10; k++) { const q = k / 10; pts.push([W * cx + Math.sin(t * 2 + i * 2 + q * 6) * 2.2 * q - sw * q, rim + 1 + q * len]); }
+          ctx.fillStyle = RIBD; pts.forEach(([x, y], k) => { if (k && k % 2 === 0) { const r = 2.3 * (1 - k / 14); E(ctx, x + (k % 4 ? 2 : -2), y, r, r * 0.8); } });
+          ctx.strokeStyle = RIB; ctx.lineWidth = 3.4; ctx.lineJoin = 'round';
+          ctx.beginPath(); pts.forEach(([x, y], k) => (k ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke();
+        });
+      }
+      ctx.save(); ctx.translate(0, rim); ctx.scale(1, pulse);
+      ctx.fillStyle = BELLD; E(ctx, 0, 0.4, W * 0.92, 2.4);
+      const bell = () => { ctx.beginPath(); ctx.moveTo(W, 0); ctx.bezierCurveTo(W * 1.05, -H * 1.3, -W * 1.05, -H * 1.3, -W, 0); ctx.quadraticCurveTo(0, 2.2, W, 0); };
+      ctx.fillStyle = BELL; bell(); ctx.fill();
+      if (T >= 1) { // stripes spreading out from the top, like wheel spokes
+        ctx.save(); bell(); ctx.clip(); ctx.strokeStyle = STRIPE; ctx.lineWidth = 1.5;
+        const n = T >= 2 ? 9 : 7;
+        for (let i = 0; i < n; i++) { const x = -W * 1.05 + (i + 0.5) * (W * 2.1) / n; ctx.beginPath(); ctx.moveTo(x * 0.12, -H * 0.97); ctx.quadraticCurveTo(x * 0.7, -H * 0.75, x, 1); ctx.stroke(); }
+        ctx.restore();
+      }
+      ctx.restore();
+      const top = rim - H * 0.98 * pulse;
+      if (T === 3 && !o.noCrown) tinyCrown(ctx, 0, top + 1.5, 0, 1.1);
+      jellyFace(ctx, W * 0.28, rim - H * 0.42 * pulse, t, o, { ring: T >= 1, cheek: 'rgba(255,90,150,0.45)' });
+      return [0, top - 1];
+    },
+
+    // Flower hat jellyfish, flat style, front view: a clear pale-blue bell with
+    // curly tentacles sticking out all over it, like flowers on a hat.
+    // Baby: a small bell with a few short curly tentacles at the rim. Juvenile:
+    // curly tentacles all over the bell. Adult: bright pink and purple tips and
+    // thin lines down the bell. Royal: a crown.
+    flowerhat(ctx, f, P, t, o) {
+      const T = Math.max(0, Math.min(3, f.tier != null ? f.tier : f.grow));
+      const W = [10, 12, 13.5, 14.5][T], H = [10, 11.5, 13, 14][T], rim = 2;
+      const BELL = '#b8e1f0', BELLD = '#93c9dc', LINE = '#86c1d4', STEM = '#e2cf3e', TIP = '#ff5fa8', TIP2 = '#a45be0';
+      const pulse = 1 + Math.sin(t * 3) * 0.05, sw = (o.tilt || 0) * 6;
+      // where tentacles grow: round the rim on a baby, then all over the bell (not the very top, where a crown sits)
+      const spots = T === 0 ? [[-0.75, 1], [-0.25, 1], [0.25, 1], [0.75, 1]]
+        : [[-0.85, 1], [-0.45, 1], [0, 1], [0.45, 1], [0.85, 1], [-1.0, 0.45], [1.0, 0.45], [-0.88, -0.25], [0.88, -0.25], [-0.62, -0.7], [0.62, -0.7]];
+      const tl = [8, 8, 9.5, 10][T];
+      spots.forEach(([sx, sy], i) => {
+        const bx = W * sx * (sy < 1 ? 0.95 : 0.85), by = sy === 1 ? rim + 1 : rim - H * (0.5 - sy * 0.5) * 1.05;
+        let a = sy === 1 ? Math.PI / 2 + sx * 0.5 : Math.atan2(by - rim + H * 0.3, bx) ;
+        let x = bx, y = by; const pts = [[x, y]], curl = (i % 2 ? 1 : -1) * 0.35;
+        for (let k = 0; k < 7; k++) { a += curl * (k > 3 ? 1.6 : 0.4) + Math.sin(t * 2 + i) * 0.04; x += Math.cos(a) * tl / 7; y += Math.sin(a) * tl / 7; pts.push([x - sw * (k / 7), y]); }
+        ctx.strokeStyle = STEM; ctx.lineWidth = T ? 1.4 : 1.7; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.beginPath(); pts.forEach(([px, py], k) => (k ? ctx.lineTo(px, py) : ctx.moveTo(px, py))); ctx.stroke();
+        const [ex, ey] = pts[pts.length - 1];
+        ctx.fillStyle = T >= 2 ? (i % 2 ? TIP2 : TIP) : STEM; E(ctx, ex, ey, T >= 2 ? 1.5 : 1, T >= 2 ? 1.5 : 1);
+      });
+      ctx.save(); ctx.translate(0, rim); ctx.scale(1, pulse);
+      ctx.fillStyle = BELLD; E(ctx, 0, 0.3, W * 0.9, 2.3);
+      const bell = () => { ctx.beginPath(); ctx.moveTo(W, 0); ctx.bezierCurveTo(W * 1.05, -H * 1.32, -W * 1.05, -H * 1.32, -W, 0); ctx.quadraticCurveTo(0, 2.2, W, 0); };
+      ctx.fillStyle = BELL; bell(); ctx.fill();
+      if (T >= 2) { ctx.save(); bell(); ctx.clip(); ctx.strokeStyle = LINE; ctx.lineWidth = 0.9; for (const x of [-0.75, -0.4, 0.4, 0.75]) { ctx.beginPath(); ctx.moveTo(W * x * 0.25, -H); ctx.quadraticCurveTo(W * x * 0.85, -H * 0.6, W * x, 1); ctx.stroke(); } ctx.restore(); }
+      ctx.restore();
+      const top = rim - H * 1.0 * pulse;
+      if (T === 3 && !o.noCrown) tinyCrown(ctx, 0, top + 1.5, 0, 1.1);
+      jellyFace(ctx, W * 0.3, rim - H * 0.42 * pulse, t, o, { cheek: 'rgba(255,100,170,0.45)' });
+      return [0, top - 1];
+    },
   };
+
+  // ---------- shared parts for the later flat shrimp and jellies ----------
+  // A small plain crown (a hat replaces it); s scales it.
+  function tinyCrown(ctx, x, y, rot, s) {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(rot || 0); ctx.scale(s || 1, s || 1); ctx.fillStyle = '#ffc83d';
+    ctx.beginPath(); ctx.moveTo(-5, 1); ctx.lineTo(-5.6, -5.5); ctx.lineTo(-2.5, -2.5); ctx.lineTo(0, -6.8); ctx.lineTo(2.5, -2.5); ctx.lineTo(5.6, -5.5); ctx.lineTo(5, 1); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+  // Shrimp feelers: short on a baby and juvenile, then n long whips arching back.
+  function shrimpFeelers(ctx, L, Hh, T, wav, short, long, n) {
+    ctx.lineCap = 'round';
+    if (T < 2) { ctx.strokeStyle = short; ctx.lineWidth = 1;
+      for (const k of [0, 1]) { ctx.beginPath(); ctx.moveTo(L * 0.85, -Hh * 0.35); ctx.quadraticCurveTo(L * 1.25, -Hh * (1 + k * 0.4), L * (1.35 + k * 0.1), -Hh * (1.4 + k * 0.5) + wav * 4); ctx.stroke(); } }
+    else { ctx.strokeStyle = long; ctx.lineWidth = 1.2;
+      for (let k = 0; k < n; k++) { ctx.beginPath(); ctx.moveTo(L * 0.85, -Hh * 0.35); ctx.bezierCurveTo(L * 1.5, -Hh * (1.6 + k * 0.5), L * 0.6, -Hh * (3 + k * 0.4) + wav * 6, -L * (0.3 + k * 0.35), -Hh * (2.4 + k * 0.3) + wav * 8); ctx.stroke(); } }
+  }
+  // The curved shrimp body, as a path-builder (call it, then fill or clip).
+  function shrimpBody(ctx, L, Hh) {
+    return () => { ctx.beginPath(); ctx.moveTo(L * 0.9, -Hh * 0.1); ctx.bezierCurveTo(L * 0.75, -Hh * 1.15, -L * 0.35, -Hh * 1.25, -L * 0.85, -Hh * 0.25);
+      ctx.lineTo(-L * 0.85, Hh * 0.3); ctx.bezierCurveTo(-L * 0.3, Hh * 0.7, L * 0.55, Hh * 0.9, L * 0.9, -Hh * 0.1); ctx.closePath(); };
+  }
+  // A shrimp's hat spot, crown, nose spike, one eye, smile and cheek. Returns the top point.
+  function shrimpHead(ctx, L, Hh, T, t, o, k) {
+    const INK = '#2b2440', WH = '#ffffff';
+    headAt(ctx, L * 0.5, -Hh * 1.05, 0.3, [0.8, 0.9, 1, 1.08][T]);
+    if (T === 3 && !o.noCrown) tinyCrown(ctx, L * 0.5, -Hh * 1.05, 0.3, 1);
+    if (k.nose) { ctx.fillStyle = k.nose; ctx.beginPath(); ctx.moveTo(L * 0.7, -Hh * 0.75); ctx.lineTo(L * 1.12, -Hh * 0.55); ctx.lineTo(L * 0.82, -Hh * 0.38); ctx.closePath(); ctx.fill(); }
+    const ex = L * 0.68, ey = -Hh * 0.45, er = 2.1, blink = (t % 3.4) < 0.12 ? 0.15 : 1;
+    ctx.fillStyle = WH; E(ctx, ex, ey, er + 1, er + 1);
+    if (o.dead) {
+      ctx.strokeStyle = INK; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(ex - 1.8, ey - 1.8); ctx.lineTo(ex + 1.8, ey + 1.8); ctx.moveTo(ex + 1.8, ey - 1.8); ctx.lineTo(ex - 1.8, ey + 1.8); ctx.stroke();
+    } else {
+      ctx.fillStyle = INK; E(ctx, ex, ey, er, er * 1.1 * blink);
+      if (blink === 1) { ctx.fillStyle = WH; E(ctx, ex + er * 0.3, ey - er * 0.38, er * 0.32, er * 0.32); }
+      ctx.strokeStyle = k.smile || INK; ctx.lineWidth = 1.1;
+      ctx.beginPath(); ctx.arc(L * 0.86, Hh * 0.12, 1.3, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(255,110,140,0.5)'; E(ctx, ex - 1.5, ey + er + 2.8, 1.6, 1.1);
+    lastFace = faceAt(ctx, [ex, ey, 0, 1, true]);
+    return [L * 0.5, -Hh * 1.0 - 1];
+  }
+  // A front-view jelly face: two eyes g apart from the middle at height ey, a smile and cheeks.
+  function jellyFace(ctx, g, ey, t, o, k) {
+    const INK = '#2b2440', WH = '#ffffff', er = k.er || 2.1, blink = (t % 3.4) < 0.12 ? 0.15 : 1;
+    if (k.ring) { ctx.fillStyle = WH; for (const ex of [-g, g]) E(ctx, ex, ey, er + 0.9, er + 0.9); }
+    if (o.dead) {
+      ctx.strokeStyle = INK; ctx.lineWidth = 1.6;
+      for (const ex of [-g, g]) { ctx.beginPath(); ctx.moveTo(ex - 2, ey - 2); ctx.lineTo(ex + 2, ey + 2); ctx.moveTo(ex + 2, ey - 2); ctx.lineTo(ex - 2, ey + 2); ctx.stroke(); }
+    } else {
+      ctx.fillStyle = INK; for (const ex of [-g, g]) E(ctx, ex, ey, er, er * 1.1 * blink);
+      if (blink === 1) { ctx.fillStyle = WH; for (const ex of [-g, g]) E(ctx, ex + er * 0.3, ey - er * 0.38, er * 0.32, er * 0.32); }
+      ctx.strokeStyle = k.smile || INK; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.arc(0, ey + er + 0.3, er * 0.8, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+    }
+    ctx.fillStyle = k.cheek; for (const ex of [-g - er - 1.3, g + er + 1.3]) E(ctx, ex, ey + er + 0.7, 1.9, 1.3);
+    lastFace = faceAt(ctx, [0, ey, g, 1, false]);
+  }
+
 
   /** Draw a pet centred on the current origin. o: { squash, tilt, dead, scale, style } */
   function draw(ctx, sp, stage, t, o) {

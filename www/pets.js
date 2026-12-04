@@ -198,8 +198,8 @@
   const kidStage = (sp, st) => (st >= sp.stages - 1 ? sp.top : KID_STAGES[st]);
   const FAMILIES = [
     ['Fish', ['clownfish', 'bluetang', 'gramma', 'firefish', 'banggai', 'goby', 'blenny', 'mandarin', 'yellowtang', 'chromis', 'pajama', 'tailspot', 'sixline', 'flasher', 'flame', 'beauty', 'foxface', 'lionfish', 'angel', 'seahorse', 'puffer', 'boxfish']],
-    ['Shrimp and crabs', ['cleaner', 'fireshrimp', 'peppermint', 'anemone', 'pistol', 'crab']],
-    ['Jellies', ['jelly', 'upsidedown', 'blubber', 'nettle']],
+    ['Shrimp and crabs', ['cleaner', 'fireshrimp', 'peppermint', 'anemone', 'pistol', 'crab', 'coralband', 'bumblebee']],
+    ['Jellies', ['jelly', 'upsidedown', 'blubber', 'nettle', 'friedegg', 'lagoon', 'purplestripe', 'flowerhat']],
   ];
   // "About the blue tang", but "About the Pacific sea nettle": place names keep their capital.
   const animalName = (sp) => (/^(Pacific|Banggai)\b/.test(sp.label) ? sp.label : sp.label.charAt(0).toLowerCase() + sp.label.slice(1));

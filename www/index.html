@@ -1007,6 +1007,22 @@
   #intro-skip { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 28px); transform: translateX(-50%); padding: 7px 14px; border-radius: 999px;
     background: rgba(255, 255, 255, 0.8); color: #2d2a45; font: 600 13px system-ui, sans-serif; opacity: 0; animation: skip-in 0.4s ease 1.2s forwards; }
   @keyframes skip-in { to { opacity: 1; } }
+  /* nickname editor: an iOS alert with a text field */
+  #rename { position: fixed; inset: 0; z-index: 12; display: none; align-items: flex-start; justify-content: center; padding-top: max(18vh, 60px); background: rgba(0, 0, 0, 0.3); }
+  body.rename-open #rename { display: flex; }
+  #rename .alert { width: 290px; }
+  #rename h2 { padding-bottom: 4px; }
+  #rename p { margin: 0 16px; font-size: 13px; line-height: 1.35; color: var(--ink-2, #5f5b6e); }
+  .rn-field { display: flex; align-items: center; gap: 6px; margin: 12px 16px 0; }
+  #rename-input { flex: 1; min-width: 0; height: 36px; padding: 0 10px; border: 1px solid var(--line); border-radius: 9px; background: #fff; font: inherit; font-size: 16px; color: var(--ink); }
+  #rename-input:focus { outline: 2px solid var(--accent, #6b5ce7); outline-offset: -1px; }
+  #rename-dice { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: 9px; background: var(--accent-soft, #eeeafd); color: var(--accent-ink); cursor: pointer; }
+  #rename-dice svg { width: 20px; height: 20px; }
+  .rn-meta { display: flex; justify-content: space-between; gap: 8px; min-height: 18px; margin: 6px 16px 14px; font-size: 12px; text-align: left; }
+  #rename-err { color: var(--bad-ink); }
+  #rename-count { color: var(--ink-2, #5f5b6e); font-variant-numeric: tabular-nums; }
+  #rename-save { font-weight: 600; }
+  #rename-save:disabled { opacity: 0.4; cursor: default; }
 </style>
 </head>
 <body>
@@ -1112,7 +1128,7 @@
       <div class="lb-card lb-me">
         <canvas class="lb-av" id="lobby-me-pet" width="44" height="44" aria-hidden="true"></canvas>
         <div class="grow"><small>You are</small><b id="lobby-nick"></b></div>
-        <button class="lb-text" id="lobby-rename" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8m0-4v4h4M4 13a8 8 0 0 0 14.3 4.9L20 16m0 4v-4h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>New name</button>
+        <button class="lb-text" id="lobby-rename" type="button" aria-label="Change nickname"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z M13.5 6.5l4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Change</button>
       </div>
       <h2 class="lb-sec">Play now</h2>
       <button class="lb-fill" id="lobby-quick" type="button">Quick match</button>
@@ -1311,7 +1327,7 @@
             <span class="row-main"><span>Sign in</span><span class="cap">Playing as guest</span></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>
           <button class="row" id="prof-rename" type="button">
-            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8m0-4v4h4M4 13a8 8 0 0 0 14.3 4.9L20 16m0 4v-4h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z M13.5 6.5l4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
             <span class="row-main">Change nickname</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>
         </div>
@@ -1364,6 +1380,19 @@
     <h2 id="confirm-title">Sign out of Jelly Drift?</h2>
     <div class="alert-btns"><button id="confirm-cancel" type="button">Cancel</button><button id="confirm-ok" type="button">Sign out</button></div>
   </div>
+</div>
+
+<div id="rename" role="dialog" aria-modal="true" aria-labelledby="rename-title">
+  <form class="alert" id="rename-form" autocomplete="off">
+    <h2 id="rename-title">Your nickname</h2>
+    <p>Other players see this name. Never use your real name.</p>
+    <div class="rn-field">
+      <input id="rename-input" type="text" maxlength="16" enterkeyhint="done" autocapitalize="words" spellcheck="false" aria-describedby="rename-err">
+      <button id="rename-dice" type="button" aria-label="Pick a random name"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8.6" cy="8.6" r="1.4" fill="currentColor"/><circle cx="15.4" cy="15.4" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="15.4" cy="8.6" r="1.4" fill="currentColor"/><circle cx="8.6" cy="15.4" r="1.4" fill="currentColor"/></svg></button>
+    </div>
+    <div class="rn-meta"><span id="rename-err" role="alert"></span><span id="rename-count"></span></div>
+    <div class="alert-btns"><button id="rename-cancel" type="button">Cancel</button><button id="rename-save" type="submit">Save</button></div>
+  </form>
 </div>
 
 <div id="auth" role="dialog" aria-modal="true" aria-labelledby="auth-title">
