@@ -3114,7 +3114,7 @@
       if (T >= 2) { ctx.fillStyle = ORA; E(ctx, L * 1.0, -Hh * 0.08, 2.2, 1.1, 0.35); } // the orange saddle on the snout
       ctx.restore();
       if (T >= 1) { ctx.fillStyle = YEL; ctx.save(); ctx.translate(L * 0.1, Hh * 0.18); ctx.rotate(0.5 + flap * 0.2); E(ctx, -1.8, 0, 2.6, 1.3); ctx.restore(); } // small yellow side fin
-      return fishFace(ctx, T, t, o, { ex: L * 0.68, ey: -Hh * 0.18, er: 2.2, ring: false, mx: L * 1.08, my: Hh * 0.12, hx: L * 0.45, hy: -Hh * 0.85, rot: 0.55, top: [D[0], D[1] - 1] });
+      return fishFace(ctx, T, t, o, { ex: L * 0.68, ey: -Hh * 0.18, er: 2.2, ring: false, mx: L * 1.08, my: Hh * 0.12, hx: L * 0.45, hy: -Hh * 0.85, rot: 0.55, cx: L * 0.62, cy: -Hh * 0.62, crot: 0.3, top: [D[0], D[1] - 1] });
     },
 
     // Clown triggerfish, flat style, side view: a long navy fish with a pointed
@@ -3153,7 +3153,7 @@
       ctx.restore();
       if (T >= 1) { ctx.strokeStyle = WH; ctx.lineWidth = 1.6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(L * 0.55, -Hh * 0.02); ctx.quadraticCurveTo(L * 0.75, Hh * 0.05, L * 0.86, -Hh * 0.08); ctx.stroke(); } // the white bar under the eye
       ctx.fillStyle = T >= 1 ? '#c9cde6' : NAVYD; ctx.save(); ctx.translate(L * 0.3, Hh * 0.05); ctx.rotate(0.4 + flap * 0.25); E(ctx, -2, 0, 2.8, 1.5); ctx.restore(); // small side fin behind the gill
-      return fishFace(ctx, T, t, o, { ex: L * 0.6, ey: -Hh * 0.35, er: 2.2, ring: true, mx: L * 1.0, my: Hh * 0.02, smile: '#2b2440', hx: L * 0.5, hy: -Hh * 0.95, rot: 0.25, top: [L * 0.2, -Hh - 1] });
+      return fishFace(ctx, T, t, o, { ex: L * 0.6, ey: -Hh * 0.35, er: 2.2, ring: true, mx: L * 1.0, my: Hh * 0.02, smile: '#2b2440', hx: L * 0.5, hy: -Hh * 0.95, rot: 0.25, cx: L * 0.6, cy: -Hh * 0.82, crot: 0.3, top: [L * 0.2, -Hh - 1] });
     },
 
     // Squat shrimp, flat style, side view: a little orange-brown shrimp covered in
@@ -3406,7 +3406,7 @@
   function fishFace(ctx, T, t, o, k) {
     const INK = '#2b2440', WH = '#ffffff', { ex, ey, er } = k, blink = (t % 3.4) < 0.12 ? 0.15 : 1;
     headAt(ctx, k.hx, k.hy, k.rot, [0.8, 0.9, 1, 1.08][T]);
-    if (T === 3 && !o.noCrown) tinyCrown(ctx, k.hx, k.hy, k.rot, 1.1);
+    if (T === 3 && !o.noCrown) tinyCrown(ctx, k.cx != null ? k.cx : k.hx, k.cy != null ? k.cy : k.hy, k.crot != null ? k.crot : k.rot, 0.9);
     if (k.ring) { ctx.fillStyle = WH; E(ctx, ex, ey, er + 1, er + 1); }
     if (o.dead) {
       ctx.strokeStyle = INK; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
@@ -3460,7 +3460,10 @@
   // A small plain crown (a hat replaces it); s scales it.
   function tinyCrown(ctx, x, y, rot, s) {
     ctx.save(); ctx.translate(x, y); ctx.rotate(rot || 0); ctx.scale(s || 1, s || 1); ctx.fillStyle = '#ffc83d';
-    ctx.beginPath(); ctx.moveTo(-5, 1); ctx.lineTo(-5.6, -5.5); ctx.lineTo(-2.5, -2.5); ctx.lineTo(0, -6.8); ctx.lineTo(2.5, -2.5); ctx.lineTo(5.6, -5.5); ctx.lineTo(5, 1); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-4, 0.5); ctx.lineTo(-4.4, -3.8); ctx.lineTo(-2, -2); ctx.lineTo(0, -4.8); ctx.lineTo(2, -2); ctx.lineTo(4.4, -3.8); ctx.lineTo(4, 0.5); ctx.closePath(); ctx.fill();
+    for (const [x, y] of [[-4.4, -3.9], [0, -4.9], [4.4, -3.9]]) E(ctx, x, y, 0.9, 0.9); // little balls on the points
+    ctx.fillStyle = '#f0a91e'; ctx.fillRect(-4, -0.8, 8, 1.5); // the band
+    ctx.fillStyle = '#ff5a7a'; E(ctx, 0, -1.6, 0.9, 0.9); // a red jewel
     ctx.restore();
   }
   // Shrimp feelers: short on a baby and juvenile, then n long whips arching back.
