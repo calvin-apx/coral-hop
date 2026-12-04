@@ -3406,7 +3406,7 @@
   function fishFace(ctx, T, t, o, k) {
     const INK = '#2b2440', WH = '#ffffff', { ex, ey, er } = k, blink = (t % 3.4) < 0.12 ? 0.15 : 1;
     headAt(ctx, k.hx, k.hy, k.rot, [0.8, 0.9, 1, 1.08][T]);
-    if (T === 3 && !o.noCrown) tinyCrown(ctx, k.cx != null ? k.cx : k.hx, k.cy != null ? k.cy : k.hy, k.crot != null ? k.crot : k.rot, 0.9);
+    if (T === 3 && !o.noCrown) tinyCrown(ctx, k.cx != null ? k.cx : k.hx, k.cy != null ? k.cy : k.hy, k.crot != null ? k.crot : k.rot, 0.75);
     if (k.ring) { ctx.fillStyle = WH; E(ctx, ex, ey, er + 1, er + 1); }
     if (o.dead) {
       ctx.strokeStyle = INK; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
@@ -3460,10 +3460,7 @@
   // A small plain crown (a hat replaces it); s scales it.
   function tinyCrown(ctx, x, y, rot, s) {
     ctx.save(); ctx.translate(x, y); ctx.rotate(rot || 0); ctx.scale(s || 1, s || 1); ctx.fillStyle = '#ffc83d';
-    ctx.beginPath(); ctx.moveTo(-4, 0.5); ctx.lineTo(-4.4, -3.8); ctx.lineTo(-2, -2); ctx.lineTo(0, -4.8); ctx.lineTo(2, -2); ctx.lineTo(4.4, -3.8); ctx.lineTo(4, 0.5); ctx.closePath(); ctx.fill();
-    for (const [x, y] of [[-4.4, -3.9], [0, -4.9], [4.4, -3.9]]) E(ctx, x, y, 0.9, 0.9); // little balls on the points
-    ctx.fillStyle = '#f0a91e'; ctx.fillRect(-4, -0.8, 8, 1.5); // the band
-    ctx.fillStyle = '#ff5a7a'; E(ctx, 0, -1.6, 0.9, 0.9); // a red jewel
+    ctx.beginPath(); ctx.moveTo(-5, 1); ctx.lineTo(-5.6, -5.5); ctx.lineTo(-2.5, -2.5); ctx.lineTo(0, -6.8); ctx.lineTo(2.5, -2.5); ctx.lineTo(5.6, -5.5); ctx.lineTo(5, 1); ctx.closePath(); ctx.fill();
     ctx.restore();
   }
   // Shrimp feelers: short on a baby and juvenile, then n long whips arching back.
