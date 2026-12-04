@@ -2735,19 +2735,19 @@
       return [0, top - 1];
     },
 
-    // Pacific sea nettle, flat style, front view: a golden-amber bell with long thin
-    // red tentacles and long pale ribbon arms trailing down the middle.
+    // Pacific sea nettle, flat style, front view: a golden-amber bell with short thin
+    // orange tentacles and long pale ribbon arms trailing down the middle.
     // Baby: a small amber bell with a few short tentacles. Juvenile: long tentacles
     // and the pale ribbon arms. Adult: darker stripes running down the bell. Royal: a crown.
     nettle(ctx, f, P, t, o) {
       const T = Math.max(0, Math.min(3, f.tier != null ? f.tier : f.grow));
       const W = [11, 13, 15, 16][T], H = [10, 12, 13.5, 14.5][T], rim = 0;
-      const BELL = '#f5a53a', BELLD = '#d9822a', STRIPE = '#c96a22', TENT = '#c8473a', RIB = '#fff1d6', RIBD = '#f6d9a8', WH = '#ffffff', INK = '#2b2440';
+      const BELL = '#f5a53a', BELLD = '#d9822a', STRIPE = '#c96a22', TENT = '#e8782a', RIB = '#fff1d6', RIBD = '#f6d9a8', WH = '#ffffff', INK = '#2b2440';
       const pulse = 1 + Math.sin(t * 3) * 0.05, sw = (o.tilt || 0) * 6;
 
-      // long thin red tentacles from the rim
-      const nt = [4, 6, 7, 7][T], tl = [9, 20, 24, 26][T];
-      ctx.strokeStyle = TENT; ctx.lineWidth = T ? 1.3 : 1.8; ctx.lineCap = 'round';
+      // thin orange tentacles from the rim, kept short so the bell leads
+      const nt = [4, 6, 7, 7][T], tl = [6, 12, 15, 16][T];
+      ctx.strokeStyle = TENT; ctx.lineWidth = T ? 1.2 : 1.4; ctx.lineCap = 'round';
       for (let i = 0; i < nt; i++) {
         const x0 = -W * 0.85 + (i * 2 * W * 0.85) / (nt - 1);
         ctx.beginPath(); ctx.moveTo(x0, rim + 1);
@@ -2756,7 +2756,7 @@
       }
       if (T >= 1) { // pale ribbon arms trailing down the middle, wavy and frilled
         [-0.22, 0.22].forEach((cx, i) => {
-          const pts = []; const len = [0, 18, 21, 23][T];
+          const pts = []; const len = [0, 12, 14, 15][T];
           for (let k = 0; k <= 10; k++) { const q = k / 10; pts.push([W * cx + Math.sin(t * 2 + i * 2 + q * 6) * 2.2 * q - sw * q, rim + 1 + q * len]); }
           ctx.fillStyle = RIBD; pts.forEach(([x, y], k) => { if (k && k % 2 === 0) { const r = 2.2 * (1 - k / 14); E(ctx, x + (k % 4 ? 2 : -2), y, r, r * 0.8); } });
           ctx.strokeStyle = RIB; ctx.lineWidth = 3.4 - 0; ctx.lineJoin = 'round';
