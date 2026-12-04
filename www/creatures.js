@@ -80,8 +80,15 @@
   const STAGED = { clownfish: 4, jelly: 4, bluetang: 4, gramma: 4, banggai: 4, firefish: 4, blenny: 4, goby: 4, mandarin: 4, angel: 4, seahorse: 4, yellowtang: 4, chromis: 4, pajama: 4, tailspot: 4, sixline: 4, flasher: 4, flame: 4, beauty: 4, foxface: 4, lionfish: 4, cleaner: 4, fireshrimp: 4, peppermint: 4, anemone: 4, pistol: 4, crab: 4, upsidedown: 4, blubber: 4, nettle: 4, puffer: 4, boxfish: 4, coralband: 4, bumblebee: 4, friedegg: 4, lagoon: 4, purplestripe: 4, flowerhat: 4, idol: 4, trigger: 4, squat: 4, marble: 4, camel: 4, peacock: 4, lionsmane: 4, crystal: 4, comb: 4, boxjelly: 4 };
   // What the top stage is called, when 'Royal' doesn't fit the animal.
   const TOPS = { jelly: 'Crown', gramma: 'Regal', mandarin: 'Emperor', angel: 'Imperial' };
-  // Every pet's Royal crown is drawn at this size (1 = the original, which was too big).
-  const CROWN_S = 0.75;
+  // Every pet's Royal crown: gold with a band, little balls on its three points and a
+  // red jewel, drawn with its base at the origin (callers translate and rotate first).
+  function crownShape(ctx) {
+    ctx.fillStyle = '#ffc83d';
+    ctx.beginPath(); ctx.moveTo(-4, 0.5); ctx.lineTo(-4.4, -3.8); ctx.lineTo(-2, -2); ctx.lineTo(0, -4.8); ctx.lineTo(2, -2); ctx.lineTo(4.4, -3.8); ctx.lineTo(4, 0.5); ctx.closePath(); ctx.fill();
+    for (const [x, y] of [[-4.4, -3.9], [0, -4.9], [4.4, -3.9]]) E(ctx, x, y, 0.9, 0.9); // little balls on the points
+    ctx.fillStyle = '#f0a91e'; ctx.fillRect(-4, -0.8, 8, 1.5); // the band
+    ctx.fillStyle = '#ff5a7a'; E(ctx, 0, -1.6, 0.9, 0.9); // a red jewel
+  }
   const CRESTS = ['crown', 'horns', 'halo', 'lure', 'wings'];
   const PATTERNS = ['spots', 'stripes', 'star', 'none', 'bands'];
   const SPARKS = ['diamond', 'star', 'bubble', 'flame'];
@@ -814,7 +821,7 @@
     const top = rim - H * 0.98 * pulse;
     if (T === 3 && !o.noCrown) { // a small plain crown on top of the bell (a hat replaces it)
       ctx.save(); ctx.translate(0, top + 1.5); ctx.fillStyle = '#ffc83d';
-      ctx.scale(CROWN_S, CROWN_S); ctx.beginPath(); ctx.moveTo(-5.5, 1); ctx.lineTo(-6.2, -6); ctx.lineTo(-2.8, -2.8); ctx.lineTo(0, -7.4); ctx.lineTo(2.8, -2.8); ctx.lineTo(6.2, -6); ctx.lineTo(5.5, 1); ctx.closePath(); ctx.fill();
+      crownShape(ctx);
       ctx.restore();
     }
     const g = W * 0.32, ey = rim - H * 0.42 * pulse, er = 2.3, blink = (t % 3.4) < 0.12 ? 0.15 : 1; // face
@@ -903,7 +910,7 @@
       if (royal && !o.noCrown) { // a small plain crown, sitting on its head
         ctx.save(); ctx.translate(L * 0.5, -Hh * 0.84); ctx.rotate(0.42);
         ctx.fillStyle = '#ffc83d';
-        ctx.scale(CROWN_S, CROWN_S); ctx.beginPath(); ctx.moveTo(-5.5, 1); ctx.lineTo(-6.2, -6); ctx.lineTo(-2.8, -2.8); ctx.lineTo(0, -7.4); ctx.lineTo(2.8, -2.8); ctx.lineTo(6.2, -6); ctx.lineTo(5.5, 1); ctx.closePath(); ctx.fill();
+        crownShape(ctx);
         ctx.restore();
       }
       const ex = L * [0.56, 0.6, 0.63, 0.64][T], ey = -Hh * 0.12, er = 2.6, blink = (t % 3.4) < 0.12 ? 0.15 : 1; // a simple face
@@ -974,7 +981,7 @@
       if (T === 3 && !o.noCrown) { // a small plain crown (a hat replaces it)
         ctx.save(); ctx.translate(L * 0.42, -Hh * 0.9); ctx.rotate(0.38);
         ctx.fillStyle = '#ffc83d';
-        ctx.scale(CROWN_S, CROWN_S); ctx.beginPath(); ctx.moveTo(-5.5, 1); ctx.lineTo(-6.2, -6); ctx.lineTo(-2.8, -2.8); ctx.lineTo(0, -7.4); ctx.lineTo(2.8, -2.8); ctx.lineTo(6.2, -6); ctx.lineTo(5.5, 1); ctx.closePath(); ctx.fill();
+        crownShape(ctx);
         ctx.restore();
       }
       const ex = L * [0.5, 0.55, 0.58, 0.6][T], ey = -Hh * 0.2, er = 2.5, blink = (t % 3.4) < 0.12 ? 0.15 : 1; // one eye
@@ -1049,7 +1056,7 @@
       if (T === 3 && !o.noCrown) { // a small plain crown (a hat replaces it)
         ctx.save(); ctx.translate(L * 0.55, -Hh * 0.92); ctx.rotate(0.4);
         ctx.fillStyle = '#ffc83d';
-        ctx.scale(CROWN_S, CROWN_S); ctx.beginPath(); ctx.moveTo(-5.5, 1); ctx.lineTo(-6.2, -6); ctx.lineTo(-2.8, -2.8); ctx.lineTo(0, -7.4); ctx.lineTo(2.8, -2.8); ctx.lineTo(6.2, -6); ctx.lineTo(5.5, 1); ctx.closePath(); ctx.fill();
+        crownShape(ctx);
         ctx.restore();
       }
       const ex = L * [0.56, 0.6, 0.63, 0.64][T], ey = -Hh * 0.15, er = 2.5, blink = (t % 3.4) < 0.12 ? 0.15 : 1; // one eye
@@ -1126,7 +1133,7 @@
       if (T === 3 && !o.noCrown) { // a small plain crown (a hat replaces it)
         ctx.save(); ctx.translate(L * 0.6, -Hh * 0.82); ctx.rotate(0.45);
         ctx.fillStyle = '#ffc83d';
-        ctx.scale(CROWN_S, CROWN_S); ctx.beginPath(); ctx.moveTo(-5.5, 1); ctx.lineTo(-6.2, -6); ctx.lineTo(-2.8, -2.8); ctx.lineTo(0, -7.4); ctx.lineTo(2.8, -2.8); ctx.lineTo(6.2, -6); ctx.lineTo(5.5, 1); ctx.closePath(); ctx.fill();
+        crownShape(ctx);
         ctx.restore();
       }
       const blink = (t % 3.4) < 0.12 ? 0.15 : 1; // one eye, ringed in white so it shows on the black bar
@@ -1196,7 +1203,7 @@
       if (T === 3 && !o.noCrown) { // a small plain crown, just in front of the spike (a hat replaces it)
         ctx.save(); ctx.translate(L * 0.62, -Hh * 0.88); ctx.rotate(0.45);
         ctx.fillStyle = '#ffc83d';
-        ctx.scale(CROWN_S, CROWN_S); ctx.beginPath(); ctx.moveTo(-5, 1); ctx.lineTo(-5.6, -5.5); ctx.lineTo(-2.5, -2.5); ctx.lineTo(0, -6.8); ctx.lineTo(2.5, -2.5); ctx.lineTo(5.6, -5.5); ctx.lineTo(5, 1); ctx.closePath(); ctx.fill();
+        crownShape(ctx);
         ctx.restore();
       }
       const ex = L * [0.6, 0.64, 0.66, 0.67][T], ey = -Hh * 0.18, er = 2.3, blink = (t % 3.4) < 0.12 ? 0.15 : 1; // one eye
@@ -1266,7 +1273,7 @@
       if (T === 3 && !o.noCrown) { // a small plain crown behind the tufts (a hat replaces it)
         ctx.save(); ctx.translate(hx - R * 0.55, -Hh * 0.05 - R * 0.82); ctx.rotate(-0.15);
         ctx.fillStyle = '#ffc83d';
-        ctx.scale(CROWN_S, CROWN_S); ctx.beginPath(); ctx.moveTo(-5, 1); ctx.lineTo(-5.6, -5.5); ctx.lineTo(-2.5, -2.5); ctx.lineTo(0, -6.8); ctx.lineTo(2.5, -2.5); ctx.lineTo(5.6, -5.5); ctx.lineTo(5, 1); ctx.closePath(); ctx.fill();
+        crownShape(ctx);
         ctx.restore();
       }
       if (o.dead) {
@@ -1341,7 +1348,7 @@
       if (T === 3 && !o.noCrown) { // a small plain crown on the big head (a hat replaces it)
         ctx.save(); ctx.translate(hx + R * 0.15, hy - R * 0.95); ctx.rotate(0.2);
         ctx.fillStyle = '#ffc83d';
-        ctx.scale(CROWN_S, CROWN_S); ctx.beginPath(); ctx.moveTo(-5, 1); ctx.lineTo(-5.6, -5.5); ctx.lineTo(-2.5, -2.5); ctx.lineTo(0, -6.8); ctx.lineTo(2.5, -2.5); ctx.lineTo(5.6, -5.5); ctx.lineTo(5, 1); ctx.closePath(); ctx.fill();
+        crownShape(ctx);
         ctx.restore();
       }
       const ex = hx + R * 0.3, ey = hy - R * 0.35, er = 2.3, blink = (t % 3.4) < 0.12 ? 0.15 : 1; // one eye, up high
@@ -1409,7 +1416,7 @@
       if (T === 3 && !o.noCrown) { // a small plain crown (a hat replaces it)
         ctx.save(); ctx.translate(L * 0.42, -Hh * 0.9); ctx.rotate(0.35);
         ctx.fillStyle = '#ffc83d';
-        ctx.scale(CROWN_S, CROWN_S); ctx.beginPath(); ctx.moveTo(-5.5, 1); ctx.lineTo(-6.2, -6); ctx.lineTo(-2.8, -2.8); ctx.lineTo(0, -7.4); ctx.lineTo(2.8, -2.8); ctx.lineTo(6.2, -6); ctx.lineTo(5.5, 1); ctx.closePath(); ctx.fill();
+        crownShape(ctx);
         ctx.restore();
       }
       const blink = (t % 3.4) < 0.12 ? 0.15 : 1; // one eye, ringed in white so it shows on the dark body
@@ -1472,7 +1479,7 @@
       if (T === 3 && !o.noCrown) { // a small plain crown (a hat replaces it)
         ctx.save(); ctx.translate(0.5, -20); ctx.rotate(-0.1);
         ctx.fillStyle = '#ffc83d';
-        ctx.scale(CROWN_S, CROWN_S); ctx.beginPath(); ctx.moveTo(-5, 1); ctx.lineTo(-5.6, -5.5); ctx.lineTo(-2.5, -2.5); ctx.lineTo(0, -6.8); ctx.lineTo(2.5, -2.5); ctx.lineTo(5.6, -5.5); ctx.lineTo(5, 1); ctx.closePath(); ctx.fill();
+        crownShape(ctx);
         ctx.restore();
       }
       const ex = 2.6, ey = -15.2, er = 2.1, blink = (t % 3.4) < 0.12 ? 0.15 : 1; // one eye
@@ -1531,7 +1538,7 @@
       if (T === 3 && !o.noCrown) { // a small plain crown (a hat replaces it)
         ctx.save(); ctx.translate(L * 0.42, -Hh * 0.92); ctx.rotate(0.38);
         ctx.fillStyle = '#ffb02e';
-        ctx.scale(CROWN_S, CROWN_S); ctx.beginPath(); ctx.moveTo(-5.5, 1); ctx.lineTo(-6.2, -6); ctx.lineTo(-2.8, -2.8); ctx.lineTo(0, -7.4); ctx.lineTo(2.8, -2.8); ctx.lineTo(6.2, -6); ctx.lineTo(5.5, 1); ctx.closePath(); ctx.fill();
+        crownShape(ctx);
         ctx.restore();
       }
       const ex = L * [0.48, 0.5, 0.52, 0.53][T], ey = -Hh * 0.22, er = 2.4, blink = (t % 3.4) < 0.12 ? 0.15 : 1; // one eye
@@ -1602,7 +1609,7 @@
       if (T === 3 && !o.noCrown) { // a small plain crown (a hat replaces it)
         ctx.save(); ctx.translate(L * 0.3, -Hh * 0.95); ctx.rotate(0.3);
         ctx.fillStyle = '#ffb02e';
-        ctx.scale(CROWN_S, CROWN_S); ctx.beginPath(); ctx.moveTo(-5.5, 1); ctx.lineTo(-6.2, -6); ctx.lineTo(-2.8, -2.8); ctx.lineTo(0, -7.4); ctx.lineTo(2.8, -2.8); ctx.lineTo(6.2, -6); ctx.lineTo(5.5, 1); ctx.closePath(); ctx.fill();
+        crownShape(ctx);
         ctx.restore();
       }
       const ex = L * [0.5, 0.52, 0.5, 0.5][T], ey = -Hh * [0.28, 0.28, 0.22, 0.22][T], er = 2.4, blink = (t % 3.4) < 0.12 ? 0.15 : 1; // one eye
@@ -1665,7 +1672,7 @@
       if (T === 3 && !o.noCrown) { // a small plain crown (a hat replaces it)
         ctx.save(); ctx.translate(L * 0.25, -Hh - 0.5); ctx.rotate(0.15);
         ctx.fillStyle = '#ffb02e';
-        ctx.scale(CROWN_S, CROWN_S); ctx.beginPath(); ctx.moveTo(-5.5, 1); ctx.lineTo(-6.2, -6); ctx.lineTo(-2.8, -2.8); ctx.lineTo(0, -7.4); ctx.lineTo(2.8, -2.8); ctx.lineTo(6.2, -6); ctx.lineTo(5.5, 1); ctx.closePath(); ctx.fill();
+        crownShape(ctx);
         ctx.restore();
       }
       const ex = L * 0.55, ey = -Hh * 0.3, er = 2.4, blink = (t % 3.4) < 0.12 ? 0.15 : 1; // one eye
@@ -1723,7 +1730,7 @@
       if (T === 3 && !o.noCrown) { // a small plain crown (a hat replaces it)
         ctx.save(); ctx.translate(L * 0.8, -Hh * 1.0); ctx.rotate(0.45);
         ctx.fillStyle = '#ffb02e';
-        ctx.scale(CROWN_S, CROWN_S); ctx.beginPath(); ctx.moveTo(-5, 1); ctx.lineTo(-5.6, -5.5); ctx.lineTo(-2.5, -2.5); ctx.lineTo(0, -6.8); ctx.lineTo(2.5, -2.5); ctx.lineTo(5.6, -5.5); ctx.lineTo(5, 1); ctx.closePath(); ctx.fill();
+        crownShape(ctx);
         ctx.restore();
       }
       const ex = L * [0.62, 0.66, 0.68, 0.69][T], ey = -Hh * 0.3, er = 2.3, blink = (t % 3.4) < 0.12 ? 0.15 : 1; // one eye, set high on the head
@@ -1785,7 +1792,7 @@
       if (T === 3 && !o.noCrown) { // a small plain crown (a hat replaces it)
         ctx.save(); ctx.translate(L * 0.45, -Hh * 0.9); ctx.rotate(0.4);
         ctx.fillStyle = '#ffc83d';
-        ctx.scale(CROWN_S, CROWN_S); ctx.beginPath(); ctx.moveTo(-5, 1); ctx.lineTo(-5.6, -5.5); ctx.lineTo(-2.5, -2.5); ctx.lineTo(0, -6.8); ctx.lineTo(2.5, -2.5); ctx.lineTo(5.6, -5.5); ctx.lineTo(5, 1); ctx.closePath(); ctx.fill();
+        crownShape(ctx);
         ctx.restore();
       }
       const ex = L * [0.5, 0.52, 0.54, 0.55][T], ey = -Hh * 0.12, er = 2.3, blink = (t % 3.4) < 0.12 ? 0.15 : 1; // one eye
@@ -1844,7 +1851,7 @@
       if (T === 3 && !o.noCrown) { // a small plain crown (a hat replaces it)
         ctx.save(); ctx.translate(L * 0.55, -Hh * 0.88); ctx.rotate(0.45);
         ctx.fillStyle = '#ffc83d';
-        ctx.scale(CROWN_S, CROWN_S); ctx.beginPath(); ctx.moveTo(-5, 1); ctx.lineTo(-5.6, -5.5); ctx.lineTo(-2.5, -2.5); ctx.lineTo(0, -6.8); ctx.lineTo(2.5, -2.5); ctx.lineTo(5.6, -5.5); ctx.lineTo(5, 1); ctx.closePath(); ctx.fill();
+        crownShape(ctx);
         ctx.restore();
       }
       const ex = L * [0.56, 0.58, 0.6, 0.6][T], ey = -Hh * 0.18, er = 2.3, blink = (t % 3.4) < 0.12 ? 0.15 : 1; // one eye
@@ -1912,7 +1919,7 @@
       if (T === 3 && !o.noCrown) { // a small plain crown (a hat replaces it)
         ctx.save(); ctx.translate(L * 0.72, -Hh * 0.98); ctx.rotate(0.4);
         ctx.fillStyle = '#ffc83d';
-        ctx.scale(CROWN_S, CROWN_S); ctx.beginPath(); ctx.moveTo(-5, 1); ctx.lineTo(-5.6, -5.5); ctx.lineTo(-2.5, -2.5); ctx.lineTo(0, -6.8); ctx.lineTo(2.5, -2.5); ctx.lineTo(5.6, -5.5); ctx.lineTo(5, 1); ctx.closePath(); ctx.fill();
+        crownShape(ctx);
         ctx.restore();
       }
       const ex = L * [0.62, 0.66, 0.68, 0.69][T], ey = -Hh * 0.28, er = 2.3, blink = (t % 3.4) < 0.12 ? 0.15 : 1; // one eye, high on the head
@@ -1970,7 +1977,7 @@
       if (T === 3 && !o.noCrown) { // a small plain crown (a hat replaces it)
         ctx.save(); ctx.translate(L * 0.62, -Hh * 0.92); ctx.rotate(0.42);
         ctx.fillStyle = '#ffc83d';
-        ctx.scale(CROWN_S, CROWN_S); ctx.beginPath(); ctx.moveTo(-5, 1); ctx.lineTo(-5.6, -5.5); ctx.lineTo(-2.5, -2.5); ctx.lineTo(0, -6.8); ctx.lineTo(2.5, -2.5); ctx.lineTo(5.6, -5.5); ctx.lineTo(5, 1); ctx.closePath(); ctx.fill();
+        crownShape(ctx);
         ctx.restore();
       }
       const ex = L * [0.6, 0.63, 0.65, 0.66][T], ey = -Hh * 0.15, er = 2.2, blink = (t % 3.4) < 0.12 ? 0.15 : 1; // one eye, ringed so it shows on the violet
@@ -2031,7 +2038,7 @@
       if (T === 3 && !o.noCrown) { // a small plain crown (a hat replaces it)
         ctx.save(); ctx.translate(L * 0.66, -Hh * 0.9); ctx.rotate(0.42);
         ctx.fillStyle = '#ffc83d';
-        ctx.scale(CROWN_S, CROWN_S); ctx.beginPath(); ctx.moveTo(-5, 1); ctx.lineTo(-5.6, -5.5); ctx.lineTo(-2.5, -2.5); ctx.lineTo(0, -6.8); ctx.lineTo(2.5, -2.5); ctx.lineTo(5.6, -5.5); ctx.lineTo(5, 1); ctx.closePath(); ctx.fill();
+        crownShape(ctx);
         ctx.restore();
       }
       const ex = L * [0.6, 0.63, 0.65, 0.66][T], ey = -Hh * 0.15, er = 2.2, blink = (t % 3.4) < 0.12 ? 0.15 : 1; // one eye
@@ -2087,7 +2094,7 @@
       if (T === 3 && !o.noCrown) { // a small plain crown (a hat replaces it)
         ctx.save(); ctx.translate(L * 0.5, -Hh * 0.9); ctx.rotate(0.45);
         ctx.fillStyle = '#ffc83d';
-        ctx.scale(CROWN_S, CROWN_S); ctx.beginPath(); ctx.moveTo(-5, 1); ctx.lineTo(-5.6, -5.5); ctx.lineTo(-2.5, -2.5); ctx.lineTo(0, -6.8); ctx.lineTo(2.5, -2.5); ctx.lineTo(5.6, -5.5); ctx.lineTo(5, 1); ctx.closePath(); ctx.fill();
+        crownShape(ctx);
         ctx.restore();
       }
       const ex = L * [0.55, 0.57, 0.58, 0.58][T], ey = -Hh * 0.2, er = 2.3, blink = (t % 3.4) < 0.12 ? 0.15 : 1; // one eye
@@ -2147,7 +2154,7 @@
       if (T === 3 && !o.noCrown) { // a small plain crown (a hat replaces it)
         ctx.save(); ctx.translate(L * 0.5, -Hh * 0.9); ctx.rotate(0.45);
         ctx.fillStyle = '#ffc83d';
-        ctx.scale(CROWN_S, CROWN_S); ctx.beginPath(); ctx.moveTo(-5, 1); ctx.lineTo(-5.6, -5.5); ctx.lineTo(-2.5, -2.5); ctx.lineTo(0, -6.8); ctx.lineTo(2.5, -2.5); ctx.lineTo(5.6, -5.5); ctx.lineTo(5, 1); ctx.closePath(); ctx.fill();
+        crownShape(ctx);
         ctx.restore();
       }
       const ex = L * [0.6, 0.62, 0.63, 0.63][T], ey = -Hh * 0.22, er = 2.2, blink = (t % 3.4) < 0.12 ? 0.15 : 1; // one eye, ringed so it shows
@@ -2209,7 +2216,7 @@
       if (T === 3 && !o.noCrown) { // a small plain crown (a hat replaces it)
         ctx.save(); ctx.translate(L * 0.7, -Hh * 0.82); ctx.rotate(0.5);
         ctx.fillStyle = '#ffc83d';
-        ctx.scale(CROWN_S, CROWN_S); ctx.beginPath(); ctx.moveTo(-5, 1); ctx.lineTo(-5.6, -5.5); ctx.lineTo(-2.5, -2.5); ctx.lineTo(0, -6.8); ctx.lineTo(2.5, -2.5); ctx.lineTo(5.6, -5.5); ctx.lineTo(5, 1); ctx.closePath(); ctx.fill();
+        crownShape(ctx);
         ctx.restore();
       }
       const blink = (t % 3.4) < 0.12 ? 0.15 : 1; // one eye, ringed so it shows on the dark band
@@ -2276,7 +2283,7 @@
       if (T === 3 && !o.noCrown) { // a small plain crown (a hat replaces it)
         ctx.save(); ctx.translate(L * 0.68, -Hh * 0.82); ctx.rotate(0.5);
         ctx.fillStyle = '#ffc83d';
-        ctx.scale(CROWN_S, CROWN_S); ctx.beginPath(); ctx.moveTo(-5, 1); ctx.lineTo(-5.6, -5.5); ctx.lineTo(-2.5, -2.5); ctx.lineTo(0, -6.8); ctx.lineTo(2.5, -2.5); ctx.lineTo(5.6, -5.5); ctx.lineTo(5, 1); ctx.closePath(); ctx.fill();
+        crownShape(ctx);
         ctx.restore();
       }
       const ex = L * [0.6, 0.62, 0.64, 0.65][T], ey = -Hh * 0.2, er = 2.3, blink = (t % 3.4) < 0.12 ? 0.15 : 1; // one eye
@@ -2337,7 +2344,7 @@
       if (T === 3 && !o.noCrown) { // a small plain crown (a hat replaces it)
         ctx.save(); ctx.translate(L * 0.5, -Hh * 1.05); ctx.rotate(0.3);
         ctx.fillStyle = '#ffc83d';
-        ctx.scale(CROWN_S, CROWN_S); ctx.beginPath(); ctx.moveTo(-5, 1); ctx.lineTo(-5.6, -5.5); ctx.lineTo(-2.5, -2.5); ctx.lineTo(0, -6.8); ctx.lineTo(2.5, -2.5); ctx.lineTo(5.6, -5.5); ctx.lineTo(5, 1); ctx.closePath(); ctx.fill();
+        crownShape(ctx);
         ctx.restore();
       }
       const ex = L * 0.68, ey = -Hh * 0.45, er = 2.1, blink = (t % 3.4) < 0.12 ? 0.15 : 1; // one eye, ringed so it shows on the red band
@@ -2404,7 +2411,7 @@
       if (T === 3 && !o.noCrown) { // a small plain crown (a hat replaces it)
         ctx.save(); ctx.translate(L * 0.5, -Hh * 1.05); ctx.rotate(0.3);
         ctx.fillStyle = '#ffc83d';
-        ctx.scale(CROWN_S, CROWN_S); ctx.beginPath(); ctx.moveTo(-5, 1); ctx.lineTo(-5.6, -5.5); ctx.lineTo(-2.5, -2.5); ctx.lineTo(0, -6.8); ctx.lineTo(2.5, -2.5); ctx.lineTo(5.6, -5.5); ctx.lineTo(5, 1); ctx.closePath(); ctx.fill();
+        crownShape(ctx);
         ctx.restore();
       }
       const ex = L * 0.68, ey = -Hh * 0.45, er = 2.1, blink = (t % 3.4) < 0.12 ? 0.15 : 1; // one eye, ringed so it shows on the red
@@ -2478,7 +2485,7 @@
       if (T === 3 && !o.noCrown) { // a small plain crown (a hat replaces it)
         ctx.save(); ctx.translate(L * 0.5, -Hh * 1.05); ctx.rotate(0.3);
         ctx.fillStyle = '#ffc83d';
-        ctx.scale(CROWN_S, CROWN_S); ctx.beginPath(); ctx.moveTo(-5, 1); ctx.lineTo(-5.6, -5.5); ctx.lineTo(-2.5, -2.5); ctx.lineTo(0, -6.8); ctx.lineTo(2.5, -2.5); ctx.lineTo(5.6, -5.5); ctx.lineTo(5, 1); ctx.closePath(); ctx.fill();
+        crownShape(ctx);
         ctx.restore();
       }
       ctx.fillStyle = BODD; // a short pointed nose spike above the face
@@ -2537,7 +2544,7 @@
       if (T === 3 && !o.noCrown) { // a small plain crown (a hat replaces it)
         ctx.save(); ctx.translate(L * 0.58, -Hh * 0.78); ctx.rotate(0.3);
         ctx.fillStyle = '#ffc83d';
-        ctx.scale(CROWN_S, CROWN_S); ctx.beginPath(); ctx.moveTo(-5, 1); ctx.lineTo(-5.6, -5.5); ctx.lineTo(-2.5, -2.5); ctx.lineTo(0, -6.8); ctx.lineTo(2.5, -2.5); ctx.lineTo(5.6, -5.5); ctx.lineTo(5, 1); ctx.closePath(); ctx.fill();
+        crownShape(ctx);
         ctx.restore();
       }
       const ex = L * 0.62, ey = -Hh * 0.18, er = 2, blink = (t % 3.4) < 0.12 ? 0.15 : 1; // one eye
@@ -2603,7 +2610,7 @@
       if (T === 3 && !o.noCrown) { // a small plain crown (a hat replaces it)
         ctx.save(); ctx.translate(L * 0.5, -Hh * 1.05); ctx.rotate(0.3);
         ctx.fillStyle = '#ffc83d';
-        ctx.scale(CROWN_S, CROWN_S); ctx.beginPath(); ctx.moveTo(-5, 1); ctx.lineTo(-5.6, -5.5); ctx.lineTo(-2.5, -2.5); ctx.lineTo(0, -6.8); ctx.lineTo(2.5, -2.5); ctx.lineTo(5.6, -5.5); ctx.lineTo(5, 1); ctx.closePath(); ctx.fill();
+        crownShape(ctx);
         ctx.restore();
       }
       const ex = L * 0.66, ey = -Hh * 0.45, er = 2, blink = (t % 3.4) < 0.12 ? 0.15 : 1; // one eye
@@ -2666,7 +2673,7 @@
 
       if (T === 3 && !o.noCrown) { // a small plain crown between the eye stalks (a hat replaces it)
         ctx.save(); ctx.translate(0, -H * 0.9); ctx.fillStyle = '#ffc83d';
-        ctx.scale(CROWN_S, CROWN_S); ctx.beginPath(); ctx.moveTo(-5, 1); ctx.lineTo(-5.6, -5.5); ctx.lineTo(-2.5, -2.5); ctx.lineTo(0, -6.8); ctx.lineTo(2.5, -2.5); ctx.lineTo(5.6, -5.5); ctx.lineTo(5, 1); ctx.closePath(); ctx.fill();
+        crownShape(ctx);
         ctx.restore();
       }
       const er = 1.9, blink = (t % 3.4) < 0.12 ? 0.15 : 1; // two small eyes on the stalks
@@ -2731,7 +2738,7 @@
       const top = Math.min(...tops.map(([, y, r]) => y - r));
       if (T === 3 && !o.noCrown) { // a small plain crown on top of the arms (a hat replaces it)
         ctx.save(); ctx.translate(0, top + 1); ctx.fillStyle = '#ffc83d';
-        ctx.scale(CROWN_S, CROWN_S); ctx.beginPath(); ctx.moveTo(-5, 1); ctx.lineTo(-5.6, -5.5); ctx.lineTo(-2.5, -2.5); ctx.lineTo(0, -6.8); ctx.lineTo(2.5, -2.5); ctx.lineTo(5.6, -5.5); ctx.lineTo(5, 1); ctx.closePath(); ctx.fill();
+        crownShape(ctx);
         ctx.restore();
       }
       const g = W * 0.32, ey = y0 + D * 0.38 * pulse, er = 2.1, blink = (t % 3.4) < 0.12 ? 0.15 : 1; // face on the dish
@@ -2787,7 +2794,7 @@
       const top = rim - H * 1.02 * pulse;
       if (T === 3 && !o.noCrown) { // a small plain crown on top of the bell (a hat replaces it)
         ctx.save(); ctx.translate(0, top + 1.5); ctx.fillStyle = '#ffc83d';
-        ctx.scale(CROWN_S, CROWN_S); ctx.beginPath(); ctx.moveTo(-5.5, 1); ctx.lineTo(-6.2, -6); ctx.lineTo(-2.8, -2.8); ctx.lineTo(0, -7.4); ctx.lineTo(2.8, -2.8); ctx.lineTo(6.2, -6); ctx.lineTo(5.5, 1); ctx.closePath(); ctx.fill();
+        crownShape(ctx);
         ctx.restore();
       }
       const g = W * 0.3, ey = rim - H * 0.4 * pulse, er = 2.2, blink = (t % 3.4) < 0.12 ? 0.15 : 1; // face
@@ -2849,7 +2856,7 @@
       const top = rim - H * 0.98 * pulse;
       if (T === 3 && !o.noCrown) { // a small plain crown on top of the bell (a hat replaces it)
         ctx.save(); ctx.translate(0, top + 1.5); ctx.fillStyle = '#ffd84a';
-        ctx.scale(CROWN_S, CROWN_S); ctx.beginPath(); ctx.moveTo(-5.5, 1); ctx.lineTo(-6.2, -6); ctx.lineTo(-2.8, -2.8); ctx.lineTo(0, -7.4); ctx.lineTo(2.8, -2.8); ctx.lineTo(6.2, -6); ctx.lineTo(5.5, 1); ctx.closePath(); ctx.fill();
+        crownShape(ctx);
         ctx.restore();
       }
       const g = W * 0.28, ey = rim - H * 0.42 * pulse, er = 2.1, blink = (t % 3.4) < 0.12 ? 0.15 : 1; // face
@@ -3462,7 +3469,7 @@
   // A small plain crown (a hat replaces it); s scales it.
   function tinyCrown(ctx, x, y, rot, s) {
     ctx.save(); ctx.translate(x, y); ctx.rotate(rot || 0); ctx.scale(s || 1, s || 1); ctx.fillStyle = '#ffc83d';
-    ctx.scale(CROWN_S, CROWN_S); ctx.beginPath(); ctx.moveTo(-5, 1); ctx.lineTo(-5.6, -5.5); ctx.lineTo(-2.5, -2.5); ctx.lineTo(0, -6.8); ctx.lineTo(2.5, -2.5); ctx.lineTo(5.6, -5.5); ctx.lineTo(5, 1); ctx.closePath(); ctx.fill();
+    crownShape(ctx);
     ctx.restore();
   }
   // Shrimp feelers: short on a baby and juvenile, then n long whips arching back.
