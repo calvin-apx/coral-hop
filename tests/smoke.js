@@ -517,6 +517,30 @@ function check(cond, what) { if (!cond) throw new Error(what); }
     return 'A vs B, no computer rivals';
   });
 
+  await step('nickname: players type their own name, kept kind and safe', async () => {
+    await go(base + '/');
+    const r = await run(`if (document.body.classList.contains('auth-open')) document.getElementById('btn-guest').click();
+      if (document.body.classList.contains('egg-open')) { document.getElementById('egg-hatch').click(); await __until(() => !document.getElementById('egg-ok').classList.contains('hidden'), 8000); document.getElementById('egg-ok').click(); }
+      ReefMap.show('profile'); document.getElementById('prof-rename').click();
+      const box = document.getElementById('rename-input'), err = () => document.getElementById('rename-err').textContent;
+      const opened = document.body.classList.contains('rename-open') && box.value === Game.nickname;
+      const before = Game.nickname, tries = {};
+      for (const n of ['Sh1t Head', 'call 5551234567', 'x', 'f.u.c.k']) { box.value = n; box.dispatchEvent(new Event('input')); document.getElementById('rename-save').click(); tries[n] = err(); }
+      const refused = Game.nickname === before && document.body.classList.contains('rename-open') && Object.values(tries).every(Boolean);
+      document.getElementById('rename-dice').click(); const rolled = box.value; document.getElementById('rename-cancel').click();
+      const undone = Game.nickname === before && rolled !== before;
+      document.getElementById('prof-rename').click(); box.value = '  Grape   Jelly '; box.dispatchEvent(new Event('input'));
+      document.getElementById('rename-form').requestSubmit();
+      const saved = Game.nickname, shown = document.getElementById('prof-nick').textContent, closed = !document.body.classList.contains('rename-open');
+      ReefMap.close();
+      return { opened, refused, tries, undone, saved, shown, closed, stored: localStorage.jd_nick };`);
+    check(r.opened, 'Change nickname should open the editor with the current name');
+    check(r.refused, 'rude names, phone numbers and too-short names should be refused: ' + JSON.stringify(r.tries));
+    check(r.undone, 'Cancel after the dice should keep the old name');
+    check(r.saved === 'Grape Jelly' && r.shown === r.saved && r.stored === r.saved && r.closed, 'a typed name should be tidied, saved and shown: ' + JSON.stringify(r));
+    return r.saved;
+  });
+
   await step('nickname: the lobby shows the name the room gets', async () => {
     await run(`localStorage.removeItem('jd_localnet');`);
     await go(base + '/__two.html');

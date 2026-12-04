@@ -70,7 +70,14 @@
     for (const t of document.querySelectorAll('#tabbar button')) t.addEventListener('click', () => show(t.dataset.tab));
     // Shell House
     $('prof-signin').addEventListener('click', () => window.JellyAuth.open());
-    $('prof-rename').addEventListener('click', () => { window.Game.newNickname(); renderProfile(); });
+    $('prof-rename').addEventListener('click', () => rename(renderProfile));
+    // the nickname editor
+    $('rename-input').addEventListener('input', () => renameCheck(false));
+    $('rename-dice').addEventListener('click', () => { $('rename-input').value = window.Game.newNickname(); renameCheck(false); $('rename-input').focus(); });
+    $('rename-cancel').addEventListener('click', () => renameClose(false));
+    $('rename-form').addEventListener('submit', (e) => { e.preventDefault(); renameClose(true); });
+    $('rename').addEventListener('pointerdown', (e) => { e.stopPropagation(); if (e.target === $('rename')) renameClose(false); });
+    $('rename').addEventListener('keydown', (e) => { if (e.key === 'Escape') renameClose(false); });
     $('prof-signout').addEventListener('click', () => document.body.classList.add('confirm-open'));
     $('confirm-cancel').addEventListener('click', () => document.body.classList.remove('confirm-open'));
     $('confirm-ok').addEventListener('click', () => { document.body.classList.remove('confirm-open'); window.JellyAuth.signOut(); });
@@ -130,6 +137,36 @@
     $('tab-shop-dot').classList.toggle('hidden', !dot);
     $('tab-shop').setAttribute('aria-label', 'Shop' + (dot ? ', something new you can afford' : ''));
     if (tab === 'profile') renderProfile();
+  }
+
+  // ---------- nickname editor ----------
+  // Players type any name they like; JellyChat.cleanName keeps it short, kind and
+  // free of phone numbers and links. The dice fills in a random reef name.
+  let renameDone = null, renameWas = '';
+  function rename(done) {
+    renameDone = done || null; renameWas = window.Game.nickname;
+    $('rename-input').value = renameWas; renameCheck(false);
+    document.body.classList.add('rename-open');
+    setTimeout(() => { const i = $('rename-input'); i.focus(); i.select(); }, 30);
+  }
+  // Show the letter count, and why a name can't be used (the reason waits until Save, or until it's fixed).
+  function renameCheck(saving) {
+    const v = $('rename-input').value, r = window.JellyChat.cleanName(v), max = window.JellyChat.NAME_MAX;
+    $('rename-count').textContent = v.trim().length + '/' + max;
+    if (saving || !r.error || $('rename-err').textContent) $('rename-err').textContent = r.error && v.trim() ? r.error : (saving && r.error) || '';
+    $('rename-save').disabled = !v.trim();
+    return r;
+  }
+  function renameClose(save) {
+    if (save) {
+      const r = renameCheck(true);
+      if (r.error) return;
+      window.Game.setNickname(r.name);
+    } else if (window.Game.nickname !== renameWas) window.Game.setNickname(renameWas); // the dice already saved a name: put the old one back
+    document.body.classList.remove('rename-open');
+    $('rename-input').blur();
+    if (renameDone) renameDone(window.Game.nickname);
+    renameDone = null;
   }
 
   // ---------- Shell House ----------
@@ -251,6 +288,6 @@
   build();
   bubbles();
 
-  window.ReefMap = { open, close, render, show, checkForUpdate, get selected() { return selected; }, get tab() { return tab; } };
+  window.ReefMap = { open, close, render, show, checkForUpdate, rename, get selected() { return selected; }, get tab() { return tab; } };
   open();
 })();

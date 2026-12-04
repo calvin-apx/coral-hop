@@ -58,6 +58,29 @@
   }
 
   /**
+   * Check a nickname the player typed. { name } if it can be used, or { error } with a
+   * kid-friendly reason. 2 to NAME_MAX letters; letters, numbers, spaces and - ' . _ only;
+   * at most 3 digits (no phone numbers); no links or emails; no rude words.
+   */
+  function cleanName(raw) {
+    const s = String(raw == null ? '' : raw).replace(HIDDEN, '').replace(/\s+/g, ' ').trim();
+    if (s.length < 2) return { error: 'Use at least 2 letters.' };
+    if (s.length > NAME_MAX) return { error: 'Use ' + NAME_MAX + ' letters or fewer.' };
+    if (!/^[\p{L}\p{N} '._-]+$/u.test(s)) return { error: 'Use letters, numbers and spaces only.' };
+    if (!/\p{L}/u.test(s)) return { error: 'Add at least one letter.' };
+    if ((s.match(/[0-9]/g) || []).length > 3 || BLOCK_RE.some((re) => re.test(s))) return { error: 'Names can\u2019t have phone numbers or links.' };
+    const plain = s.toLowerCase().replace(/[013457@$!]/g, (c) => LEET[c]);
+    // letters spelled out one at a time ("f u c k", "f.u.c.k") are joined up first;
+    // whole words only, so "Grape Jelly" and "Peacock" stay fine
+    const joined = plain.replace(/(^|[ '._-])((?:[a-z][ '._-]){2,}[a-z])(?=$|[ '._-])/g, (all, pre, run) => pre + run.replace(/[ '._-]/g, ''));
+    RUDE_RE.lastIndex = 0;
+    const rude = RUDE_RE.test(joined);
+    RUDE_RE.lastIndex = 0;
+    if (rude) return { error: 'Please pick a kinder name.' };
+    return { name: s };
+  }
+
+  /**
    * Is this stored message allowed? The same test the database rules make.
    * m: { u, n, p } (a phrase) or { u, n, t } (typed). Typing is allowed in every room
    * (the owner's choice); the second argument is kept so callers don't change.
@@ -70,7 +93,7 @@
     return typeof m.t === 'string' && m.t.length >= 1 && m.t.length <= TEXT_MAX && !BLOCK_RE.some((re) => re.test(m.t));
   }
 
-  const api = { PHRASES, TEXT_MAX, NAME_MAX, BLOCK, cleanText, allowed };
+  const api = { PHRASES, TEXT_MAX, NAME_MAX, BLOCK, cleanText, cleanName, allowed };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.JellyChat = api;
 })(typeof window !== 'undefined' ? window : this);

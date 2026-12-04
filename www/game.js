@@ -200,7 +200,7 @@
   }
   // Online, everyone is known by a made-up reef nickname, never their real name
   // (not even the one on their Google account). It is kept on the phone and can
-  // be re-rolled in the lobby.
+  // be re-rolled, or typed in freely (checked by JellyChat.cleanName), in the lobby or Shell House.
   const NICK_A = ['Sunny', 'Bubbly', 'Zippy', 'Sleepy', 'Happy', 'Brave', 'Speedy', 'Wiggly', 'Sparkly', 'Jolly', 'Swift', 'Cosy', 'Lucky', 'Breezy', 'Glowy', 'Tiny'];
   // the animals are the game's own pets (the 30 famous aquarium animals)
   const NICK_B = ['Jelly', 'Clownfish', 'Tang', 'Goby', 'Blenny', 'Mandarin', 'Chromis', 'Wrasse', 'Firefish', 'Foxface', 'Lionfish', 'Angelfish', 'Seahorse', 'Shrimp', 'Crab', 'Cardinal'];
@@ -217,12 +217,23 @@
     try { localStorage.setItem('jd_nick', name); } catch (e) {}
     return name;
   }
+  /** Use a name the player typed. { name } once saved, or { error } saying why not. */
+  function setNickname(raw) {
+    const r = window.JellyChat.cleanName(raw);
+    if (r.error) return r;
+    nick = r.name;
+    try { localStorage.setItem('jd_nick', nick); } catch (e) {}
+    return r;
+  }
   function playerName() {
     if (nick) return nick;
     let name = '';
     try { name = localStorage.getItem('jd_nick') || ''; } catch (e) {}
-    // a nickname from before the pets changed (e.g. 'Cosy Squid') gets a new one
-    if (name && !NICK_B.includes(name.split(' ').pop())) name = '';
+    // a made-up nickname from before the pets changed (e.g. 'Cosy Squid') gets a new one;
+    // a name the player typed is kept, as long as it still passes the name check
+    const parts = name.split(' '), made = parts.length === 2 && NICK_A.includes(parts[0]);
+    if (name && made && !NICK_B.includes(parts[1])) name = '';
+    if (name && !made && window.JellyChat && window.JellyChat.cleanName(name).error) name = '';
     if (name) { nick = name; return name; }
     return newNickname();
   }
@@ -1499,7 +1510,7 @@
   });
   window.addEventListener('pagehide', () => { if (state === PLAY) openRun(true); });
   keepClosedRun();
-  window.Game = { setMode, lobby, newNickname, get nickname() { return playerName(); }, get mode() { return mode; }, get fights() { return fights; } };
+  window.Game = { setMode, lobby, newNickname, setNickname, get nickname() { return playerName(); }, get mode() { return mode; }, get fights() { return fights; } };
 
   // Once we know real-player fights are on, clear the computer rivals off the start screen.
   Online.ready.then((on) => { if (on && state === READY && !net) reset(); renderFightMenu(); });
