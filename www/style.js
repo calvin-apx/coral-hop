@@ -290,9 +290,10 @@
     shopRow($('style-eyes'), 'eyes');
     renderStatus();
     renderBar();
+    renderArrows();
   }
 
-  const PREVIEW = 116;
+  const PREVIEW = 140; // the canvas in the tank's bubble
   let raf = 0;
   function animate(now) {
     const cp = Pets.currentOf(petId()), worn = shown(), cv = $('style-big');
@@ -355,6 +356,20 @@
     if (window.ReefMap) window.ReefMap.render();
     if (window.Pets && Pets.refresh) Pets.refresh(); // the nursery under it shows the new look
   }
+  // The arrows beside the tank: dress your other pets without leaving the shop.
+  function cycle(d) {
+    const ids = C.SPECIES.filter((sp) => st().owned[sp.id]).map((sp) => sp.id);
+    if (ids.length < 2) return;
+    forId = ids[(ids.indexOf(petId()) + d + ids.length) % ids.length];
+    trying = {}; flash = null; showing = null;
+    render();
+  }
+  function renderArrows() {
+    const many = Object.keys(st().owned).length > 1;
+    $('style-prev').classList.toggle('hidden', !many); $('style-next').classList.toggle('hidden', !many);
+  }
+  $('style-prev').addEventListener('click', () => cycle(-1));
+  $('style-next').addEventListener('click', () => cycle(1));
   $('style-buy').addEventListener('click', buy);
   $('style-cancel').addEventListener('click', remove);
   for (const b of document.querySelectorAll('#style-seg button')) b.addEventListener('click', () => { tab = b.dataset.tab; renderTabs(!!Pets.currentOf(petId()).sp.flat); });

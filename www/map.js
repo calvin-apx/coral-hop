@@ -64,6 +64,7 @@
     });
     $('map-pet-spot').addEventListener('click', () => show('nursery', { pet: window.Pets.selected })); // the pet's own page in the Nursery
     $('map-go').addEventListener('click', () => enter(selected));
+    $('home-btn').addEventListener('click', () => window.Home && window.Home.open());
     // the "coming soon" line clears on the next tap anywhere else
     $('map').addEventListener('pointerdown', (e) => { if (!e.target.closest('.spot.soon')) note(''); }, true);
     // tab bar
@@ -251,6 +252,6 @@
   build();
   bubbles();
 
-  window.ReefMap = { open, close, render, show, checkForUpdate, get selected() { return selected; }, get tab() { return tab; } };
+  window.ReefMap = { open, close, render, show, checkForUpdate, spots: SPOTS, captions, get selected() { return selected; }, get tab() { return tab; } };
   open();
 })();

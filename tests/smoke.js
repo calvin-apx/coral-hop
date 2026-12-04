@@ -330,7 +330,7 @@ function check(cond, what) { if (!cond) throw new Error(what); }
     await go(base + '/');
     const r = await run(`return { save: localStorage.jd_pets, body: document.body.className, mode: Game.mode };`);
     check(r.save === before, 'save changed on reload');
-    check(r.body === 'map-open', 'returning player should land on the map only, got "' + r.body + '"');
+    check(r.body === 'map-open home-open', 'returning player should land on the opening screen over the map, got "' + r.body + '"');
   });
 
   // shared by the two online checks: the lobby's helpers inside each test page

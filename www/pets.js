@@ -249,7 +249,7 @@
       ring.append(cv);
       if (mine) { const dot = document.createElement('span'); dot.className = 'dot'; dot.setAttribute('role', 'img'); dot.setAttribute('aria-label', 'Swimming with you'); ring.append(dot); }
       b.append(ring, nm); strip.append(b);
-      b.addEventListener('click', () => { viewing = sp.id; peek = null; msg(''); renderMine(true); });
+      b.addEventListener('click', () => { viewing = sp.id; peek = null; msg(''); renderMine(true); $('pets-scroll').scrollTo({ top: 0, behavior: reduceMotion() ? 'auto' : 'smooth' }); }); // the strip sits under the tank: go up to see the pet
       C.renderTo(cv, sp, pet.stage, { size: 50, fit: true, pad: 0.12, mark: false, style: pet.style });
     }
     if (unowned().length) { // last: a new egg, which takes you to the egg card
@@ -273,7 +273,9 @@
   function renderHero() {
     const pet = s.owned[viewing], sp = species(viewing);
     $('pet-name').textContent = nameOf(viewing, pet.stage);
-    $('pet-stage').textContent = kidStage(sp, pet.stage) + ' · ' + sp.label;
+    $('pet-stage').textContent = kidStage(sp, pet.stage); // a tag beside the name
+    $('pet-kind').textContent = sp.label;
+    $('pets-own').textContent = Object.keys(s.owned).length + ' / ' + C.SPECIES.length;
     const info = (window.PetInfo || {})[sp.type];
     $('pet-fact').textContent = info && info.facts && info.facts[0] || '';
     const mine = viewing === s.selected;
