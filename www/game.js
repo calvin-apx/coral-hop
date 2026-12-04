@@ -467,8 +467,10 @@
       // Online: the last one swimming wins (the owner's rule), at once, with no coral
       // target. Places go by how far each swam. Each phone reports how far it got, so
       // every phone reaches the same result whatever the internet delay.
-      const myD = match.myD != null ? match.myD : match.dist;
-      const far = (b) => (up(b) ? Infinity : (b.dd != null ? b.dd : b.d) || 0);
+      // Distances are compared rounded, exactly as publish() sends them, so a near tie
+      // reads the same on every phone (a draw, not a different winner on each).
+      const myD = Math.round(match.myD != null ? match.myD : match.dist);
+      const far = (b) => (up(b) ? Infinity : Math.round((b.dd != null ? b.dd : b.d) || 0));
       if (playerAlive) {
         if (!rivalsAlive) res = { win: true, place: 1 };
       } else {
