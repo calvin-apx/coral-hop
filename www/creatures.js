@@ -3261,7 +3261,7 @@
       // big eyes on short stalks, set high
       const ex = L * 1.0, ey = -Hh * 1.3, er = 2.4, blink = (t % 3.4) < 0.12 ? 0.15 : 1;
       ctx.strokeStyle = GRND; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(L * 0.92, -Hh * 0.8); ctx.lineTo(ex, ey + 1.5); ctx.stroke();
-      headAt(ctx, L * 0.72, -Hh * 1.05, 0.2, [0.8, 0.9, 1, 1.05][T]);
+      headAt(ctx, L * 0.5, -Hh * 0.95, 0.1, [0.8, 0.9, 1, 1.05][T]); // the hat sits back on the head, clear of the eye stalk
       if (T === 3 && !o.noCrown) tinyCrown(ctx, L * 0.66, -Hh * 1.02, -0.1, 0.95);
       ctx.fillStyle = WH; E(ctx, ex, ey, er + 0.9, er + 0.9);
       if (o.dead) { ctx.strokeStyle = INK; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(ex - 1.8, ey - 1.8); ctx.lineTo(ex + 1.8, ey + 1.8); ctx.moveTo(ex + 1.8, ey - 1.8); ctx.lineTo(ex - 1.8, ey + 1.8); ctx.stroke(); }
@@ -3516,7 +3516,16 @@
   // How a hat sits on a pet seen side-on: its size, a shift (in hat units) and a forward tip.
   // A fish's hat is sunk onto the head; the seahorse's small upright head takes a smaller
   // hat set higher and further back, clear of its eye.
-  const HAT_FIT = { fish: { k: 0.74, dx: -0.6, dy: 2.4, tip: 0.12 }, seahorse: { k: 0.58, dx: -2.2, dy: -1.2, tip: 0.05 } };
+  // Pets with a small head for their size wear smaller hats (hat) and smaller eyewear (eyes).
+  const SHRIMP_FIT = { hat: 0.85, eyes: 0.72 };
+  const WEAR_FIT = {
+    peacock: { hat: 0.72, eyes: 0.6 }, // tiny head, one eye up on a stalk
+    coralband: SHRIMP_FIT, bumblebee: SHRIMP_FIT, camel: { hat: 0.85, eyes: 0.6 }, squat: SHRIMP_FIT, marble: SHRIMP_FIT,
+    cleaner: SHRIMP_FIT, fireshrimp: SHRIMP_FIT, peppermint: SHRIMP_FIT, pistol: SHRIMP_FIT,
+    friedegg: { hat: 0.72, eyes: 1 }, // the hat sits on the small yolk, not the wide disc
+    comb: { hat: 0.8, eyes: 1 },
+  };
+  const HAT_FIT = { fish: { k: 0.74, dx: -0.6, dy: 2.4, tip: 0.12 }, seahorse: { k: 0.58, dx: -2.2, dy: -1.2, tip: 0.05 }, peacock: { k: 0.74, dx: -1, dy: 2, tip: 0 } };
 
   /** Draw a pet centred on the current origin. o: { squash, tilt, dead, scale, style } */
   function draw(ctx, sp, stage, t, o) {
@@ -3548,7 +3557,7 @@
     if (baseM) ctx.setTransform(baseM); // hats and eyewear go in the plain frame, at the spots the body reported
     if (st && st.hat) {
       const sg = Math.max(0, Math.min(3, stage));
-      const hg = [0.78, 0.88, 0.96, 1][sg]; // babies get smaller hats
+      const hg = [0.78, 0.88, 0.96, 1][sg] * ((WEAR_FIT[sp.type] || {}).hat || 1); // babies and small-headed pets get smaller hats
       if (lastHead) lastHead = [lastHead[0], lastHead[1], lastHead[2] * hg, lastHead[3]];
       if (st.hat === 'headphones' && lastFace && lastFace[4] && lastHead) sidePhones(ctx, lastFace, sp.type === 'seahorse' ? [lastHead[0], lastHead[1], lastHead[2] * 0.65, lastHead[3]] : lastHead);
       else if (lastHead && lastFace && lastFace[4]) { // a side-view fish: a smaller hat, sunk onto the head and tipped forward, so it sits on rather than perches
@@ -3557,7 +3566,7 @@
       }
       else if (lastHead) hat(ctx, st.hat, lastHead[0], lastHead[1], lastHead[2], lastHead[3] * 0.6);
       else { // a jelly: the hat rests on the bell, and a baby's small bell takes a much smaller hat
-        const k = (top[2] || 1) * topQ[2] * [0.66, 0.8, 0.92, 1][sg];
+        const k = (top[2] || 1) * topQ[2] * [0.66, 0.8, 0.92, 1][sg] * ((WEAR_FIT[sp.type] || {}).hat || 1);
         hat(ctx, st.hat, topQ[0], topQ[1] + 1.6 * k, k);
       }
     }
@@ -3565,7 +3574,7 @@
     if (st && st.eyes && lastFace) {
       const grow = [0.7, 0.8, 0.9, 1][Math.max(0, Math.min(3, stage))]; // babies get smaller glasses
       const gap = lastFace[4] ? 9 : lastFace[2] / 5.4; // two lenses never wider than the eyes are apart
-      eyewear(ctx, st.eyes, lastFace, Math.max(0.55, Math.min(grow, gap)));
+      eyewear(ctx, st.eyes, lastFace, Math.max(0.55, Math.min(grow, gap)) * ((WEAR_FIT[sp.type] || {}).eyes || 1));
     }
     ctx.restore();
   }
