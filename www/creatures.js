@@ -639,6 +639,44 @@
       ctx.fillStyle = '#ffc4dc'; ctx.beginPath(); ctx.ellipse(-4, -9, 2.4, 1.5, -0.5, 0, TAU); ctx.fill(); // a soft highlight
       ctx.fillStyle = '#2b2440'; for (const x of [-2.6, 2.6]) { ctx.beginPath(); ctx.arc(x, -5.5, 1.1, 0, TAU); ctx.fill(); } // its own little face
       ctx.strokeStyle = '#2b2440'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.arc(0, -4.6, 1, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+    // ---- added 2026-12-06 ----
+    } else if (kind === 'captain') { // a ship captain's cap: white top, navy band, black peak and a gold anchor
+      ctx.fillStyle = '#1f2a44'; ctx.beginPath(); ctx.ellipse(6, 0, 8, 2.2, 0.1, 0, TAU); ctx.fill(); // the peak
+      ctx.fillStyle = '#c9c1e3'; ctx.beginPath(); ctx.ellipse(0, -8.5, 12.6, 4.4, 0, 0, TAU); ctx.fill(); // a soft edge, so the white shows on white
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(0, -8.5, 11.6, 3.6, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#2a3a66'; ctx.beginPath(); ctx.moveTo(-9.5, -7); ctx.lineTo(9.5, -7); ctx.lineTo(8.5, -0.5); ctx.lineTo(-8.5, -0.5); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#ffd95e'; ctx.lineWidth = 1.1; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(0, -1.8); ctx.moveTo(-1.6, -4.6); ctx.lineTo(1.6, -4.6); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, -3.2, 1.8, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+    } else if (kind === 'bucket') { // a soft bucket hat with a floppy brim
+      ctx.fillStyle = '#2bb3a3'; ctx.beginPath(); ctx.moveTo(-14, 1.5); ctx.quadraticCurveTo(0, -5, 14, 1.5); ctx.quadraticCurveTo(0, -1, -14, 1.5); ctx.fill(); // the brim, sloping down
+      ctx.fillStyle = '#4fd1c0'; ctx.beginPath(); ctx.moveTo(-9, -1.5); ctx.quadraticCurveTo(-8.5, -12, 0, -12); ctx.quadraticCurveTo(8.5, -12, 9, -1.5); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#ffd95e'; ctx.beginPath(); ctx.rect(-8.8, -4.8, 17.6, 2.4); ctx.fill();
+      ctx.fillStyle = '#ffffff'; for (const [x, y] of [[-4, -8.5], [3.5, -9.5], [0, -6.8]]) { ctx.beginPath(); ctx.arc(x, y, 0.9, 0, TAU); ctx.fill(); }
+    } else if (kind === 'crab') { // a little red crab riding on top, claws up
+      const wave = Math.sin(hatTime * 4) * 0.2;
+      ctx.strokeStyle = '#d9473a'; ctx.lineWidth = 1.4; ctx.lineCap = 'round';
+      for (const sd of [-1, 1]) for (const k of [0, 1]) { ctx.beginPath(); ctx.moveTo(sd * (3 + k * 2.5), -2); ctx.lineTo(sd * (6 + k * 2.5), 0.5); ctx.stroke(); } // legs
+      for (const sd of [-1, 1]) { // claws
+        ctx.save(); ctx.translate(sd * 6.5, -5.5); ctx.rotate(sd * (0.5 + wave));
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(sd * 2, -4); ctx.stroke();
+        ctx.fillStyle = '#f25c4a'; ctx.beginPath(); ctx.arc(sd * 2.3, -6, 2.6, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(sd * 2.3, -6); ctx.lineTo(sd * 2.3 + sd * 2.8, -7.6); ctx.lineTo(sd * 2.3 + sd * 2.8, -5); ctx.closePath(); ctx.fill(); // the pincer gap
+        ctx.restore();
+      }
+      ctx.fillStyle = '#f25c4a'; ctx.beginPath(); ctx.ellipse(0, -4, 7, 4.6, 0, 0, TAU); ctx.fill(); // shell
+      ctx.strokeStyle = '#d9473a'; ctx.lineWidth = 1.1;
+      for (const sd of [-1, 1]) { ctx.beginPath(); ctx.moveTo(sd * 2, -7.5); ctx.lineTo(sd * 2.4, -10.5); ctx.stroke(); }
+      ctx.fillStyle = '#ffffff'; for (const sd of [-1, 1]) { ctx.beginPath(); ctx.arc(sd * 2.4, -11, 1.6, 0, TAU); ctx.fill(); }
+      ctx.fillStyle = '#2b2440'; for (const sd of [-1, 1]) { ctx.beginPath(); ctx.arc(sd * 2.4, -11, 0.9, 0, TAU); ctx.fill(); }
+      ctx.strokeStyle = '#2b2440'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.arc(0, -4.2, 1.4, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+    } else if (kind === 'catears') { // a headband with two cat ears
+      ctx.strokeStyle = '#3a3150'; ctx.lineWidth = 2; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.arc(0, 7, 11.5, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
+      for (const sd of [-1, 1]) {
+        ctx.fillStyle = '#3a3150'; ctx.beginPath(); ctx.moveTo(sd * 3, -3.4); ctx.lineTo(sd * 8.5, -13); ctx.lineTo(sd * 10.4, -1.6); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#ff9cc6'; ctx.beginPath(); ctx.moveTo(sd * 5, -4); ctx.lineTo(sd * 8.3, -10); ctx.lineTo(sd * 9.2, -3); ctx.closePath(); ctx.fill();
+      }
     }
     ctx.restore();
   }
@@ -712,6 +750,40 @@
       if (ctx.roundRect) ctx.roundRect(-w, -h, w * 2, h * 2, h); else ctx.rect(-w, -h, w * 2, h * 2);
       ctx.fill(); ctx.stroke();
       ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.moveTo(-w + 3, -h + 2.4); ctx.lineTo(-w + 6.5, -h + 1.6); ctx.stroke();
+    // ---- added 2026-12-06 ----
+    } else if (kind === 'snorkel') { // a diving mask, one big pane, with a snorkel tube up the side
+      const w = (side ? 5.8 : g + 5.8) * (side ? k : 1), h = 5.4 * k, tx = side ? -w - 1.2 : w + 1.2;
+      ctx.strokeStyle = '#ff8a3d'; ctx.lineWidth = 2.6; // the tube, behind the mask
+      ctx.beginPath(); ctx.moveTo(tx, 3); ctx.lineTo(tx, -11); ctx.stroke();
+      ctx.fillStyle = '#ffd95e'; ctx.beginPath(); ctx.arc(tx, -12, 2, 0, TAU); ctx.fill();
+      ctx.fillStyle = 'rgba(190,240,255,0.45)'; ctx.strokeStyle = '#ff5fa2'; ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(-w, -h, w * 2, h * 2, h * 0.8); else ctx.rect(-w, -h, w * 2, h * 2);
+      ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.moveTo(-w + 2.6, -h + 2.8); ctx.lineTo(-w + 6, -h + 1.8); ctx.stroke();
+    } else if (kind === '3d') { // paper 3D glasses: a white frame, one red lens and one blue
+      const lw = 4.6 * k, lh = 3.6 * k;
+      ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#c9c1e3'; ctx.lineWidth = 0.8;
+      if (side) { ctx.fillRect(-lw - 6, -2.2, 6, 1.6); }
+      else { ctx.beginPath(); ctx.rect(-g - lw - 1.2, -lh - 1.2, 2 * (g + lw + 1.2), 2 * lh + 2.4); ctx.fill(); ctx.stroke(); }
+      xs.forEach((ex, i) => {
+        if (side) { ctx.fillStyle = '#ffffff'; ctx.fillRect(ex - lw - 1.2, -lh - 1.2, 2 * lw + 2.4, 2 * lh + 2.4); }
+        ctx.fillStyle = side || i ? 'rgba(80,200,255,0.85)' : 'rgba(255,80,90,0.85)';
+        ctx.fillRect(ex - lw, -lh, 2 * lw, 2 * lh);
+      });
+    } else if (kind === 'cateye') { // pink cat-eye glasses, swept up at the outer corners, with a sparkle
+      ctx.strokeStyle = '#e0408f'; ctx.lineWidth = 1.7; ctx.fillStyle = 'rgba(255,255,255,0.3)';
+      ctx.beginPath(); if (side) { ctx.moveTo(-5, -0.5); ctx.lineTo(-10.5, -2); } else { ctx.moveTo(-g + 4.2, -0.6); ctx.lineTo(g - 4.2, -0.6); } ctx.stroke();
+      for (const ex of xs) {
+        const o = side ? -1 : Math.sign(ex) || 1, r = 4.6 * k; // o: which way is the outer corner
+        ctx.beginPath(); ctx.moveTo(ex - o * r * 0.2, -r * 0.75);
+        ctx.quadraticCurveTo(ex + o * r * 0.9, -r * 1.05, ex + o * r * 1.35, -r * 1.25); // the swept-up wing
+        ctx.quadraticCurveTo(ex + o * r * 1.1, r * 0.95, ex, r * 0.85);
+        ctx.quadraticCurveTo(ex - o * r * 1.05, r * 0.8, ex - o * r * 0.95, -r * 0.1);
+        ctx.quadraticCurveTo(ex - o * r * 0.8, -r * 0.7, ex - o * r * 0.2, -r * 0.75);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#ffffff'; starPath(ctx, ex + o * r * 1.3, -r * 1.25, 1.4); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.3)';
+      }
     }
     ctx.restore();
   }

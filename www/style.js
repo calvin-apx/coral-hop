@@ -24,9 +24,11 @@
   const ALL_HATS = [['bow', 'Bow', 20], ['shark', 'Shark hood', 30], ['cap', 'Cap', 30], ['party', 'Party hat', 30], ['tophat', 'Top hat', 50],
     ['beanie', 'Beanie', 24], ['pirate', 'Pirate hat', 40], ['chef', 'Chef hat', 30], ['headphones', 'Headphones', 40], ['sailor', 'Sailor cap', 24],
     ['wizard', 'Wizard hat', 50], ['cowboy', 'Cowboy hat', 36], ['viking', 'Viking helmet', 44], ['straw', 'Straw hat', 24],
-    ['starfish', 'Starfish clip', 24], ['shell', 'Shell crown', 36], ['diver', 'Diving helmet', 44], ['propeller', 'Propeller cap', 30], ['jellycap', 'Jelly cap', 36]];
+    ['starfish', 'Starfish clip', 24], ['shell', 'Shell crown', 36], ['diver', 'Diving helmet', 44], ['propeller', 'Propeller cap', 30], ['jellycap', 'Jelly cap', 36],
+    ['captain', 'Captain hat', 40], ['bucket', 'Bucket hat', 24], ['crab', 'Crab buddy', 44], ['catears', 'Cat ears', 30]];
   const ALL_EYES = [['round', 'Glasses', 30], ['shades', 'Shades', 40], ['star', 'Star shades', 50], ['heart', 'Heart shades', 36],
-    ['monocle', 'Monocle', 40], ['patch', 'Eye patch', 24], ['goggles', 'Goggles', 36]];
+    ['monocle', 'Monocle', 40], ['patch', 'Eye patch', 24], ['goggles', 'Goggles', 36],
+    ['snorkel', 'Snorkel mask', 40], ['3d', '3D glasses', 30], ['cateye', 'Cat-eye glasses', 36]];
   const KEYS = ['hat', 'eyes'];
   // What one pet is offered: `count` items picked by its id (always the same
   // for that pet, different from its neighbours), plus whatever it wears now.
