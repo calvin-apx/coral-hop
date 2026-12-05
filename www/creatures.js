@@ -257,7 +257,6 @@
   // ---------- shared parts ----------
   let lastFace = null; // where the last face was drawn, so eyewear can sit on it
   let lastHead = null; // where a hat sits on the head: [x, y, scale, angle]
-  let lastFront = null; // a body part to draw again in front of the hat (set by the body, in draw()'s frame)
   let baseM = null; // the transform draw() puts hats and eyewear in
   // Map a point from wherever the body is drawing into draw()'s accessory frame.
   function mapPt(ctx, x, y) {
@@ -265,10 +264,7 @@
     const m = baseM.inverse().multiply(ctx.getTransform()), q = m.transformPoint(new DOMPoint(x, y));
     return [q.x, q.y, Math.hypot(m.a, m.b), Math.atan2(m.b, m.a)];
   }
-  // A face, in draw()'s frame: [x, y, half the gap between the eyes (0 side-on), scale, side-on,
-  // eye radius, radius of the white ring round the eye (0: none), blink (1 open)]. Eyewear is sized
-  // from the eye radius, and the pupil is drawn again on top of the lens.
-  function faceAt(ctx, fc) { const q = mapPt(ctx, fc[0], fc[1]); return [q[0], q[1], fc[2], fc[3] * q[2], fc[4], fc[5] || 2.4, fc[6] || 0, fc[7] == null ? 1 : fc[7]]; }
+  function faceAt(ctx, fc) { const q = mapPt(ctx, fc[0], fc[1]); return [q[0], q[1], fc[2], fc[3] * q[2], fc[4]]; }
   function headAt(ctx, x, y, rot, sc) { const q = mapPt(ctx, x, y); lastHead = [q[0], q[1], sc * q[2], rot + q[3]]; }
   let curF = null; // the form being drawn, so the face can read its features
   // side: the pet is seen in profile, so it shows one eye, with the mouth and
@@ -657,12 +653,23 @@
       ctx.fillStyle = '#4fd1c0'; ctx.beginPath(); ctx.moveTo(-9, -1.5); ctx.quadraticCurveTo(-8.5, -12, 0, -12); ctx.quadraticCurveTo(8.5, -12, 9, -1.5); ctx.closePath(); ctx.fill();
       ctx.fillStyle = '#ffd95e'; ctx.beginPath(); ctx.rect(-8.8, -4.8, 17.6, 2.4); ctx.fill();
       ctx.fillStyle = '#ffffff'; for (const [x, y] of [[-4, -8.5], [3.5, -9.5], [0, -6.8]]) { ctx.beginPath(); ctx.arc(x, y, 0.9, 0, TAU); ctx.fill(); }
-    } else if (kind === 'crab') { // a small crab silhouette riding on top: a body, two claws and two eye dots, in coral orange (not the reds of the pets)
-      const wave = Math.sin(hatTime * 4) * 0.8, CO = '#ff8a4c';
-      ctx.fillStyle = CO;
-      for (const sd of [-1, 1]) { E(ctx, sd * 8.6, -9 + (sd > 0 ? wave : -wave) * 0.5, 2.8, 2.6); E(ctx, sd * 7, -5.5, 1.2, 2.6, sd * -0.5); } // claws on short arms
-      ctx.beginPath(); ctx.ellipse(0, -3.8, 7.6, 4.4, 0, Math.PI, 0); ctx.quadraticCurveTo(0, -1.4, -7.6, -3.8); ctx.fill(); // the body
-      ctx.fillStyle = '#2b2440'; for (const sd of [-1, 1]) E(ctx, sd * 2.4, -5.4, 0.9, 0.9); // eye dots
+    } else if (kind === 'crab') { // a little red crab riding on top, claws up
+      const wave = Math.sin(hatTime * 4) * 0.2;
+      ctx.strokeStyle = '#d9473a'; ctx.lineWidth = 1.4; ctx.lineCap = 'round';
+      for (const sd of [-1, 1]) for (const k of [0, 1]) { ctx.beginPath(); ctx.moveTo(sd * (3 + k * 2.5), -2); ctx.lineTo(sd * (6 + k * 2.5), 0.5); ctx.stroke(); } // legs
+      for (const sd of [-1, 1]) { // claws
+        ctx.save(); ctx.translate(sd * 6.5, -5.5); ctx.rotate(sd * (0.5 + wave));
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(sd * 2, -4); ctx.stroke();
+        ctx.fillStyle = '#f25c4a'; ctx.beginPath(); ctx.arc(sd * 2.3, -6, 2.6, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(sd * 2.3, -6); ctx.lineTo(sd * 2.3 + sd * 2.8, -7.6); ctx.lineTo(sd * 2.3 + sd * 2.8, -5); ctx.closePath(); ctx.fill(); // the pincer gap
+        ctx.restore();
+      }
+      ctx.fillStyle = '#f25c4a'; ctx.beginPath(); ctx.ellipse(0, -4, 7, 4.6, 0, 0, TAU); ctx.fill(); // shell
+      ctx.strokeStyle = '#d9473a'; ctx.lineWidth = 1.1;
+      for (const sd of [-1, 1]) { ctx.beginPath(); ctx.moveTo(sd * 2, -7.5); ctx.lineTo(sd * 2.4, -10.5); ctx.stroke(); }
+      ctx.fillStyle = '#ffffff'; for (const sd of [-1, 1]) { ctx.beginPath(); ctx.arc(sd * 2.4, -11, 1.6, 0, TAU); ctx.fill(); }
+      ctx.fillStyle = '#2b2440'; for (const sd of [-1, 1]) { ctx.beginPath(); ctx.arc(sd * 2.4, -11, 0.9, 0, TAU); ctx.fill(); }
+      ctx.strokeStyle = '#2b2440'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.arc(0, -4.2, 1.4, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
     } else if (kind === 'catears') { // a headband with two cat ears
       ctx.strokeStyle = '#3a3150'; ctx.lineWidth = 2; ctx.lineCap = 'round';
       ctx.beginPath(); ctx.arc(0, 7, 11.5, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
@@ -673,6 +680,8 @@
     }
     ctx.restore();
   }
+  // Pets whose crown sits well clear of their eyes keep it under eyewear.
+  const CROWN_CLEAR = { jelly: 1, blubber: 1, nettle: 1, friedegg: 1, lagoon: 1, purplestripe: 1, flowerhat: 1, lionsmane: 1, crystal: 1, comb: 1, boxjelly: 1 };
   // Headphones on a pet seen side-on: one cup over the ear behind the eye, the band over the head.
   function sidePhones(ctx, fc, hd) {
     const sc = hd[2], cx = fc[0] - 10 * sc, cy = fc[1] - 1 * sc;
@@ -683,94 +692,98 @@
     ctx.fillStyle = '#2b2440'; ctx.beginPath(); ctx.ellipse(cx - 1 * sc, cy, 1.4 * sc, 2.9 * sc, 0, 0, TAU); ctx.fill();
     ctx.restore();
   }
-  function eyewear(ctx, kind, fc, o) {
-    o = o || {};
-    // Drawn round the eye, sized from its radius: a frame about 1.4 times the eye, a lens tinted
-    // no more than 30%, and the pupil and its highlight drawn again on top, so the eye still shows.
-    // Back to front: straps and arms, then lens and frame, then the pupil.
-    const er = fc[5] || 2.4, R = er * 1.4, g = fc[2], side = fc[4], xs = side ? [0] : [-g, g];
-    const low = er + 0.1; // nothing reaches lower than this below the eye, so the mouth stays clear
-    const blink = fc[7] == null ? 1 : fc[7];
+  // s: how big the lenses are for this pet (smaller on babies, and never wider than the gap
+  // between its eyes); the lenses still sit on the eyes, whatever s is.
+  function eyewear(ctx, kind, fc, s) {
+    s = s || 1;
+    const g = fc[2] / s, side = fc[4], xs = side ? [0] : [-g, g], k = side ? 1.05 : 1; // one lens on a profile
     ctx.save();
-    ctx.translate(fc[0], fc[1]); ctx.scale(fc[3], fc[3]);
+    ctx.translate(fc[0], fc[1]); ctx.scale(fc[3] * s, fc[3] * s);
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-    const arms = (col, w, y) => { // side-on: one arm back toward the head; face-on: a bridge and two arms out to the sides
-      ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath();
-      if (side) { ctx.moveTo(-R * 0.9, y); ctx.lineTo(-R - 4.5, y - 1.2); }
-      else {
-        if (g - R > 0.3) { ctx.moveTo(-g + R * 0.95, y); ctx.lineTo(g - R * 0.95, y); }
-        ctx.moveTo(-g - R * 0.9, y); ctx.lineTo(-g - R - 3, y - 0.8); ctx.moveTo(g + R * 0.9, y); ctx.lineTo(g + R + 3, y - 0.8);
-      }
-      ctx.stroke();
-    };
-    const lens = (path, fill, col, w) => { for (const ex of xs) { path(ex); ctx.fillStyle = fill; ctx.fill(); ctx.strokeStyle = col; ctx.lineWidth = w; ctx.stroke(); } };
-    const circle = (r) => (ex) => { ctx.beginPath(); ctx.arc(ex, 0, r, 0, TAU); };
-    let showPupil = xs.slice(); // the eyes whose pupil is drawn on top again
     if (kind === 'round') {
-      arms('#3a1b52', 1.1, -0.2); lens(circle(R), 'rgba(255,255,255,0.25)', '#3a1b52', 1.2);
+      ctx.strokeStyle = '#3a1b52'; ctx.lineWidth = 1.4; ctx.fillStyle = 'rgba(255,255,255,0.28)';
+      for (const ex of xs) { ctx.beginPath(); ctx.arc(ex, 0, 4.8 * k, 0, TAU); ctx.fill(); ctx.stroke(); }
+      ctx.beginPath();
+      if (side) { ctx.moveTo(-4.8 * k, 0); ctx.lineTo(-4.8 * k - 5, -1.5); } // the arm going back over the ear
+      else { ctx.moveTo(-g + 4.8, 0); ctx.lineTo(g - 4.8, 0); }
+      ctx.stroke();
     } else if (kind === 'shades') {
-      arms('#1b1b2b', 1.4, -R * 0.45);
-      lens((ex) => { ctx.beginPath(); ctx.ellipse(ex, 0.2, R * 1.1, R * 0.92, 0, 0, TAU); }, 'rgba(27,27,43,0.3)', '#1b1b2b', 1.7);
+      ctx.fillStyle = '#1b1b2b';
+      for (const ex of xs) { ctx.beginPath(); ctx.ellipse(ex, 0.5, 5.4 * k, 4 * k, 0, 0, TAU); ctx.fill(); }
+      if (side) ctx.fillRect(-5.4 * k - 5, -2.4, 6, 1.8); else ctx.fillRect(-g, -2.4, g * 2, 1.8);
+      ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 1;
+      for (const ex of xs) { ctx.beginPath(); ctx.moveTo(ex - 2.5, -1); ctx.lineTo(ex, -2); ctx.stroke(); }
     } else if (kind === 'star') {
-      arms('#c99a1e', 1.1, 0);
-      lens((ex) => starPath(ctx, ex, 0, R * 1.3), 'rgba(255,217,94,0.3)', '#e0a92a', 1.3);
+      ctx.fillStyle = '#ffd95e'; ctx.strokeStyle = '#c99a1e'; ctx.lineWidth = 1;
+      ctx.beginPath();
+      if (side) { ctx.moveTo(-5, 0); ctx.lineTo(-11, -1.5); } else { ctx.moveTo(-g + 3, 0); ctx.lineTo(g - 3, 0); }
+      ctx.stroke();
+      for (const ex of xs) { starPath(ctx, ex, 0, 6.2 * k); ctx.fill(); ctx.stroke(); }
     } else if (kind === 'heart') {
-      arms('#c93677', 1.1, -0.3);
-      lens((ex) => { const r = R * 1.15; ctx.beginPath(); ctx.moveTo(ex, r * 1.0);
-        ctx.bezierCurveTo(ex - r * 1.5, -r * 0.05, ex - r * 0.75, -r * 1.15, ex, -r * 0.4);
-        ctx.bezierCurveTo(ex + r * 0.75, -r * 1.15, ex + r * 1.5, -r * 0.05, ex, r * 1.0); ctx.closePath(); }, 'rgba(255,95,162,0.3)', '#c93677', 1.2);
-    } else if (kind === 'monocle') {
-      const ex = xs[xs.length - 1]; // the eye nearer the front
-      ctx.strokeStyle = '#d9a520'; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(ex + R * 0.7, R * 0.7); ctx.quadraticCurveTo(ex + R + 2.5, R + 4, ex + R * 0.6, R + 7.5); ctx.stroke(); // its chain
-      ctx.beginPath(); ctx.arc(ex, 0, R, 0, TAU); ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fill(); ctx.strokeStyle = '#d9a520'; ctx.lineWidth = 1.4; ctx.stroke();
-    } else if (kind === 'patch') {
-      if (side) { // one eye shows: the patch is flipped up onto the brow, so the eye still shows
-        const py = -R - 1.6;
-        ctx.strokeStyle = '#1b1b2b'; ctx.lineWidth = 1.1;
-        ctx.beginPath(); ctx.moveTo(-R * 0.6, py + 0.4); ctx.lineTo(-R - 5, py - 0.8); ctx.moveTo(R * 0.7, py + 0.2); ctx.lineTo(R + 1.6, py + 1.4); ctx.stroke(); // its strap
-        ctx.save(); ctx.translate(0, py); ctx.rotate(-0.12);
-        ctx.fillStyle = '#1b1b2b'; ctx.beginPath(); ctx.ellipse(0, 0, R * 0.95, R * 0.55, 0, 0, TAU); ctx.fill();
-        ctx.restore();
-      } else { // two eyes: the patch goes over one and the other still shows
-        const ex = xs[0];
-        ctx.strokeStyle = '#1b1b2b'; ctx.lineWidth = 1.2;
-        ctx.beginPath(); ctx.moveTo(ex - R - 3, -R * 0.9); ctx.lineTo(ex + R * 0.6, -R * 0.5); ctx.stroke();
-        ctx.fillStyle = '#1b1b2b'; ctx.beginPath(); ctx.ellipse(ex, 0.2, R * 0.95, R * 0.85, 0, 0, TAU); ctx.fill();
-        showPupil = xs.slice(1);
-      }
-    } else if (kind === 'goggles') { // swim goggles: thick teal rims and a strap
-      arms('#2b2440', 1.5, 0);
-      lens(circle(R * 1.08), 'rgba(127,227,255,0.3)', '#19a8a0', 2);
-    } else if (kind === 'snorkel') { // a diving mask round the eye(s), with a snorkel tube at the back
-      const w = side ? R * 1.2 : g + R * 1.05, h = R * 1.1, tx = side ? -w - 1.3 : w + 1.3;
-      ctx.strokeStyle = '#ff8a3d'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(tx, h * 0.4); ctx.lineTo(tx, -h - 6); ctx.stroke();
-      ctx.fillStyle = '#ffd95e'; ctx.beginPath(); ctx.arc(tx, -h - 7, 1.7, 0, TAU); ctx.fill();
-      ctx.strokeStyle = '#2b2440'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(-w, 0); ctx.lineTo(-w - 3.5, -0.8); if (!side) { ctx.moveTo(w, 0); ctx.lineTo(w + 3.5, -0.8); } ctx.stroke();
-      ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(-w, -h, w * 2, h + low, low * 0.9); else ctx.rect(-w, -h, w * 2, h + low);
-      ctx.fillStyle = 'rgba(190,240,255,0.3)'; ctx.fill(); ctx.strokeStyle = '#ff5fa2'; ctx.lineWidth = 1.9; ctx.stroke();
-    } else if (kind === '3d') { // paper 3D glasses: a white frame, one red lens and one blue
-      arms('#ffffff', 1.4, -R * 0.5);
-      xs.forEach((ex, i) => {
-        const bot = Math.min(R * 0.85, low);
-        ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(ex - R, -R * 0.95, R * 2, R * 0.95 + bot, 1); else ctx.rect(ex - R, -R * 0.95, R * 2, R * 0.95 + bot);
-        ctx.fillStyle = side || i ? 'rgba(60,190,255,0.3)' : 'rgba(255,70,80,0.3)'; ctx.fill();
-        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.6; ctx.stroke();
-      });
-    } else if (kind === 'cateye') { // pink cat-eye glasses, swept up at the outer corners
-      arms('#e0408f', 1.1, -0.4);
+      ctx.strokeStyle = '#c93677'; ctx.lineWidth = 1.2; ctx.fillStyle = 'rgba(255,95,162,0.78)';
+      ctx.beginPath();
+      if (side) { ctx.moveTo(-5.5, -0.5); ctx.lineTo(-11.5, -2); } else { ctx.moveTo(-g + 4.5, -0.5); ctx.lineTo(g - 4.5, -0.5); }
+      ctx.stroke();
       for (const ex of xs) {
-        const s2 = side ? -1 : Math.sign(ex) || 1, r = R; // s2: the outer side
-        ctx.beginPath(); ctx.moveTo(ex - s2 * r * 0.25, -r * 0.8);
-        ctx.quadraticCurveTo(ex + s2 * r * 0.9, -r * 1.0, ex + s2 * r * 1.35, -r * 1.25);
-        ctx.quadraticCurveTo(ex + s2 * r * 1.15, r * 0.95, ex, r * 0.9);
-        ctx.quadraticCurveTo(ex - s2 * r * 1.05, r * 0.85, ex - s2 * r * 1.0, -r * 0.1);
-        ctx.quadraticCurveTo(ex - s2 * r * 0.85, -r * 0.75, ex - s2 * r * 0.25, -r * 0.8);
-        ctx.closePath(); ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fill(); ctx.strokeStyle = '#e0408f'; ctx.lineWidth = 1.6; ctx.stroke();
+        const r = 5.6 * k;
+        ctx.beginPath(); ctx.moveTo(ex, r * 0.9);
+        ctx.bezierCurveTo(ex - r * 1.5, -r * 0.1, ex - r * 0.75, -r * 1.15, ex, -r * 0.4);
+        ctx.bezierCurveTo(ex + r * 0.75, -r * 1.15, ex + r * 1.5, -r * 0.1, ex, r * 0.9);
+        ctx.fill(); ctx.stroke();
       }
-    }
-    if (!o.dead && !o.bare) for (const ex of showPupil) { // the pupil and its highlight, on top of the lens
-      ctx.fillStyle = '#2b2440'; E(ctx, ex, 0, er, er * 1.12 * blink);
-      if (blink === 1) { ctx.fillStyle = '#ffffff'; E(ctx, ex + er * 0.3, -er * 0.38, er * 0.32, er * 0.32); }
+    } else if (kind === 'monocle') {
+      const ex = xs[xs.length - 1]; // worn on the eye nearer the front
+      ctx.strokeStyle = '#d9a520'; ctx.lineWidth = 1.5; ctx.fillStyle = 'rgba(255,255,255,0.3)';
+      ctx.beginPath(); ctx.arc(ex, 0, 5 * k, 0, TAU); ctx.fill(); ctx.stroke();
+      ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(ex + 3.4 * k, 3.7 * k); ctx.quadraticCurveTo(ex + 7, 10, ex + 3, 14); ctx.stroke(); // its chain
+    } else if (kind === 'patch') {
+      const ex = xs[0];
+      ctx.strokeStyle = '#1b1b2b'; ctx.lineWidth = 1.3;
+      ctx.beginPath(); if (side) { ctx.moveTo(ex - 9, -6); ctx.lineTo(ex + 7, -1.5); } else { ctx.moveTo(ex - 8.5, -3.5); ctx.lineTo(ex + 3, -1); } ctx.stroke(); // the strap, round the side of the head
+      ctx.fillStyle = '#1b1b2b'; ctx.beginPath(); ctx.ellipse(ex, 0.3, 4.9 * k, 4.3 * k, 0, 0, TAU); ctx.fill();
+    } else if (kind === 'goggles') {
+      const w = (side ? 5.6 : g + 5.6) * (side ? k : 1), h = 5.2 * k;
+      ctx.strokeStyle = '#2b2440'; ctx.lineWidth = 1.6; // strap
+      ctx.beginPath(); ctx.moveTo(-w, 0); ctx.lineTo(-w - 4.5, -0.8); if (!side) { ctx.moveTo(w, 0); ctx.lineTo(w + 4.5, -0.8); } ctx.stroke();
+      ctx.fillStyle = 'rgba(127,227,255,0.42)'; ctx.strokeStyle = '#19a8a0'; ctx.lineWidth = 2;
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(-w, -h, w * 2, h * 2, h); else ctx.rect(-w, -h, w * 2, h * 2);
+      ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.moveTo(-w + 3, -h + 2.4); ctx.lineTo(-w + 6.5, -h + 1.6); ctx.stroke();
+    // ---- added 2026-12-06 ----
+    } else if (kind === 'snorkel') { // a diving mask, one big pane, with a snorkel tube up the side
+      const w = (side ? 5.8 : g + 5.8) * (side ? k : 1), h = 5.4 * k, tx = side ? -w - 1.2 : w + 1.2;
+      ctx.strokeStyle = '#ff8a3d'; ctx.lineWidth = 2.6; // the tube, behind the mask
+      ctx.beginPath(); ctx.moveTo(tx, 3); ctx.lineTo(tx, -11); ctx.stroke();
+      ctx.fillStyle = '#ffd95e'; ctx.beginPath(); ctx.arc(tx, -12, 2, 0, TAU); ctx.fill();
+      ctx.fillStyle = 'rgba(190,240,255,0.45)'; ctx.strokeStyle = '#ff5fa2'; ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(-w, -h, w * 2, h * 2, h * 0.8); else ctx.rect(-w, -h, w * 2, h * 2);
+      ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.moveTo(-w + 2.6, -h + 2.8); ctx.lineTo(-w + 6, -h + 1.8); ctx.stroke();
+    } else if (kind === '3d') { // paper 3D glasses: a white frame, one red lens and one blue
+      const lw = 4.6 * k, lh = 3.6 * k;
+      ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#c9c1e3'; ctx.lineWidth = 0.8;
+      if (side) { ctx.fillRect(-lw - 6, -2.2, 6, 1.6); }
+      else { ctx.beginPath(); ctx.rect(-g - lw - 1.2, -lh - 1.2, 2 * (g + lw + 1.2), 2 * lh + 2.4); ctx.fill(); ctx.stroke(); }
+      xs.forEach((ex, i) => {
+        if (side) { ctx.fillStyle = '#ffffff'; ctx.fillRect(ex - lw - 1.2, -lh - 1.2, 2 * lw + 2.4, 2 * lh + 2.4); }
+        ctx.fillStyle = side || i ? 'rgba(80,200,255,0.85)' : 'rgba(255,80,90,0.85)';
+        ctx.fillRect(ex - lw, -lh, 2 * lw, 2 * lh);
+      });
+    } else if (kind === 'cateye') { // pink cat-eye glasses, swept up at the outer corners, with a sparkle
+      ctx.strokeStyle = '#e0408f'; ctx.lineWidth = 1.7; ctx.fillStyle = 'rgba(255,255,255,0.3)';
+      ctx.beginPath(); if (side) { ctx.moveTo(-5, -0.5); ctx.lineTo(-10.5, -2); } else { ctx.moveTo(-g + 4.2, -0.6); ctx.lineTo(g - 4.2, -0.6); } ctx.stroke();
+      for (const ex of xs) {
+        const o = side ? -1 : Math.sign(ex) || 1, r = 4.6 * k; // o: which way is the outer corner
+        ctx.beginPath(); ctx.moveTo(ex - o * r * 0.2, -r * 0.75);
+        ctx.quadraticCurveTo(ex + o * r * 0.9, -r * 1.05, ex + o * r * 1.35, -r * 1.25); // the swept-up wing
+        ctx.quadraticCurveTo(ex + o * r * 1.1, r * 0.95, ex, r * 0.85);
+        ctx.quadraticCurveTo(ex - o * r * 1.05, r * 0.8, ex - o * r * 0.95, -r * 0.1);
+        ctx.quadraticCurveTo(ex - o * r * 0.8, -r * 0.7, ex - o * r * 0.2, -r * 0.75);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#ffffff'; starPath(ctx, ex + o * r * 1.3, -r * 1.25, 1.4); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.3)';
+      }
     }
     ctx.restore();
   }
@@ -996,7 +1009,7 @@
         ctx.beginPath(); ctx.arc(ex + er + 1.8, ey + er + 0.6, 1.8, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
       }
       ctx.fillStyle = 'rgba(255,110,140,0.5)'; E(ctx, ex - 1.2, ey + er + 2.8, 1.8, 1.3); // cheek
-      lastFace = faceAt(ctx, [ex, ey, 0, 1, true, er, 0, blink]);
+      lastFace = faceAt(ctx, [ex, ey, 0, 1, true]);
 
       return [L * 0.1, -Hh - 1];
     },
@@ -1067,7 +1080,7 @@
         ctx.beginPath(); ctx.arc(L * 0.9, Hh * 0.12, 1.7, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
       }
       ctx.fillStyle = 'rgba(255,110,140,0.5)'; E(ctx, ex - 1.5, ey + er + 3, 1.8, 1.3); // cheek
-      lastFace = faceAt(ctx, [ex, ey, 0, 1, true, er, 0, blink]);
+      lastFace = faceAt(ctx, [ex, ey, 0, 1, true]);
       return [L * 0.1, -Hh - 1];
     },
 
@@ -1142,7 +1155,7 @@
         ctx.beginPath(); ctx.arc(ex + er + 1.8, ey + er + 0.8, 1.7, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
       }
       ctx.fillStyle = 'rgba(255,140,190,0.6)'; E(ctx, ex - 1.4, ey + er + 2.8, 1.8, 1.3); // cheek
-      lastFace = faceAt(ctx, [ex, ey, 0, 1, true, er, 0, blink]);
+      lastFace = faceAt(ctx, [ex, ey, 0, 1, true]);
       return [L * 0.15, -Hh - 1];
     },
 
@@ -1220,7 +1233,7 @@
       ctx.strokeStyle = INK; ctx.lineWidth = 1.3; ctx.lineCap = 'round';
       if (!o.dead) { ctx.beginPath(); ctx.arc(L * 0.86, Hh * 0.18, 1.7, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke(); }
       ctx.fillStyle = 'rgba(255,110,140,0.5)'; E(ctx, L * 0.8, Hh * 0.42, 1.8, 1.3); // cheek, in front of the bar
-      lastFace = faceAt(ctx, [ex, ey, 0, 1, true, er, er + 1.2, blink]);
+      lastFace = faceAt(ctx, [ex, ey, 0, 1, true]);
       return [L * 0.15, -Hh - 1];
     },
 
@@ -1289,7 +1302,7 @@
         ctx.beginPath(); ctx.arc(ex + er + 1.7, ey + er + 0.6, 1.5, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
       }
       ctx.fillStyle = 'rgba(255,110,140,0.5)'; E(ctx, ex - 1.2, ey + er + 2.4, 1.6, 1.2); // cheek
-      lastFace = faceAt(ctx, [ex, ey, 0, 1, true, er, 0, blink]);
+      lastFace = faceAt(ctx, [ex, ey, 0, 1, true]);
       return [L * 0.55, -Hh - 1];
     },
 
@@ -1360,7 +1373,7 @@
         ctx.beginPath(); ctx.arc(hx + R * 0.62, -Hh * 0.05 + R * 0.25, 2.3, 0.15 * Math.PI, 0.8 * Math.PI); ctx.stroke();
       }
       ctx.fillStyle = 'rgba(255,110,140,0.5)'; E(ctx, ex - 1.5, ey + er + 3.2, 1.8, 1.3); // cheek
-      lastFace = faceAt(ctx, [ex, ey, 0, 1, true, er, 0, blink]);
+      lastFace = faceAt(ctx, [ex, ey, 0, 1, true]);
       return [hx - R * 0.2, -Hh * 0.05 - R - (T >= 1 ? 3 : 0)];
     },
 
@@ -1435,7 +1448,7 @@
         ctx.beginPath(); ctx.arc(hx + R * 0.72, hy + R * 0.28, 1.6, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
       }
       ctx.fillStyle = 'rgba(255,120,160,0.6)'; E(ctx, ex - 1, ey + er + 3.4, 1.8, 1.3); // cheek
-      lastFace = faceAt(ctx, [ex, ey, 0, 1, true, er, er + 1.1, blink]);
+      lastFace = faceAt(ctx, [ex, ey, 0, 1, true]);
       return [hx, hy - R - 0.5];
     },
 
@@ -1503,7 +1516,7 @@
         ctx.beginPath(); ctx.arc(L * 0.88, Hh * 0.2, 1.7, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
       }
       ctx.fillStyle = 'rgba(255,110,150,0.55)'; E(ctx, L * 0.78, Hh * 0.42, 1.7, 1.2); // cheek
-      lastFace = faceAt(ctx, [ex, ey, 0, 1, true, er, er + 1.1, blink]);
+      lastFace = faceAt(ctx, [ex, ey, 0, 1, true]);
       return [L * 0.1, -Hh - 1];
     },
 
@@ -1566,7 +1579,7 @@
       }
       ctx.fillStyle = 'rgba(255,90,130,0.45)'; E(ctx, 3.2, -11.6, 1.7, 1.2); // cheek
       ctx.restore();
-      lastFace = faceAt(ctx, [ex * s, ey * s, 0, s, true, er, 0, blink]);
+      lastFace = faceAt(ctx, [ex * s, (ey - 2) * s, 0, s, true]);
       return [0.5 * s, (-20 - 2) * s];
     },
 
@@ -1624,7 +1637,7 @@
         ctx.beginPath(); ctx.arc(L * 1.0, Hh * 0.3, 1.4, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
       }
       ctx.fillStyle = 'rgba(255,110,140,0.5)'; E(ctx, ex - 1, ey + er + 3, 1.8, 1.3); // cheek
-      lastFace = faceAt(ctx, [ex, ey, 0, 1, true, er, 0, blink]);
+      lastFace = faceAt(ctx, [ex, ey, 0, 1, true]);
       return [L * 0.1, -Hh - 1];
     },
 
@@ -1693,7 +1706,7 @@
         if (blink === 1) { ctx.fillStyle = WH; E(ctx, ex + er * 0.3, ey - er * 0.38, er * 0.32, er * 0.32); }
       }
       ctx.fillStyle = 'rgba(255,110,140,0.5)'; E(ctx, ex - 1.5, ey + er + 3, 1.8, 1.3); // cheek
-      lastFace = faceAt(ctx, [ex, ey, 0, 1, true, er, 0, blink]);
+      lastFace = faceAt(ctx, [ex, ey, 0, 1, true]);
       return [0, -Hh - (puffed ? 4 : 1)];
     },
 
@@ -1756,7 +1769,7 @@
         if (blink === 1) { ctx.fillStyle = WH; E(ctx, ex + er * 0.3, ey - er * 0.38, er * 0.32, er * 0.32); }
       }
       ctx.fillStyle = 'rgba(255,110,140,0.5)'; E(ctx, ex - 1.5, ey + er + 3.2, 1.8, 1.3); // cheek
-      lastFace = faceAt(ctx, [ex, ey, 0, 1, true, er, 0, blink]);
+      lastFace = faceAt(ctx, [ex, ey, 0, 1, true]);
       return [0, -Hh - 2];
     },
 
@@ -1816,7 +1829,7 @@
         ctx.beginPath(); ctx.arc(L * 0.9, Hh * 0.35, 1.5, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
       }
       ctx.fillStyle = 'rgba(255,110,140,0.5)'; E(ctx, ex - 1.5, ey + er + 3.2, 1.7, 1.2); // cheek
-      lastFace = faceAt(ctx, [ex, ey, 0, 1, true, er, 0, blink]);
+      lastFace = faceAt(ctx, [ex, ey, 0, 1, true]);
       return [L * 0.6, -Hh * 1.1 - 1];
     },
 
@@ -1878,7 +1891,7 @@
         ctx.beginPath(); ctx.arc(L * 0.88, Hh * 0.22, 1.5, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
       }
       ctx.fillStyle = 'rgba(255,110,140,0.5)'; E(ctx, ex - 1, ey + er + 3, 1.7, 1.2); // cheek
-      lastFace = faceAt(ctx, [ex, ey, 0, 1, true, er, 0, blink]);
+      lastFace = faceAt(ctx, [ex, ey, 0, 1, true]);
       return [L * 0.35, -Hh - 1];
     },
 
@@ -1937,7 +1950,7 @@
         ctx.beginPath(); ctx.arc(L * 0.88, Hh * 0.22, 1.5, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
       }
       ctx.fillStyle = 'rgba(255,110,140,0.5)'; E(ctx, ex - 0.5, ey + er + 3, 1.7, 1.2); // cheek
-      lastFace = faceAt(ctx, [ex, ey, 0, 1, true, er, 0, blink]);
+      lastFace = faceAt(ctx, [ex, ey, 0, 1, true]);
       return [L * 0.45, -Hh - 1];
     },
 
@@ -2005,7 +2018,7 @@
         ctx.beginPath(); ctx.arc(L * 0.9, Hh * 0.32, 1.5, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
       }
       ctx.fillStyle = 'rgba(255,110,140,0.5)'; E(ctx, ex - 1.5, ey + er + 3, 1.7, 1.2); // cheek
-      lastFace = faceAt(ctx, [ex, ey, 0, 1, true, er, 0, blink]);
+      lastFace = faceAt(ctx, [ex, ey, 0, 1, true]);
       return [L * 0.55, -Hh * 1.05 - 1];
     },
 
@@ -2064,7 +2077,7 @@
         ctx.beginPath(); ctx.arc(L * 0.9, Hh * 0.22, 1.5, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
       }
       ctx.fillStyle = 'rgba(255,130,170,0.6)'; E(ctx, ex - 0.5, ey + er + 3.2, 1.7, 1.2); // cheek
-      lastFace = faceAt(ctx, [ex, ey, 0, 1, true, er, er + 1, blink]);
+      lastFace = faceAt(ctx, [ex, ey, 0, 1, true]);
       return [L * 0.45, -Hh - 1];
     },
 
@@ -2124,7 +2137,7 @@
         ctx.beginPath(); ctx.arc(L * 0.9, Hh * 0.2, 1.5, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
       }
       ctx.fillStyle = 'rgba(255,190,200,0.7)'; E(ctx, ex - 0.5, ey + er + 3, 1.7, 1.2); // cheek, a little paler so it shows on red
-      lastFace = faceAt(ctx, [ex, ey, 0, 1, true, er, 0, blink]);
+      lastFace = faceAt(ctx, [ex, ey, 0, 1, true]);
       return [L * 0.55, -Hh - 1];
     },
 
@@ -2180,7 +2193,7 @@
         ctx.beginPath(); ctx.arc(L * 0.88, Hh * 0.2, 1.5, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
       }
       ctx.fillStyle = 'rgba(255,200,200,0.7)'; E(ctx, ex - 0.5, ey + er + 3, 1.7, 1.2); // cheek, paler so it shows on red
-      lastFace = faceAt(ctx, [ex, ey, 0, 1, true, er, 0, blink]);
+      lastFace = faceAt(ctx, [ex, ey, 0, 1, true]);
       return [L * 0.45, -Hh - 1];
     },
 
@@ -2241,7 +2254,7 @@
         ctx.beginPath(); ctx.arc(L * 0.88, Hh * 0.2, 1.5, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
       }
       ctx.fillStyle = 'rgba(255,140,180,0.65)'; E(ctx, ex + 0.5, ey + er + 3.2, 1.7, 1.2); // cheek
-      lastFace = faceAt(ctx, [ex, ey, 0, 1, true, er, er + 1, blink]);
+      lastFace = faceAt(ctx, [ex, ey, 0, 1, true]);
       return [L * 0.45, -Hh - 1];
     },
 
@@ -2303,7 +2316,7 @@
         ctx.beginPath(); ctx.arc(L * 0.98, Hh * 0.33, 1.4, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
       }
       ctx.fillStyle = 'rgba(255,110,140,0.5)'; E(ctx, L * 0.74, Hh * 0.35, 1.7, 1.2); // cheek
-      lastFace = faceAt(ctx, [ex, ey, 0, 1, true, er, er + 1, blink]);
+      lastFace = faceAt(ctx, [ex, ey, 0, 1, true]);
       return [L * 0.62, -Hh * 0.95 - 1];
     },
 
@@ -2369,7 +2382,7 @@
         ctx.beginPath(); ctx.arc(L * 0.9, Hh * 0.22, 1.5, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
       }
       ctx.fillStyle = 'rgba(255,110,140,0.5)'; E(ctx, ex + 0.5, ey + er + 3, 1.7, 1.2); // cheek
-      lastFace = faceAt(ctx, [ex, ey, 0, 1, true, er, 0, blink]);
+      lastFace = faceAt(ctx, [ex, ey, 0, 1, true]);
       return [L * 0.62, -Hh * 0.95 - 1];
     },
 
@@ -2431,7 +2444,7 @@
         ctx.beginPath(); ctx.arc(L * 0.86, Hh * 0.12, 1.3, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
       }
       ctx.fillStyle = 'rgba(255,110,140,0.5)'; E(ctx, ex - 1.5, ey + er + 2.8, 1.6, 1.1); // cheek
-      lastFace = faceAt(ctx, [ex, ey, 0, 1, true, er, er + 1, blink]);
+      lastFace = faceAt(ctx, [ex, ey, 0, 1, true]);
       return [L * 0.5, -Hh * 1.0 - 1];
     },
 
@@ -2500,7 +2513,7 @@
         ctx.beginPath(); ctx.arc(L * 0.86, Hh * 0.12, 1.3, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
       }
       ctx.fillStyle = 'rgba(255,170,190,0.55)'; E(ctx, ex - 1.5, ey + er + 2.8, 1.6, 1.1); // cheek
-      lastFace = faceAt(ctx, [ex, ey, 0, 1, true, er, er + 1, blink]);
+      lastFace = faceAt(ctx, [ex, ey, 0, 1, true]);
       return [L * 0.5, -Hh * 1.0 - 1];
     },
 
@@ -2574,7 +2587,7 @@
         ctx.beginPath(); ctx.arc(L * 0.86, Hh * 0.12, 1.3, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
       }
       ctx.fillStyle = 'rgba(255,110,140,0.5)'; E(ctx, ex - 1.5, ey + er + 2.8, 1.6, 1.1); // cheek
-      lastFace = faceAt(ctx, [ex, ey, 0, 1, true, er, er + 1, blink]);
+      lastFace = faceAt(ctx, [ex, ey, 0, 1, true]);
       return [L * 0.5, -Hh * 1.0 - 1];
     },
 
@@ -2631,7 +2644,7 @@
         ctx.beginPath(); ctx.arc(L * 0.86, Hh * 0.3, 1.2, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
       }
       ctx.fillStyle = 'rgba(255,110,140,0.5)'; E(ctx, ex - 1.2, ey + er + 2.6, 1.5, 1.05); // cheek
-      lastFace = faceAt(ctx, [ex, ey, 0, 1, true, er, er + 1, blink]);
+      lastFace = faceAt(ctx, [ex, ey, 0, 1, true]);
       return [L * 0.58, -Hh * 0.72 - 1];
     },
 
@@ -2697,7 +2710,7 @@
         ctx.beginPath(); ctx.arc(L * 0.86, -Hh * 0.02, 1.2, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
       }
       ctx.fillStyle = 'rgba(255,110,140,0.5)'; E(ctx, ex - 1.5, ey + er + 2.6, 1.5, 1.05); // cheek
-      lastFace = faceAt(ctx, [ex, ey, 0, 1, true, er, er + 1, blink]);
+      lastFace = faceAt(ctx, [ex, ey, 0, 1, true]);
       return [L * 0.5, -Hh * 1.0 - 1];
     },
 
@@ -2762,7 +2775,7 @@
       ctx.fillStyle = 'rgba(255,110,140,0.45)'; for (const sd of [-1, 1]) E(ctx, sd * W * 0.38, -H * 0.12, 1.8, 1.2); // cheeks
       ctx.restore();
       headAt(ctx, 0, ey + bob - er - 1.6, 0, [0.72, 0.8, 0.86, 0.9][T]); // a hat perches on the eye stalks, clear of the eyes
-      lastFace = faceAt(ctx, [0, ey + bob, g, 1, false, er, er + 0.9, blink]);
+      lastFace = faceAt(ctx, [0, ey + bob, g, 1, false]);
       return [0, -H * 0.9 - 1 + bob];
     },
 
@@ -3292,64 +3305,46 @@
       return head;
     },
 
-    // Peacock mantis shrimp, flat style, side view: a long green shrimp made of segments,
-    // a small eye at the top front of its head, two short antennae, and a pair of red club
-    // claws folded under its chin like boxing gloves. Legs are the body's darker green, so the
-    // clubs and the tail carry the colour. Baby: a plain green shrimp with a small plain tail
-    // and small clubs. Juvenile: dark spots on its head. Adult: the peacock tail fan, blue with
-    // red eyespots. Royal: a crown.
+    // Peacock mantis shrimp, flat style, side view: a long green shrimp made of
+    // segments, with big eyes on stalks and folded club claws. Baby: a small green
+    // shrimp. Juvenile: orange legs and red club claws. Adult: a rainbow tail fan
+    // and leopard spots on its head. Royal: a crown.
     peacock(ctx, f, P, t, o) {
       const T = Math.max(0, Math.min(3, f.tier != null ? f.tier : f.grow));
       const L = [11, 13.5, 15.5, 16.5][T], Hh = [5.5, 6.5, 7.2, 7.6][T];
-      const GRN = '#3fbf7a', GRND = '#2a9a5f', RED = '#e8414f', REDD = '#c02c3c', BLU = '#4a7cf0', BLUL = '#7fa6ff', INK = '#2b2440', WH = '#ffffff';
+      const GRN = '#3fbf7a', GRND = '#2a9a5f', ORA = '#ff8a3d', RED = '#e8414f', BLU = '#4a7cf0', PUR = '#a06bf0', INK = '#2b2440', WH = '#ffffff';
       const kick = Math.sin(t * 8), wig = Math.sin(t * 3) * 0.06;
-      ctx.save(); ctx.translate(-L * 0.95, Hh * 0.1); ctx.rotate(wig); // tail: small and plain, then the blue peacock fan
-      const fan = T >= 2, fl = fan ? 4.8 : [3.6, 4.2][T], fw = fan ? 2.1 : 1.7;
-      for (const a of (fan ? [-0.7, -0.25, 0.25, 0.7] : [-0.45, 0, 0.45])) {
-        ctx.save(); ctx.rotate(Math.PI + a); ctx.fillStyle = fan ? (Math.abs(a) > 0.4 ? BLU : BLUL) : GRND; E(ctx, fl * 0.92, 0, fl, fw);
-        if (fan) { ctx.fillStyle = RED; E(ctx, fl * 1.45, 0, 1, 1); }
-        ctx.restore();
-      }
+      ctx.save(); ctx.translate(-L * 0.95, Hh * 0.1); ctx.rotate(wig); // tail fan
+      for (const a of [-0.6, -0.2, 0.2, 0.6]) { ctx.save(); ctx.rotate(Math.PI + a); ctx.fillStyle = T >= 2 ? (Math.abs(a) > 0.3 ? PUR : BLU) : GRND; E(ctx, 4.2, 0, 4.6, 1.9); if (T >= 2) { ctx.fillStyle = RED; E(ctx, 6.6, 0, 1, 1); } ctx.restore(); }
       ctx.restore();
-      ctx.strokeStyle = GRND; ctx.lineWidth = 1.3; ctx.lineCap = 'round'; // legs, in the darker green
-      for (let i = 0; i < 6; i++) { const x = L * (0.3 - i * 0.2), sw = (i % 2 ? kick : -kick) * 0.8; ctx.beginPath(); ctx.moveTo(x, Hh * 0.6); ctx.lineTo(x + 0.6 + sw, Hh + 2); ctx.stroke(); }
+      ctx.strokeStyle = T >= 1 ? ORA : GRND; ctx.lineWidth = 1.3; ctx.lineCap = 'round';
+      for (let i = 0; i < 6; i++) { const x = L * (0.35 - i * 0.2), sw = (i % 2 ? kick : -kick) * 0.8; ctx.beginPath(); ctx.moveTo(x, Hh * 0.6); ctx.lineTo(x + 0.6 + sw, Hh + 2); ctx.stroke(); }
       ctx.fillStyle = GRND; E(ctx, 0, Hh * 0.15, L, Hh * 0.9); // the body: segments overlapping, tail to head
       ctx.fillStyle = GRN;
-      for (let i = 0; i < 5; i++) { const x = -L * 0.82 + i * L * 0.3; E(ctx, x, -Hh * 0.05, L * 0.2, Hh * (0.75 + Math.min(i, 3) * 0.06)); }
-      ctx.strokeStyle = GRND; ctx.lineWidth = 0.9; for (let i = 0; i < 4; i++) { const x = -L * 0.67 + i * L * 0.3; ctx.beginPath(); ctx.moveTo(x, -Hh * 0.7); ctx.quadraticCurveTo(x + 1.2, 0, x, Hh * 0.6); ctx.stroke(); }
-      const hx = L * 0.8, hy = -Hh * 0.2, hrx = L * 0.34, hry = Hh * 0.95; // the head segment
-      ctx.fillStyle = GRN; E(ctx, hx, hy, hrx, hry);
-      if (T >= 1) { ctx.fillStyle = GRND; [[0.62, -0.75], [0.76, -0.95], [0.7, -0.35], [0.88, -0.6], [0.56, -0.2]].forEach(([x, y]) => E(ctx, L * x, Hh * y, 0.75, 0.75)); } // head spots
-      // the club claws, folded under the chin like a pair of boxing gloves: the far one, then the near one
-      // each is a short arm bent at one joint, ending in a big round club held up in front
-      const cr = [1.7, 2, 2.2, 2.3][T];
-      for (const far of [1, 0]) {
-        const col = far ? REDD : RED, bob = kick * 0.12 * (far ? -1 : 1);
-        const cx = far ? L * 0.7 : L * 0.95, cy = (far ? Hh * 1.0 : Hh * 1.1) + bob, r = cr * (far ? 0.92 : 1.08);
-        ctx.strokeStyle = col; ctx.lineWidth = 0.9; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-        ctx.beginPath(); ctx.moveTo(cx - L * 0.12, Hh * 0.6); ctx.lineTo(cx - L * 0.1, cy + r * 0.3); ctx.lineTo(cx - r * 0.9, cy); ctx.stroke(); // the arm, bent at one joint
-        ctx.fillStyle = col; E(ctx, cx, cy, r * 1.12, r); // the club, round like a boxing glove
-      }
-      // a small eye at the top front of the head, on a very short stalk
-      const ex = L * 1.0, ey = -Hh * 0.72, er = 2, blink = (t % 3.4) < 0.12 ? 0.15 : 1;
-      ctx.fillStyle = GRND; E(ctx, L * 0.95, -Hh * 0.55, 1.6, 1.6); // the stalk's base
-      headAt(ctx, L * 0.58, -Hh * 0.98, -0.05, (hrx * 2.1) / 20); // the hat sits on top of the head, behind the eye; 20 x size is the head's width
-      if (T === 3 && !o.noCrown) tinyCrown(ctx, L * 0.62, -Hh * 1.0, -0.05, 0.95);
+      for (let i = 0; i < 6; i++) { const x = -L * 0.82 + i * L * 0.3; E(ctx, x, -Hh * 0.05, L * 0.2, Hh * (0.75 + Math.min(i, 3) * 0.06)); }
+      if (T >= 1) { ctx.strokeStyle = GRND; ctx.lineWidth = 0.9; for (let i = 0; i < 5; i++) { const x = -L * 0.67 + i * L * 0.3; ctx.beginPath(); ctx.moveTo(x, -Hh * 0.7); ctx.quadraticCurveTo(x + 1.2, 0, x, Hh * 0.6); ctx.stroke(); } }
+      ctx.fillStyle = GRN; E(ctx, L * 0.85, -Hh * 0.25, L * 0.3, Hh * 0.85); // the head
+      if (T >= 2) { ctx.fillStyle = GRND; [[0.72, -0.6], [0.9, -0.75], [0.8, -0.2], [1.0, -0.4], [0.66, -0.1]].forEach(([x, y]) => E(ctx, L * x, Hh * y, 0.8, 0.8)); }
+      // a folded club claw tucked under the head
+      ctx.save(); ctx.translate(L * 0.78, Hh * 0.45); ctx.rotate(kick * 0.03);
+      ctx.strokeStyle = T >= 1 ? RED : GRND; ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(1.5, 3.2); ctx.lineTo(-1.2, 4.2); ctx.stroke();
+      ctx.fillStyle = T >= 1 ? RED : GRND; E(ctx, -1.6, 4.3, 1.5, 1.3); ctx.restore();
+      // big eyes on short stalks, set high
+      const ex = L * 1.0, ey = -Hh * 1.3, er = 2.4, blink = (t % 3.4) < 0.12 ? 0.15 : 1;
+      ctx.strokeStyle = GRND; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(L * 0.92, -Hh * 0.8); ctx.lineTo(ex, ey + 1.5); ctx.stroke();
+      headAt(ctx, ex - 0.3, ey - er - 0.4, 0, [0.5, 0.53, 0.56, 0.58][T]); // its big stalk eye is its head: a hat perches on top of it
+      if (T === 3 && !o.noCrown) tinyCrown(ctx, L * 0.66, -Hh * 1.02, -0.1, 0.95);
       ctx.fillStyle = WH; E(ctx, ex, ey, er + 0.9, er + 0.9);
-      if (o.dead) { ctx.strokeStyle = INK; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(ex - 1.6, ey - 1.6); ctx.lineTo(ex + 1.6, ey + 1.6); ctx.moveTo(ex + 1.6, ey - 1.6); ctx.lineTo(ex - 1.6, ey + 1.6); ctx.stroke(); }
+      if (o.dead) { ctx.strokeStyle = INK; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(ex - 1.8, ey - 1.8); ctx.lineTo(ex + 1.8, ey + 1.8); ctx.moveTo(ex + 1.8, ey - 1.8); ctx.lineTo(ex - 1.8, ey + 1.8); ctx.stroke(); }
       else {
         ctx.fillStyle = INK; E(ctx, ex, ey, er, er * 1.1 * blink);
         if (blink === 1) { ctx.fillStyle = WH; E(ctx, ex + er * 0.3, ey - er * 0.38, er * 0.32, er * 0.32); }
-        ctx.strokeStyle = INK; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.arc(L * 1.1, Hh * 0.08, 1.2, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke(); // mouth, clear of eye and clubs
+        ctx.strokeStyle = INK; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.arc(L * 1.08, Hh * 0.05, 1.3, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
       }
-      lastFace = faceAt(ctx, [ex, ey, 0, 1, true, er, er + 0.9, blink]);
-      // two short rounded antennae at the front of the head; drawn again after a hat so they sit in front of it
-      const ant = [[L * 1.12, -Hh * 0.62, L * 1.42, -Hh * 1.2], [L * 1.16, -Hh * 0.45, L * 1.5, -Hh * 0.82]].map(([x0, y0, x1, y1]) => {
-        const p = mapPt(ctx, x0, y0), q = mapPt(ctx, x1, y1); return [p[0], p[1], q[0], q[1], p[2]];
-      });
-      const antennae = (c, m) => { c.strokeStyle = GRND; c.lineCap = 'round'; for (const [x0, y0, x1, y1, k] of ant) { c.lineWidth = 1.5 * k; c.beginPath(); c.moveTo(x0, y0); c.quadraticCurveTo((x0 + x1) / 2, Math.min(y0, y1) - 0.6 * k, x1, y1); c.stroke(); } };
-      if (baseM) { ctx.save(); ctx.setTransform(baseM); antennae(ctx); ctx.restore(); lastFront = antennae; }
-      return [L * 0.6, -Hh * 1.1];
+      ctx.fillStyle = 'rgba(255,110,140,0.5)'; E(ctx, L * 0.9, Hh * 0.15, 1.6, 1.1);
+      lastFace = faceAt(ctx, [ex, ey, 0, 1, true]);
+      return [L * 0.66, -Hh * 1.1];
     },
 
     // Lion's mane jellyfish, flat style, front view: a red-orange bell with a
@@ -3484,7 +3479,7 @@
       ctx.beginPath(); ctx.arc(k.mx, k.my, 1.4, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
     }
     ctx.fillStyle = 'rgba(255,110,140,0.5)'; E(ctx, ex - 1, ey + er + 3, 1.8, 1.3);
-    lastFace = faceAt(ctx, [ex, ey, 0, 1, true, er, k.ring ? er + 1 : 0, blink]);
+    lastFace = faceAt(ctx, [ex, ey, 0, 1, true]);
     return k.top;
   }
   // Front-view crab parts (the red reef crab's build): legs, eye stalks, shell, face.
@@ -3520,7 +3515,7 @@
     }
     ctx.fillStyle = 'rgba(255,110,140,0.45)'; for (const sd of [-1, 1]) E(ctx, sd * W * 0.38, -H * 0.12 + bob, 1.8, 1.2);
     headAt(ctx, 0, ey - er - 1.6, 0, [0.72, 0.8, 0.86, 0.9][T]);
-    lastFace = faceAt(ctx, [0, ey, g, 1, false, er, er + 0.9, blink]);
+    lastFace = faceAt(ctx, [0, ey, g, 1, false]);
     return [0, -H * 0.9 - 1 + bob];
   }
   // A small plain crown (a hat replaces it); s scales it.
@@ -3560,7 +3555,7 @@
       ctx.beginPath(); ctx.arc(L * 0.86, Hh * 0.12, 1.3, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
     }
     ctx.fillStyle = 'rgba(255,110,140,0.5)'; E(ctx, ex - 1.5, ey + er + 2.8, 1.6, 1.1);
-    lastFace = faceAt(ctx, [ex, ey, 0, 1, true, er, er + 1, blink]);
+    lastFace = faceAt(ctx, [ex, ey, 0, 1, true]);
     return [L * 0.5, -Hh * 1.0 - 1];
   }
   // A front-view jelly face: two eyes g apart from the middle at height ey, a smile and cheeks.
@@ -3586,7 +3581,7 @@
     }
     const cs = [1.25, 1.1, 1, 1][T];
     ctx.fillStyle = k.cheek; for (const ex of [-g - er - 1.3, g + er + 1.3]) E(ctx, ex, ey + er + 0.7, 1.9 * cs, 1.3 * cs);
-    lastFace = faceAt(ctx, [0, ey, g, 1, false, er, k.ring ? er + 0.9 : 0, blink]);
+    lastFace = faceAt(ctx, [0, ey, g, 1, false]);
   }
 
 
@@ -3596,16 +3591,13 @@
   // Pets with a small head for their size wear smaller hats (hat) and smaller eyewear (eyes).
   const SHRIMP_FIT = { hat: 0.85, eyes: 0.72 };
   const WEAR_FIT = {
+    peacock: { hat: 1, eyes: 0.58 }, // one eye up on a stalk: the hat perches on it (see peacock), the eyewear wraps round it
     coralband: SHRIMP_FIT, bumblebee: SHRIMP_FIT, camel: { hat: 0.85, eyes: 0.6 }, squat: SHRIMP_FIT, marble: SHRIMP_FIT,
     cleaner: SHRIMP_FIT, fireshrimp: SHRIMP_FIT, peppermint: SHRIMP_FIT, pistol: SHRIMP_FIT,
     friedegg: { hat: 0.72, eyes: 1 }, // the hat sits on the small yolk, not the wide disc
     comb: { hat: 0.8, eyes: 1 },
   };
-  // How wide the part of each hat that sits on the head is, at scale 1 (its brim, or its base if it has no brim).
-  const HAT_BASE = { bow: 20, shark: 22, cap: 20, party: 14, tophat: 24, beanie: 21, pirate: 28, chef: 17.4, headphones: 26, sailor: 21,
-    wizard: 27, cowboy: 32, viking: 20, straw: 33, starfish: 17, shell: 24, diver: 23, propeller: 20, jellycap: 21, captain: 22,
-    bucket: 28, crab: 20, catears: 22 };
-  const HAT_FIT = { fish: { k: 0.74, dx: -0.6, dy: 2.4, tip: 0.12 }, seahorse: { k: 0.58, dx: -2.2, dy: -1.2, tip: 0.05 }, peacock: { k: 1, dx: 0, dy: 0.6, tip: 0 } };
+  const HAT_FIT = { fish: { k: 0.74, dx: -0.6, dy: 2.4, tip: 0.12 }, seahorse: { k: 0.58, dx: -2.2, dy: -1.2, tip: 0.05 }, peacock: { k: 1, dx: 0, dy: 0.9, tip: -0.04 } };
 
   /** Draw a pet centred on the current origin. o: { squash, tilt, dead, scale, style } */
   function draw(ctx, sp, stage, t, o) {
@@ -3617,9 +3609,9 @@
     const sq = o.squash || 0;
     ctx.save();
     ctx.scale(size, size);
-    baseM = ctx.getTransform ? ctx.getTransform() : null; lastHead = null; lastFace = null; lastFront = null;
-    // A hat replaces the royal crown; eyewear sits round the eye, so the crown stays with it.
-    o = Object.assign({}, o, { noCrown: !!(st && st.hat) }); // a hat replaces the royal crown; eyewear sits round the eye, clear of it
+    baseM = ctx.getTransform ? ctx.getTransform() : null; lastHead = null; lastFace = null;
+    // The royal crown makes way for a hat, and for eyewear too unless it sits well clear of the eyes.
+    o = Object.assign({}, o, { noCrown: !!(st && (st.hat || (st.eyes && !CROWN_CLEAR[sp.type]))) });
     if (!f.flat) aura(ctx, f, P, t);
     ctx.scale((1 + sq * 0.22) * (f.sx || 1), (1 - sq * 0.2) * (f.sy || 1));
     const B = BOX[sp.type] || BOX_ANY;
@@ -3635,28 +3627,27 @@
     if (f.crest2) crest(ctx, f.crest2, top[0], top[1] + lift(f.crest2), P, t + 1, top[2]);
     crest(ctx, f.crest, top[0], top[1] + lift(f.crest), P, t, top[2]);
     if (baseM) ctx.setTransform(baseM); // hats and eyewear go in the plain frame, at the spots the body reported
-    const sg = Math.max(0, Math.min(3, stage));
-    // Eyewear first, round the eye: the pupil is drawn again on top of the lens.
-    if (st && st.eyes && lastFace) eyewear(ctx, st.eyes, lastFace, { dead: o.dead });
-    // Then the hat, on the head. Each pet reports its head as [x, y, size, angle], where 20 x size is
-    // about the width of its head; every hat is scaled so the part that sits on the head (its brim
-    // or base, HAT_BASE) spans about 1.1 head widths.
     if (st && st.hat) {
-      const hg = [0.78, 0.88, 0.96, 1][sg] * ((WEAR_FIT[sp.type] || {}).hat || 1); // babies and small-headed pets have smaller heads
+      const sg = Math.max(0, Math.min(3, stage));
+      const hg = [0.78, 0.88, 0.96, 1][sg] * ((WEAR_FIT[sp.type] || {}).hat || 1); // babies and small-headed pets get smaller hats
       if (lastHead) lastHead = [lastHead[0], lastHead[1], lastHead[2] * hg, lastHead[3]];
-      const fitHat = (k) => (k * 20 * 1.1) / (HAT_BASE[HAT_RENAMED[st.hat] || st.hat] || 22);
       if (st.hat === 'headphones' && lastFace && lastFace[4] && lastHead) sidePhones(ctx, lastFace, sp.type === 'seahorse' ? [lastHead[0], lastHead[1], lastHead[2] * 0.65, lastHead[3]] : lastHead);
-      else if (lastHead && lastFace && lastFace[4]) { // side-on: the head point is shifted and tipped to sit on a profile head
+      else if (lastHead && lastFace && lastFace[4]) { // a side-view fish: a smaller hat, sunk onto the head and tipped forward, so it sits on rather than perches
         const fit = HAT_FIT[sp.type] || HAT_FIT.fish, k = lastHead[2] * fit.k;
-        hat(ctx, st.hat, lastHead[0] + fit.dx * k, lastHead[1] + fit.dy * k, fitHat(k), lastHead[3] * 0.6 + fit.tip);
+        hat(ctx, st.hat, lastHead[0] + fit.dx * k, lastHead[1] + fit.dy * k, k, lastHead[3] * 0.6 + fit.tip);
       }
-      else if (lastHead) hat(ctx, st.hat, lastHead[0], lastHead[1], fitHat(lastHead[2]), lastHead[3] * 0.6);
-      else { // a jelly with no head point: the hat rests on the top of the bell
+      else if (lastHead) hat(ctx, st.hat, lastHead[0], lastHead[1], lastHead[2], lastHead[3] * 0.6);
+      else { // a jelly: the hat rests on the bell, and a baby's small bell takes a much smaller hat
         const k = (top[2] || 1) * topQ[2] * [0.66, 0.8, 0.92, 1][sg] * ((WEAR_FIT[sp.type] || {}).hat || 1);
-        hat(ctx, st.hat, topQ[0], topQ[1] + 1.6 * k, fitHat(k));
+        hat(ctx, st.hat, topQ[0], topQ[1] + 1.6 * k, k);
       }
     }
-    if (lastFront) { ctx.save(); lastFront(ctx); ctx.restore(); } // body parts that sit in front of a hat (the mantis shrimp's antennae)
+    // eyewear goes on last, in front of the hat, so a brim never hides the lenses
+    if (st && st.eyes && lastFace) {
+      const grow = [0.7, 0.8, 0.9, 1][Math.max(0, Math.min(3, stage))]; // babies get smaller glasses
+      const gap = lastFace[4] ? 9 : lastFace[2] / 5.4; // two lenses never wider than the eyes are apart
+      eyewear(ctx, st.eyes, lastFace, Math.max(0.55, Math.min(grow, gap)) * ((WEAR_FIT[sp.type] || {}).eyes || 1));
+    }
     ctx.restore();
   }
 
@@ -3713,15 +3704,6 @@
     swimCache.set(key, z);
     return z;
   }
-  const centreCache = new Map();
-  function centreOf(sp, stage, opts) { // the middle of what is drawn, in drawing units from the pet's origin
-    const key = sp.id + ':' + stage + ':' + JSON.stringify(opts.style || {});
-    if (centreCache.has(key)) return centreCache.get(key);
-    const b = measure(sp, stage, { style: opts.style });
-    const c = b ? [(b.x0 + b.w / 2 - FIT_S / 2) / FIT_K, (b.y0 + b.h / 2 - FIT_S / 2) / FIT_K] : [0, 3];
-    centreCache.set(key, c);
-    return c;
-  }
   function fitInto(c, px, sp, stage, opts) {
     const b = measure(sp, stage, opts);
     if (!b) return;
@@ -3748,10 +3730,7 @@
     if (opts.fit) fitInto(c, canvas.width, sp, stage, opts);
     else {
       const k = ((css * dpr) / 92) * (opts.zoom || 1);
-      // A zoomed pet is centred on what is actually drawn (with what it wears), not on its origin,
-      // so a long low pet does not sit in the top half of its tile.
-      const ctr = opts.zoom ? centreOf(sp, stage, opts) : [0, 3];
-      c.setTransform(k, 0, 0, k, canvas.width / 2 - ctr[0] * k, canvas.height / 2 - ctr[1] * k);
+      c.setTransform(k, 0, 0, k, canvas.width / 2, canvas.height / 2 - 3 * k);
       draw(c, sp, stage, opts.t != null ? opts.t : STILL_T, { style: opts.style });
     }
     if (opts.silhouette && opts.mark === false) {
