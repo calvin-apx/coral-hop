@@ -827,18 +827,7 @@
       crownShape(ctx);
       ctx.restore();
     }
-    const g = W * 0.32, ey = rim - H * 0.42 * pulse, er = 2.3, blink = (t % 3.4) < 0.12 ? 0.15 : 1; // face
-    if (o.dead) {
-      ctx.strokeStyle = INK; ctx.lineWidth = 1.6;
-      for (const ex of [-g, g]) { ctx.beginPath(); ctx.moveTo(ex - 2, ey - 2); ctx.lineTo(ex + 2, ey + 2); ctx.moveTo(ex + 2, ey - 2); ctx.lineTo(ex - 2, ey + 2); ctx.stroke(); }
-    } else {
-      ctx.fillStyle = INK; for (const ex of [-g, g]) E(ctx, ex, ey, er, er * 1.15 * blink);
-      if (blink === 1) { ctx.fillStyle = '#fff'; for (const ex of [-g, g]) E(ctx, ex + er * 0.3, ey - er * 0.38, er * 0.32, er * 0.32); }
-      ctx.strokeStyle = INK; ctx.lineWidth = 1.3;
-      ctx.beginPath(); ctx.arc(0, ey + 2.2, 1.9, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
-    }
-    ctx.fillStyle = 'rgba(255,90,140,0.4)'; for (const ex of [-g - 3.6, g + 3.6]) E(ctx, ex, ey + 3.2, 2, 1.4); // cheeks
-    lastFace = faceAt(ctx, [0, ey, g, 1, false]);
+    jellyFace(ctx, W * 0.32, rim - H * 0.42 * pulse, t, o, { T, er: 2.3, cheek: 'rgba(255,90,140,0.4)' }); // face
     return [0, top - 1];
   }
 
@@ -2745,18 +2734,7 @@
         crownShape(ctx);
         ctx.restore();
       }
-      const g = W * 0.32, ey = y0 + D * 0.38 * pulse, er = 2.1, blink = (t % 3.4) < 0.12 ? 0.15 : 1; // face on the dish
-      if (o.dead) {
-        ctx.strokeStyle = INK; ctx.lineWidth = 1.5;
-        for (const ex of [-g, g]) { ctx.beginPath(); ctx.moveTo(ex - 1.8, ey - 1.8); ctx.lineTo(ex + 1.8, ey + 1.8); ctx.moveTo(ex + 1.8, ey - 1.8); ctx.lineTo(ex - 1.8, ey + 1.8); ctx.stroke(); }
-      } else {
-        ctx.fillStyle = INK; for (const ex of [-g, g]) E(ctx, ex, ey, er, er * 1.1 * blink);
-        if (blink === 1) { ctx.fillStyle = '#fff'; for (const ex of [-g, g]) E(ctx, ex + er * 0.3, ey - er * 0.38, er * 0.32, er * 0.32); }
-        ctx.strokeStyle = INK; ctx.lineWidth = 1.2;
-        ctx.beginPath(); ctx.arc(0, ey + 1.6, 1.6, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
-      }
-      ctx.fillStyle = 'rgba(255,90,140,0.4)'; for (const ex of [-g - 3.2, g + 3.2]) E(ctx, ex, ey + 2.4, 1.8, 1.2); // cheeks
-      lastFace = faceAt(ctx, [0, ey, g, 1, false]);
+      jellyFace(ctx, W * 0.32, y0 + D * 0.38 * pulse, t, o, { T, cheek: 'rgba(255,90,140,0.4)' }); // face on the dish
       return [0, top];
     },
 
@@ -2801,19 +2779,7 @@
         crownShape(ctx);
         ctx.restore();
       }
-      const g = W * 0.3, ey = rim - H * 0.4 * pulse, er = 2.2, blink = (t % 3.4) < 0.12 ? 0.15 : 1; // face
-      ctx.fillStyle = WH; for (const ex of [-g, g]) E(ctx, ex, ey, er + 0.9, er + 0.9); // eye rings, so the eyes show on the blue
-      if (o.dead) {
-        ctx.strokeStyle = INK; ctx.lineWidth = 1.6;
-        for (const ex of [-g, g]) { ctx.beginPath(); ctx.moveTo(ex - 2, ey - 2); ctx.lineTo(ex + 2, ey + 2); ctx.moveTo(ex + 2, ey - 2); ctx.lineTo(ex - 2, ey + 2); ctx.stroke(); }
-      } else {
-        ctx.fillStyle = INK; for (const ex of [-g, g]) E(ctx, ex, ey, er, er * 1.1 * blink);
-        if (blink === 1) { ctx.fillStyle = WH; for (const ex of [-g, g]) E(ctx, ex + er * 0.3, ey - er * 0.38, er * 0.32, er * 0.32); }
-        ctx.strokeStyle = '#eef3ff'; ctx.lineWidth = 1.3; // a pale smile, so it shows on the blue
-        ctx.beginPath(); ctx.arc(0, ey + 2.6, 1.9, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
-      }
-      ctx.fillStyle = 'rgba(255,140,190,0.55)'; for (const ex of [-g - 3.8, g + 3.8]) E(ctx, ex, ey + 3.2, 2, 1.4); // cheeks
-      lastFace = faceAt(ctx, [0, ey, g, 1, false]);
+      jellyFace(ctx, W * 0.3, rim - H * 0.4 * pulse, t, o, { T, er: 2.2, ring: true, smile: '#eef3ff', cheek: 'rgba(255,140,190,0.55)' }); // face, eye rings so it shows on the blue
       return [0, top - 1];
     },
 
@@ -2863,18 +2829,7 @@
         crownShape(ctx);
         ctx.restore();
       }
-      const g = W * 0.28, ey = rim - H * 0.42 * pulse, er = 2.1, blink = (t % 3.4) < 0.12 ? 0.15 : 1; // face
-      if (o.dead) {
-        ctx.strokeStyle = INK; ctx.lineWidth = 1.6;
-        for (const ex of [-g, g]) { ctx.beginPath(); ctx.moveTo(ex - 2, ey - 2); ctx.lineTo(ex + 2, ey + 2); ctx.moveTo(ex + 2, ey - 2); ctx.lineTo(ex - 2, ey + 2); ctx.stroke(); }
-      } else {
-        ctx.fillStyle = INK; for (const ex of [-g, g]) E(ctx, ex, ey, er, er * 1.1 * blink);
-        if (blink === 1) { ctx.fillStyle = WH; for (const ex of [-g, g]) E(ctx, ex + er * 0.3, ey - er * 0.38, er * 0.32, er * 0.32); }
-        ctx.strokeStyle = INK; ctx.lineWidth = 1.2;
-        ctx.beginPath(); ctx.arc(0, ey + 2.4, 1.7, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
-      }
-      ctx.fillStyle = 'rgba(255,90,110,0.45)'; for (const ex of [-g - 3.4, g + 3.4]) E(ctx, ex, ey + 2.8, 1.9, 1.3); // cheeks
-      lastFace = faceAt(ctx, [0, ey, g, 1, false]);
+      jellyFace(ctx, W * 0.28, rim - H * 0.42 * pulse, t, o, { T, cheek: 'rgba(255,90,110,0.45)' }); // face
       return [0, top - 1];
     },
 
@@ -2970,7 +2925,7 @@
       ctx.restore();
       const top = rim + (-H * 0.88 - Y * 0.8) * pulse;
       if (T === 3 && !o.noCrown) tinyCrown(ctx, 0, top + 1.5, 0, 1.1);
-      jellyFace(ctx, Y * 0.42, rim - H * 0.8 * pulse, t, o, { er: 1.8, cheek: 'rgba(255,90,90,0.4)' });
+      jellyFace(ctx, Y * 0.42, rim - H * 0.8 * pulse, t, o, { T, er: 1.8, cheek: 'rgba(255,90,90,0.4)' });
       return [0, top - 1];
     },
 
@@ -3005,7 +2960,7 @@
       ctx.restore();
       const top = rim - H * 1.0 * pulse;
       if (T === 3 && !o.noCrown) tinyCrown(ctx, 0, top + 1.5, 0, 1.1);
-      jellyFace(ctx, W * 0.3, rim - H * 0.4 * pulse, t, o, { cheek: 'rgba(255,90,110,0.45)' });
+      jellyFace(ctx, W * 0.3, rim - H * 0.4 * pulse, t, o, { T, cheek: 'rgba(255,90,110,0.45)' });
       return [0, top - 1];
     },
 
@@ -3048,7 +3003,7 @@
       ctx.restore();
       const top = rim - H * 0.98 * pulse;
       if (T === 3 && !o.noCrown) tinyCrown(ctx, 0, top + 1.5, 0, 1.1);
-      jellyFace(ctx, W * 0.28, rim - H * 0.42 * pulse, t, o, { ring: T >= 1, cheek: 'rgba(255,90,150,0.45)' });
+      jellyFace(ctx, W * 0.28, rim - H * 0.42 * pulse, t, o, { T, ring: T >= 1, cheek: 'rgba(255,90,150,0.45)' });
       return [0, top - 1];
     },
 
@@ -3084,7 +3039,7 @@
       ctx.restore();
       const top = rim - H * 1.0 * pulse;
       if (T === 3 && !o.noCrown) tinyCrown(ctx, 0, top + 1.5, 0, 1.1);
-      jellyFace(ctx, W * 0.3, rim - H * 0.42 * pulse, t, o, { cheek: 'rgba(255,100,170,0.45)' });
+      jellyFace(ctx, W * 0.3, rim - H * 0.42 * pulse, t, o, { T, cheek: 'rgba(255,100,170,0.45)' });
       return [0, top - 1];
     },
 
@@ -3326,7 +3281,7 @@
       ctx.restore();
       const top = rim - H * 0.98 * pulse;
       if (T === 3 && !o.noCrown) tinyCrown(ctx, 0, top + 1.5, 0, 1.1);
-      jellyFace(ctx, W * 0.28, rim - H * 0.42 * pulse, t, o, { cheek: 'rgba(255,200,200,0.55)' });
+      jellyFace(ctx, W * 0.28, rim - H * 0.42 * pulse, t, o, { T, cheek: 'rgba(255,200,200,0.55)' });
       return [0, top - 2.4, 0.86];
     },
 
@@ -3354,7 +3309,7 @@
       ctx.restore();
       const top = rim - H * 0.98 * pulse;
       if (T === 3 && !o.noCrown) tinyCrown(ctx, 0, top + 1.5, 0, 1.1);
-      jellyFace(ctx, W * 0.3, rim - H * 0.45 * pulse, t, o, { cheek: 'rgba(255,120,170,0.45)' });
+      jellyFace(ctx, W * 0.3, rim - H * 0.45 * pulse, t, o, { T, cheek: 'rgba(255,120,170,0.45)' });
       return [0, top - 2.4, 0.86];
     },
 
@@ -3382,7 +3337,7 @@
       ctx.restore();
       const top = -H * pulse;
       if (T === 3 && !o.noCrown) tinyCrown(ctx, 0, top + 1.5, 0, 1.05);
-      jellyFace(ctx, W * 0.32, -H * 0.05, t, o, { er: 1.9, cheek: 'rgba(255,110,170,0.45)' });
+      jellyFace(ctx, W * 0.32, -H * 0.05, t, o, { T, er: 1.9, cheek: 'rgba(255,110,170,0.45)' });
       return [0, top - 1];
     },
 
@@ -3408,7 +3363,7 @@
       ctx.restore();
       const top = rim - H * 1.05 * pulse;
       if (T === 3 && !o.noCrown) tinyCrown(ctx, 0, top + 1.5, 0, 1.1);
-      jellyFace(ctx, W * 0.32, rim - H * 0.42 * pulse, t, o, { cheek: 'rgba(255,120,170,0.45)' });
+      jellyFace(ctx, W * 0.32, rim - H * 0.42 * pulse, t, o, { T, cheek: 'rgba(255,120,170,0.45)' });
       return [0, top - 1];
     },
   };
@@ -3511,19 +3466,28 @@
     return [L * 0.5, -Hh * 1.0 - 1];
   }
   // A front-view jelly face: two eyes g apart from the middle at height ey, a smile and cheeks.
+  // A jelly's face. k.T is its stage: a baby gets big sparkly eyes set a little wider and
+  // lower, a tiny smile and rosy cheeks, so it reads as a baby; a juvenile a little of that.
   function jellyFace(ctx, g, ey, t, o, k) {
-    const INK = '#2b2440', WH = '#ffffff', er = k.er || 2.1, blink = (t % 3.4) < 0.12 ? 0.15 : 1;
+    const T = k.T == null ? 2 : k.T, boost = [1.38, 1.16, 1, 1][T], er0 = k.er || 2.1;
+    const INK = '#2b2440', WH = '#ffffff', er = er0 * boost, blink = (t % 3.4) < 0.12 ? 0.15 : 1;
+    g *= [1.12, 1.05, 1, 1][T]; ey += er0 * (boost - 1) * 0.5;
     if (k.ring) { ctx.fillStyle = WH; for (const ex of [-g, g]) E(ctx, ex, ey, er + 0.9, er + 0.9); }
     if (o.dead) {
       ctx.strokeStyle = INK; ctx.lineWidth = 1.6;
       for (const ex of [-g, g]) { ctx.beginPath(); ctx.moveTo(ex - 2, ey - 2); ctx.lineTo(ex + 2, ey + 2); ctx.moveTo(ex + 2, ey - 2); ctx.lineTo(ex - 2, ey + 2); ctx.stroke(); }
     } else {
       ctx.fillStyle = INK; for (const ex of [-g, g]) E(ctx, ex, ey, er, er * 1.1 * blink);
-      if (blink === 1) { ctx.fillStyle = WH; for (const ex of [-g, g]) E(ctx, ex + er * 0.3, ey - er * 0.38, er * 0.32, er * 0.32); }
+      if (blink === 1) {
+        ctx.fillStyle = WH; for (const ex of [-g, g]) E(ctx, ex + er * 0.3, ey - er * 0.38, er * 0.34, er * 0.34);
+        if (T <= 1) for (const ex of [-g, g]) E(ctx, ex - er * 0.32, ey + er * 0.4, er * 0.16, er * 0.16); // a second little sparkle
+      }
       ctx.strokeStyle = k.smile || INK; ctx.lineWidth = 1.2;
-      ctx.beginPath(); ctx.arc(0, ey + er + 0.3, er * 0.8, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+      const sr = er0 * (T ? 0.8 : 0.62); // a baby's smile stays tiny
+      ctx.beginPath(); ctx.arc(0, ey + er + 0.3, sr, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
     }
-    ctx.fillStyle = k.cheek; for (const ex of [-g - er - 1.3, g + er + 1.3]) E(ctx, ex, ey + er + 0.7, 1.9, 1.3);
+    const cs = [1.25, 1.1, 1, 1][T];
+    ctx.fillStyle = k.cheek; for (const ex of [-g - er - 1.3, g + er + 1.3]) E(ctx, ex, ey + er + 0.7, 1.9 * cs, 1.3 * cs);
     lastFace = faceAt(ctx, [0, ey, g, 1, false]);
   }
 
@@ -3614,6 +3578,8 @@
    *  how much of it is drawn (its ink), not by its longest side, so a round jelly is not drawn
    *  much bigger than a long thin fish. Never longer than `max` of the 92-unit box. */
   const swimCache = new Map();
+  const JELLIES = new Set(['jelly', 'upsidedown', 'blubber', 'nettle', 'friedegg', 'lagoon', 'purplestripe', 'flowerhat', 'lionsmane', 'crystal', 'comb', 'boxjelly']);
+  const JELLY_SWIM = [0.72, 0.82, 0.9, 0.94]; // baby, juvenile, adult, royal
   function swimZoom(sp, stage, opts) {
     opts = opts || {};
     const key = sp.id + ':' + stage + ':' + JSON.stringify(opts.style || {});
@@ -3624,6 +3590,7 @@
       const fit = (92 * 0.5) / (Math.max(b.w, b.h) / FIT_K); // the old size: longest side fitted to half the box
       z = Math.sqrt(SWIM_INK / b.ink); // the same ink as every other pet
       z = Math.min(z, fit * 1.12, 2.4); // a thin pet grows a little at most, so it never gets too long
+      if (JELLIES.has(sp.type)) z *= JELLY_SWIM[Math.max(0, Math.min(3, stage))]; // jellies swim smaller, babies smallest
     }
     swimCache.set(key, z);
     return z;
