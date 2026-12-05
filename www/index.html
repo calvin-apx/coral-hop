@@ -486,6 +486,7 @@
     color: #12304a; font-family: -apple-system, "SF Pro Text", system-ui, "Segoe UI", Roboto, sans-serif; animation: dr-in 0.3s cubic-bezier(.2, 1.2, .4, 1); }
   @keyframes dr-in { from { opacity: 0; transform: translateY(-24px); } }
   .dr-card h2 { margin: 0 0 18px; font-size: 22px; font-weight: 500; line-height: 1.25; color: #12304a; }
+  .dr-why { margin: -10px 0 16px; font-size: 15px; color: var(--muted); }
   .dr-vs { display: flex; justify-content: center; gap: 12px; margin-bottom: 18px; }
   .dr-p { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; }
   .dr-p canvas { width: 64px; height: 64px; border-radius: 50%; background: #e3f3ff; margin-bottom: 6px; }
@@ -1097,6 +1098,7 @@
 <div id="duel-result" class="duel-layer" role="dialog" aria-modal="true" aria-labelledby="dr-title">
   <div class="dr-card">
     <h2 id="dr-title">You won</h2>
+    <p class="dr-why" id="dr-why" style="display:none"></p>
     <div class="dr-vs">
       <div class="dr-p"><canvas id="dr-me-pet" width="64" height="64" aria-hidden="true"></canvas><span class="nm">You</span><b class="sc" id="dr-me-score">0</b></div>
       <div class="dr-p"><canvas id="dr-them-pet" width="64" height="64" aria-hidden="true"></canvas><span class="nm" id="dr-them-name">Rival</span><b class="sc" id="dr-them-score">0</b></div>

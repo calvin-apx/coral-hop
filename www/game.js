@@ -501,10 +501,12 @@
       if (window.Celebrate) window.Celebrate.play(); // confetti for a fight win
       if (window.Lobby) window.Lobby.haptic('success');
       fights[mode]++;
-      // Against real players, winning is enough; against computer rivals the win
-      // must also pass BONUS_MIN_SCORE corals, so quick wins can't be farmed.
+      // Against real players, winning is enough for you, but at least one of them must
+      // have passed BONUS_MIN_SCORE corals: a second phone or tab crashed on purpose
+      // can't farm it. Against computer rivals your win must pass BONUS_MIN_SCORE.
       const vsPlayers = match.online && match.bots.some((b) => b.human);
-      if (!vsPlayers && score < BONUS_MIN_SCORE) res.note = 'Pass ' + BONUS_MIN_SCORE + ' corals in a ' + (mode === 'duel' ? 'duel' : 'swim') + ' to earn the win bonus';
+      if (vsPlayers && !match.bots.some((b) => b.human && b.score >= BONUS_MIN_SCORE)) res.note = 'The win bonus pays when a rival passes ' + BONUS_MIN_SCORE + ' corals';
+      else if (!vsPlayers && score < BONUS_MIN_SCORE) res.note = 'Pass ' + BONUS_MIN_SCORE + ' corals in a ' + (mode === 'duel' ? 'duel' : 'swim') + ' to earn the win bonus';
       else if (paidToday() >= BONUS_PER_DAY) res.note = 'Daily win bonuses used up · back tomorrow';
       else {
         res.bonus = MODES[mode].bonus;
@@ -757,8 +759,9 @@
       if (!won && jelly.y > FLOOR - JELLY_R) { jelly.y = FLOOR - JELLY_R; jelly.vy = 0; }
       if (!match) return;
       if (match.over) {
-        // Keep the reef moving while real players still swim, so they can be watched.
-        match.keep = !!match.online && time - match.endedAt < 90 && match.bots.some((b) => b.human && b.alive && !b.won);
+        // Keep the reef moving while anyone still swims (computer rivals too: the host's
+        // phone swims those for everyone), so they can be watched to the end.
+        match.keep = !!match.online && time - match.endedAt < 90 && match.bots.some((b) => b.alive && !b.won);
         if (match.keep) advanceWorld(dt);
         updateBots(dt, match.keep);
         return;
@@ -1227,6 +1230,12 @@
     if (!show) return;
     const res = match.result, b = match.bots[0], pet = window.Pets.current(), C = window.Creatures;
     $('dr-title').textContent = res.win ? 'You won' : res.draw ? "It's a tie" : b.name + ' won this one';
+    // Online the last one swimming wins, so coral can be level: say what decided it.
+    // A win that paid no bonus says why (the rival passed too few corals, or the daily cap).
+    const level = match.online && !res.draw && score === b.score ? (res.win ? 'Same coral, you swam further' : 'Same coral, ' + b.name + ' swam further') : '';
+    const why = [level, res.note].filter(Boolean).join('. ');
+    $('dr-why').textContent = why;
+    $('dr-why').style.display = why ? '' : 'none';
     C.renderTo($('dr-me-pet'), pet.sp, pet.stage, { size: 64, fit: true, pad: 0.12, mark: false, style: pet.style || null });
     C.renderTo($('dr-them-pet'), b.sp, b.stage, { size: 64, fit: true, pad: 0.12, mark: false, style: b.style || null });
     $('dr-me-score').textContent = score;

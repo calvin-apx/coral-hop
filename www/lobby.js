@@ -87,7 +87,7 @@
     show('pick');
     setTitle(opts.title || '1 vs 1');
     $('lobby-cap').textContent = opts.caption || 'Last one swimming wins.';
-    $('lobby-quick-cap').textContent = 'Joins a public room. ' + ((opts.cap || 2) > 2 ? 'Computer rivals fill the empty places' : 'A computer rival steps in') + ' if nobody turns up.';
+    $('lobby-quick-cap').textContent = 'Joins a public room. It starts once everyone is ready.';
     if (h && h.name) $('lobby-nick').textContent = h.name();
     if (h && h.pet) petCanvas($('lobby-me-pet'), h.pet(), 44);
     const msg = $('lobby-msg');
@@ -270,8 +270,10 @@
     const away = i.players.some((p) => p.away);
     let status = '';
     if (n < 2 && away) status = 'Waiting for the others to finish their ' + noun + '…';
-    else if (i.host && guests.length) status = set === guests.length ? 'Everyone is ready' : set + ' of ' + guests.length + ' ready · Start shows when everyone is';
-    else if (!i.host && n >= 2) status = amReady ? 'Waiting for the host to start' : "Tap I'm ready, then the host starts";
+    // A public room starts by itself once everyone is ready; a friend room waits for its host.
+    else if (i.host && guests.length) status = set === guests.length ? 'Everyone is ready' : set + ' of ' + guests.length + ' ready · ' + (i.code ? 'Start shows when everyone is' : 'Starts when everyone is');
+    else if (!i.host && n >= 2) status = !i.code ? (amReady ? 'Starts when everyone is ready' : "Tap I'm ready to start")
+      : amReady ? 'Waiting for the host to start' : "Tap I'm ready, then the host starts";
     $('lobby-status').textContent = status;
     $('lobby-status').classList.toggle('hidden', !status);
     // typing in every room, public and friend (the owner's choice)

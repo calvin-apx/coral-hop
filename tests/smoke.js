@@ -454,7 +454,7 @@ function check(cond, what) { if (!cond) throw new Error(what); }
     return 'room ' + r.code + ', A ' + (r.ra.win ? 'won' : 'lost');
   });
 
-  await step('online (local stand-in): a public room has typing, but no code', async () => {
+  await step('online (local stand-in): a public room has typing, no code, and starts when everyone is ready', async () => {
     await run(`localStorage.removeItem('jd_localnet'); localStorage.jd_mode = 'duel';`);
     await go(base + '/__two.html');
     const r = await run(`
@@ -477,8 +477,13 @@ function check(cond, what) { if (!cond) throw new Error(what); }
       B.document.getElementById('lobby-quick').click();
       await __until(() => A.document.querySelectorAll('#lobby-players .lb-seat:not(.empty)').length === 2, 8000);
       const kick = !!A.document.querySelector('.lobby-kick') || !!A.Online.kick(B.Online.uid);
-      return { typing, code, roomy, sent, who, kick, bottom: Math.round(panel.bottom), h: A.innerHeight, top: Math.round(panel.top) };`);
+      // nobody has to press Start: once the guest is ready, a public room starts by itself
+      const ask = B.document.getElementById('lobby-status').textContent;
+      B.document.getElementById('lobby-ready').click();
+      await __until(() => A.document.body.classList.contains('playing') && B.document.body.classList.contains('playing'), 8000);
+      return { typing, code, roomy, sent, who, kick, ask, bottom: Math.round(panel.bottom), h: A.innerHeight, top: Math.round(panel.top) };`);
     check(!r.kick, 'no Remove in a public room');
+    check(/Tap I'm ready to start/.test(r.ask), 'a public room guest is told it starts when ready: ' + r.ask);
     check(r.typing && r.sent && !r.code && r.roomy, 'a public room: a text field that sends, no code row: ' + JSON.stringify(r));
     check(/^.+:$/.test(r.who), 'each message line starts with the sender name: ' + JSON.stringify(r.who));
     check(r.bottom === r.h && r.top >= 0, 'the sheet should sit on the bottom edge: ' + JSON.stringify(r));

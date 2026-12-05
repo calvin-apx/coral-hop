@@ -25,6 +25,7 @@
   const BEAT = 2500;      // how often a public room's host says "still open"
   const FRESH = 8000;     // a public room whose host has been quiet this long is ignored
   const COUNTDOWN = 3500; // line-up frozen → fight starts
+  const STAND_IN = 10000; // public room, everyone ready, host silent this long → a guest starts it
   // Empty seats in any fight are filled with computer rivals.
   // Chat rules live in chat-rules.js (window.JellyChat), which the database rules
   // are built from too. Preset phrases work in every room and are sent as their
@@ -189,6 +190,8 @@
         if (r.players[be.uid]) r.sawMe = true;
         else if (!r.host && r.sawMe) return none(r, 'kicked'); // the host took us off the list
         if (r.launched) return;
+        autoStart(r);
+        if (r.launched) return;
         const ids = Object.keys(r.players).sort((a, b) => r.players[a].j - r.players[b].j);
         h.lobby({
           code: r.code, mode: r.mode, cap: r.cap, host: r.host, bots: !!h.bot,
@@ -233,14 +236,30 @@
   // Players still away in the last fight, or on another build (an old copy can
   // still get in with a code), are left out. Alone, the host can only start by
   // choosing computer rivals (bots: true). With others in, every one of them must
-  // have said they're ready before the host can start.
+  // have said they're ready before the host can start. The host never says so;
+  // a guest standing in for a silent host (public rooms) doesn't wait for them.
   function lineUp(r, bots) {
     const ids = Object.keys(r.players).filter((id) => (r.players[id].ver || 0) === VER && r.players[id].here !== false)
       .sort((a, b) => r.players[a].j - r.players[b].j).slice(0, r.cap);
     if (!ids.includes(be.uid)) return null;
     if (ids.length < 2 && !(bots && r.h.bot)) return null;
-    if (ids.length >= 2 && ids.some((id) => id !== be.uid && !r.players[id].ready)) return null;
+    if (ids.length >= 2 && ids.some((id) => id !== be.uid && id !== r.hostId && !r.players[id].ready)) return null;
     return ids;
+  }
+
+  // Public rooms start by themselves: strangers shouldn't wait on a host who
+  // walked away. Once every guest is ready the host's phone starts at once; if it
+  // doesn't (asleep, in another app), the longest-waiting guest starts instead.
+  function autoStart(r) {
+    clearTimeout(r.standIn);
+    if (r.code || r.started || r.launched || room !== r) return;
+    if (r.host) { if (lineUp(r, false)) launch(r, false); return; }
+    const ids = lineUp(r, false);
+    if (!ids || !r.players[be.uid] || !r.players[be.uid].ready) return;
+    if (ids.find((id) => id !== r.hostId) !== be.uid) return; // another guest waited longer
+    r.standIn = setTimeout(() => {
+      if (room === r && !r.started && !r.launched && lineUp(r, false)) launch(r, false);
+    }, STAND_IN);
   }
 
   /** Host only: start. bots: true to start alone against computer rivals. False if it can't start. */
@@ -287,6 +306,7 @@
 
   function started(r, info) {
     r.started = true;
+    clearTimeout(r.standIn);
     clearInterval(r.beat);
     if (!info.roster.some((e) => e.id === be.uid)) return none(r, 'full'); // got in a moment too late
     r.round = info.at; // each fight keeps its states apart from the last one's
@@ -322,6 +342,7 @@
     if (!r) return;
     room = null;
     clearInterval(r.beat);
+    clearTimeout(r.standIn);
     r.offs.forEach((off) => off());
     if (r.stateOff) r.stateOff();
     if (!r.id || !r.mine) return;
