@@ -633,10 +633,13 @@
     ctx.fillStyle = '#2b2440'; ctx.beginPath(); ctx.ellipse(cx - 1 * sc, cy, 1.4 * sc, 2.9 * sc, 0, 0, TAU); ctx.fill();
     ctx.restore();
   }
-  function eyewear(ctx, kind, fc) {
-    const g = fc[2], side = fc[4], xs = side ? [0] : [-g, g], k = side ? 1.05 : 1; // one lens on a profile
+  // s: how big the lenses are for this pet (smaller on babies, and never wider than the gap
+  // between its eyes); the lenses still sit on the eyes, whatever s is.
+  function eyewear(ctx, kind, fc, s) {
+    s = s || 1;
+    const g = fc[2] / s, side = fc[4], xs = side ? [0] : [-g, g], k = side ? 1.05 : 1; // one lens on a profile
     ctx.save();
-    ctx.translate(fc[0], fc[1]); ctx.scale(fc[3], fc[3]);
+    ctx.translate(fc[0], fc[1]); ctx.scale(fc[3] * s, fc[3] * s);
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     if (kind === 'round') {
       ctx.strokeStyle = '#3a1b52'; ctx.lineWidth = 1.4; ctx.fillStyle = 'rgba(255,255,255,0.28)';
@@ -3567,7 +3570,11 @@
       else hat(ctx, st.hat, topQ[0], topQ[1] + 1.6 * topQ[2], (top[2] || 1) * topQ[2]); // a little lower, so it rests on the bell
     }
     // eyewear goes on last, in front of the hat, so a brim never hides the lenses
-    if (st && st.eyes && lastFace) eyewear(ctx, st.eyes, lastFace);
+    if (st && st.eyes && lastFace) {
+      const grow = [0.7, 0.8, 0.9, 1][Math.max(0, Math.min(3, stage))]; // babies get smaller glasses
+      const gap = lastFace[4] ? 9 : lastFace[2] / 5.4; // two lenses never wider than the eyes are apart
+      eyewear(ctx, st.eyes, lastFace, Math.max(0.55, Math.min(grow, gap)));
+    }
     ctx.restore();
   }
 
