@@ -132,14 +132,18 @@
     // null: fully evolved. ready: the runs are done and it waits for pearls.
     return r ? { score: r.score, runs: r.runs, passes: Math.min(pet.passes, r.runs), ready: pet.passes >= r.runs, cost: evolveCost(id) } : null;
   }
-  // The growth line, in the Nursery's words ("Tuft growth: 3 of 4"). The result
+  // The growth words, the same on every screen: the goal ("15 swims past 8 coral to evolve",
+  // short enough for one line on a phone) and the count ("3 of 15 swims done").
+  const goalText = (p) => `${p.runs} swims past ${p.score} coral to evolve`;
+  const doneText = (p) => `${p.passes} of ${p.runs} swims done`;
+  // The growth line on the result card ("Tuft: 3 of 15 swims done"). The result
   // card and the Nursery both read progress(), so they always agree.
   function progressText(id) {
     const p = progress(id);
     if (!p) return `Fully grown · ${species(id).top || 'Royal'} form`;
     const name = nameOf(id, s.owned[id].stage);
     if (p.ready) return `${name} is ready to evolve · ${p.cost} pearls`;
-    return `${name} growth: ${p.passes} of ${p.runs}`;
+    return `${name}: ${doneText(p)}`;
   }
 
   /** Called by the game when a run ends. */
@@ -249,15 +253,8 @@
       ring.append(cv);
       if (mine) { const dot = document.createElement('span'); dot.className = 'dot'; dot.setAttribute('role', 'img'); dot.setAttribute('aria-label', 'Swimming with you'); ring.append(dot); }
       b.append(ring, nm); strip.append(b);
-      b.addEventListener('click', () => { viewing = sp.id; peek = null; msg(''); renderMine(true); $('pets-scroll').scrollTo({ top: 0, behavior: reduceMotion() ? 'auto' : 'smooth' }); }); // the strip sits under the tank: go up to see the pet
-      C.renderTo(cv, sp, pet.stage, { size: 50, fit: true, pad: 0.12, mark: false, style: pet.style });
-    }
-    if (unowned().length) { // last: a new egg, which takes you to the egg card
-      const b = document.createElement('button');
-      b.type = 'button'; b.className = 'av new';
-      b.innerHTML = '<span class="ring"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></span></span><span class="nm">New egg</span>';
-      b.addEventListener('click', () => $('egg-card').scrollIntoView({ block: 'center', behavior: reduceMotion() ? 'auto' : 'smooth' }));
-      strip.append(b);
+      b.addEventListener('click', () => { if (viewing === sp.id) return; viewing = sp.id; peek = null; renderMine(true); }); // the picker sits right under the tank: the page stays put
+      C.renderTo(cv, sp, pet.stage, { size: 50, fit: true, pad: 0.15, mark: false, style: pet.style }); // a little room, so the companion dot never covers the pet
     }
     strip.scrollLeft = was; // rebuilding the strip must not throw it back to the start
     centre(smooth);
@@ -273,9 +270,8 @@
   function renderHero() {
     const pet = s.owned[viewing], sp = species(viewing);
     $('pet-name').textContent = nameOf(viewing, pet.stage);
-    $('pet-stage').textContent = kidStage(sp, pet.stage); // a tag beside the name
-    $('pet-kind').textContent = sp.label;
-    $('pets-own').textContent = Object.keys(s.owned).length + ' / ' + C.SPECIES.length;
+    $('pet-kind').textContent = kidStage(sp, pet.stage) + ' · ' + sp.label; // one plain caption: "Baby · Peacock mantis shrimp"
+    $('pets-own').textContent = Object.keys(s.owned).length + ' of ' + C.SPECIES.length;
     const info = (window.PetInfo || {})[sp.type];
     $('pet-fact').textContent = info && info.facts && info.facts[0] || '';
     const mine = viewing === s.selected;
@@ -286,9 +282,9 @@
     $('grow-on').classList.toggle('hidden', !p); $('grow-ico').classList.toggle('hidden', !p);
     $('grow-done').classList.toggle('hidden', !!p); $('grow-crown').classList.toggle('hidden', !!p);
     if (p) {
-      $('pet-progress').textContent = p.ready ? 'Ready to evolve!' : `Complete ${p.runs} swims through ${p.score} corals to evolve`;
+      $('pet-progress').textContent = p.ready ? 'Ready to evolve' : goalText(p);
       $('pet-bar-fill').style.width = Math.round((p.passes / p.runs) * 100) + '%';
-      $('pet-bar-text').textContent = p.ready ? `All ${p.runs} swims done · evolving costs ${p.cost} pearls` : `${p.passes} of ${p.runs} swims done`;
+      $('pet-bar-text').textContent = p.ready ? `All ${p.runs} swims done · evolving costs ${p.cost} pearls` : doneText(p);
     } else $('grow-done').textContent = `Fully grown · ${sp.top} form`;
     // the Evolve button: only once the runs are done; greyed out until there are enough pearls
     const evo = $('pet-evolve'), short = p && p.ready ? p.cost - s.pearls : 0;
@@ -311,7 +307,14 @@
     $('egg-price').textContent = cost;
     btn.classList.toggle('locked', short > 0);
     btn.setAttribute('aria-label', short > 0 ? `Locked, ${cost} pearls. Need ${short} more` : `Hatch for ${cost} pearls`);
-    $('egg-cap').textContent = short > 0 ? `Need ${short} more pearls` : 'Always a new friend';
+    // a tap on the locked price says how to get pearls, in this caption, for a moment
+    $('egg-cap').textContent = short > 0 ? (eggNote ? 'Play games to earn more pearls' : `Need ${short} more pearls`) : 'Always a new friend';
+  }
+  let eggNote = 0; // the timer while the egg caption says how to earn pearls
+  function noteEgg() {
+    clearTimeout(eggNote);
+    eggNote = setTimeout(() => { eggNote = 0; renderEgg(); }, 2500);
+    renderEgg();
   }
 
   function renderMine(smooth) { renderStrip(smooth); renderHero(); renderEgg(); if (sub) renderSub(); }
@@ -342,7 +345,7 @@
         if (pet) { const n = document.createElement('span'); n.textContent = nameOf(sp.id, pet.stage); b.append(n); }
         b.setAttribute('aria-label', pet ? nameOf(sp.id, pet.stage) : 'Mystery pet');
         b.addEventListener('click', () => {
-          if (pet) { viewing = sp.id; peek = null; hintId = null; tab = 'mine'; msg(''); render(); $('pets-scroll').scrollTop = 0; return; }
+          if (pet) { viewing = sp.id; peek = null; hintId = null; tab = 'mine'; render(); $('pets-scroll').scrollTop = 0; return; }
           hintId = sp.id; renderCollection();
         });
         grid.append(b);
@@ -371,7 +374,7 @@
     $('grow-name').textContent = nameOf(viewing, shown) + ' · ' + kidStage(sp, shown);
     $('grow-rule').textContent = !p ? `Fully grown. This is its ${sp.top} form.`
       : p.ready ? `All ${p.runs} swims done. Evolve it for ${p.cost} pearls.`
-      : `Complete ${p.runs} swims through ${p.score} corals, then evolve it for ${p.cost} pearls. ${p.passes} of ${p.runs} swims done.`;
+      : `${goalText(p).replace(/ to evolve$/, '')}, then evolve it for ${p.cost} pearls. ${doneText(p)}.`;
     const line = $('pet-line');
     line.textContent = '';
     const last = sp.stages ? sp.stages - 1 : pet.stage + 1;
@@ -397,12 +400,14 @@
   function closeSub() { sub = null; peek = null; renderSub(); }
 
   function render() { renderTabs(); renderMine(); renderCollection(); renderButton(); setPearls(false); }
-  function msg(text) { $('pets-msg').textContent = text || ''; }
 
+  // The pet in the tank: a 180px canvas, centred in the 190px-high glass. What is drawn
+  // (the pet and its hat) fills 67% of it, about 30% bigger than before and well inside the glass.
+  const TANK = 180, TANK_FILL = 0.67;
   function animate(now) {
     const pet = s.owned[viewing], sp = species(viewing), t = now / 1000;
-    if (now < revealAt) C.renderTo($('pet-big'), sp, pet.stage, { size: 140, t, silhouette: true, shade: SHADE, mark: false, zoom: C.fitZoom(sp, pet.stage, { fill: 0.62 }) });
-    else C.renderTo($('pet-big'), sp, pet.stage, { size: 140, t, style: pet.style, zoom: C.fitZoom(sp, pet.stage, { style: pet.style, fill: 0.62 }) });
+    if (now < revealAt) C.renderTo($('pet-big'), sp, pet.stage, { size: TANK, t, silhouette: true, shade: SHADE, mark: false, zoom: C.fitZoom(sp, pet.stage, { fill: TANK_FILL }) });
+    else C.renderTo($('pet-big'), sp, pet.stage, { size: TANK, t, style: pet.style, zoom: C.fitZoom(sp, pet.stage, { style: pet.style, fill: TANK_FILL }) });
     if (sub === 'grow') {
       const st = peek === null ? pet.stage : peek, look = st === pet.stage ? pet.style : null; // a past form is shown plain
       C.renderTo($('grow-big'), sp, st, { size: 100, t, style: look, zoom: C.fitZoom(sp, st, { style: look, fill: 0.6 }) });
@@ -415,7 +420,7 @@
   let opened = false;
   function open(id) {
     if (!opened || (id != null && s.owned[id])) {
-      viewing = id != null && s.owned[id] ? id : s.selected; peek = null; hintId = null; sub = null; tab = 'mine'; msg('');
+      viewing = id != null && s.owned[id] ? id : s.selected; peek = null; hintId = null; sub = null; tab = 'mine';
       opened = true;
     }
     if (!s.owned[viewing]) viewing = s.selected;
@@ -433,10 +438,10 @@
   let eggNew = null; // the pet bought from the egg card, waiting on the egg screen (null: a first egg)
   function hatchFromCard() {
     const short = eggCost() - s.pearls;
-    if (short > 0) { msg('Play games to earn more pearls'); return; }
+    if (short > 0) { noteEgg(); return; }
     const id = hatch();
     if (id === null) return;
-    setPearls(true); renderButton(); msg('');
+    setPearls(true); renderButton();
     eggNew = id;
     resetEgg('A mystery egg!', 'Who is inside?', 'Say hello');
     document.body.classList.add('egg-open');
@@ -451,8 +456,6 @@
     $('pets-scroll').scrollTo({ top: 0, behavior: 'auto' });
     const big = $('pet-big');
     if (slow) { big.classList.remove('pop'); void big.offsetWidth; big.classList.add('pop'); }
-    const label = animalName(species(id));
-    msg(`You hatched ${nameOf(id, 0)}, ${/^[aeiou]/.test(label) ? 'an' : 'a'} ${label}`);
   }
 
   // ---------- evolution reveal ----------
@@ -627,27 +630,29 @@
   $('pets-btn').addEventListener('click', () => window.ReefMap.show('nursery')); // the pearl pill over the game
   $('pet-use').addEventListener('click', () => {
     s.selected = viewing; save(); renderMine(true); renderButton();
-    msg(`${nameOf(viewing, s.owned[viewing].stage)} is swimming with you now`);
     if (window.ReefMap) window.ReefMap.render();
   });
   $('pet-hatch').addEventListener('click', hatchFromCard);
   $('pet-evolve').addEventListener('click', () => {
     const p = progress(viewing);
     if (!p || !p.ready) return;
-    if (s.pearls < p.cost) { msg(`Play games to earn ${p.cost - s.pearls} more pearls`); return; }
+    if (s.pearls < p.cost) return; // the button already says how many more pearls it needs
     const id = viewing;
-    if (evolve(id)) { setPearls(true); msg(''); }
+    if (evolve(id)) { setPearls(true); }
   });
   $('evo-ok').addEventListener('click', () => { if (document.body.classList.contains('pets-open')) renderMine(); });
-  for (const b of document.querySelectorAll('#pets-seg button')) b.addEventListener('click', () => { tab = b.dataset.tab; msg(''); renderTabs(); $('pets-scroll').scrollTop = 0; });
+  for (const b of document.querySelectorAll('#pets-seg button')) b.addEventListener('click', () => { tab = b.dataset.tab; renderTabs(); $('pets-scroll').scrollTop = 0; });
   $('row-grow').addEventListener('click', () => openSub('grow'));
-  $('row-done').addEventListener('click', () => { tab = 'all'; hintId = null; msg(''); renderTabs(); renderCollection(); $('pets-scroll').scrollTop = 0; });
+  $('row-done').addEventListener('click', () => { tab = 'all'; hintId = null; renderTabs(); renderCollection(); $('pets-scroll').scrollTop = 0; });
   $('row-about').addEventListener('click', () => openSub('about'));
   $('sub-back').addEventListener('click', closeSub);
   // Dress up: switch to the Shop tab, dressing the pet you're looking at.
   $('row-dress').addEventListener('click', () => window.ReefMap.show('shop', { pet: viewing }));
   $('evo-ok').addEventListener('click', closeEvolution);
   for (const id of ['pets', 'evo']) $(id).addEventListener('pointerdown', (e) => e.stopPropagation());
+  // a hairline under the header and segmented control while content scrolls beneath them
+  const edge = () => $('pets-panel').classList.toggle('scrolled', $('pets-scroll').scrollTop > 0);
+  $('pets-scroll').addEventListener('scroll', edge, { passive: true });
 
   window.Pets = {
     current, currentOf, recordRun, evolve, showEvolution, rule, open, close, hatchFirst,

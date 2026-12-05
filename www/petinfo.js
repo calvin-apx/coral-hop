@@ -250,7 +250,7 @@ window.PetInfo = {
   },
   squat: {
     clue: "I am a little orange shrimp with white spots, and I wiggle my tail up in the air.",
-    home: "Sea anemones and corals on warm reefs around the world",
+    home: "Sea anemones and coral on warm reefs around the world",
     food: "Bits of food and slime from its anemone",
     facts: ["It dances by waving its raised tail up and down.", "It lives safely among an anemone's stinging arms."],
   },

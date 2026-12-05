@@ -10,7 +10,7 @@
  *
  * A fight is rated only when it is a real contest: two or more different
  * accounts (two tabs of one account don't count), and at least one beaten
- * player passed MIN_CORAL corals (the same rule as the win bonus), and every
+ * player passed MIN_CORAL coral (the same rule as the win bonus), and every
  * report is possible (nobody swam faster than the reef moves). Two accounts
  * rate at most PAIR_PER_DAY fights against each other a day.
  * Team fights are not rated yet. Computer rivals never count.
@@ -77,7 +77,7 @@
       const prev = players[i - 1];
       p.place = prev && !p.won && !prev.won && prev.d === p.d ? prev.place : i + 1;
     });
-    if (!players.slice(1).some((p) => p.s >= MIN_CORAL)) return { skip: 'no beaten player passed ' + MIN_CORAL + ' corals' };
+    if (!players.slice(1).some((p) => p.s >= MIN_CORAL)) return { skip: 'no beaten player passed ' + MIN_CORAL + ' coral' };
     return { players };
   }
 

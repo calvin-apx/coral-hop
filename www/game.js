@@ -525,11 +525,11 @@
       if (window.Lobby) window.Lobby.haptic('success');
       fights[mode]++;
       // Against real players, winning is enough for you, but at least one of them must
-      // have passed BONUS_MIN_SCORE corals: a second phone or tab crashed on purpose
+      // have passed BONUS_MIN_SCORE coral: a second phone or tab crashed on purpose
       // can't farm it. Against computer rivals your win must pass BONUS_MIN_SCORE.
       const vsPlayers = match.online && match.bots.some((b) => b.human);
-      if (vsPlayers && !match.bots.some((b) => b.human && b.score >= BONUS_MIN_SCORE)) res.note = 'The win bonus pays when a rival passes ' + BONUS_MIN_SCORE + ' corals';
-      else if (!vsPlayers && score < BONUS_MIN_SCORE) res.note = 'Pass ' + BONUS_MIN_SCORE + ' corals in a ' + (mode === 'duel' ? 'duel' : 'swim') + ' to earn the win bonus';
+      if (vsPlayers && !match.bots.some((b) => b.human && b.score >= BONUS_MIN_SCORE)) res.note = 'The win bonus pays when a rival passes ' + BONUS_MIN_SCORE + ' coral';
+      else if (!vsPlayers && score < BONUS_MIN_SCORE) res.note = 'Pass ' + BONUS_MIN_SCORE + ' coral in a ' + (mode === 'duel' ? 'duel' : 'swim') + ' to earn the win bonus';
       else if (paidToday() >= BONUS_PER_DAY) res.note = 'Daily win bonuses used up · back tomorrow';
       else {
         res.bonus = MODES[mode].bonus;
@@ -1141,7 +1141,7 @@
     plain('Tap to swim', cx, L.btnY + 1, pt(17), '#ffffff', 600);
     plain('Tap to swim up. Dodge the coral.', cx, L.howY, pt(14), NAVY, 400);
     const g = window.Pets.growth(), items = [];
-    if (g) items.push([g.ready ? 'Ready to evolve' : 'Growth ' + g.passes + ' of ' + g.runs, sproutIcon]);
+    if (g) items.push([g.ready ? 'Ready to evolve' : g.passes + ' of ' + g.runs + ' swims done', sproutIcon]); // the Nursery's words
     if (best > 0) items.push(['Best ' + best, navyTrophy]);
     const gap = pt(22);
     let x = cx - (items.reduce((a, [t, i]) => a + label(t, 0, 0, i, false), 0) + gap * (items.length - 1)) / 2;
@@ -1265,7 +1265,7 @@
     const res = match.result, b = match.bots[0], pet = window.Pets.current(), C = window.Creatures;
     $('dr-title').textContent = res.win ? 'You won' : res.draw ? "It's a tie" : b.name + ' won this one';
     // Online the last one swimming wins, so coral can be level: say what decided it.
-    // A win that paid no bonus says why (the rival passed too few corals, or the daily cap).
+    // A win that paid no bonus says why (the rival passed too few coral, or the daily cap).
     const level = match.online && !res.draw && score === b.score ? (res.win ? 'Same coral, you swam further' : 'Same coral, ' + b.name + ' swam further') : '';
     const why = [level, res.note].filter(Boolean).join('. ');
     $('dr-why').textContent = why;
@@ -1478,7 +1478,7 @@
           pearlIcon(cx - w / 2 - 5, py + ry);
           plain(str, cx + 6, py + ry, 14, INK, 600);
         } else if (kind === 'parts') plain(pearlParts(bonus).join('  ·  '), cx, py + ry, 12, MUTED, 500);
-        else if (kind === 'progress') plain(runResult.ready ? 'Ready to evolve! Open the Nursery' : runResult.text, cx, py + ry, 13, runResult.passed || runResult.ready ? GOOD : MUTED, runResult.ready ? 700 : 500);
+        else if (kind === 'progress') plain(runResult.ready ? 'Ready to evolve · open the Nursery' : runResult.text, cx, py + ry, 13, runResult.passed || runResult.ready ? GOOD : MUTED, runResult.ready ? 700 : 500);
         else plain(note, cx, py + ry, 12, MUTED, 500);
       }
       // the buttons appear once the card has landed and the fight is decided

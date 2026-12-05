@@ -16,7 +16,7 @@
 
   const SPOTS = [
     { go: 'solo', name: 'Sunny Reef', cta: 'Swim at Sunny Reef', face: '#ffd6e7', art:
-      // two branching corals, drawn like the reef in the game: a rounded trunk, arms that turn upward, round tips
+      // two branching coral, drawn like the reef in the game: a rounded trunk, arms that turn upward, round tips
       '<g fill="#ff7fa8"><rect x="-27" y="-24" width="12" height="42" rx="6"/><rect x="-37" y="-6" width="16" height="8" rx="4"/><rect x="-39" y="-22" width="8" height="22" rx="4"/>' +
       '<rect x="-19" y="-14" width="14" height="8" rx="4"/><rect x="-11" y="-30" width="8" height="22" rx="4"/></g>' +
       '<g fill="#ffc2d6"><circle cx="-21" cy="-25" r="6.5"/><circle cx="-35" cy="-23" r="5.5"/><circle cx="-7" cy="-31" r="5.5"/></g>' +
