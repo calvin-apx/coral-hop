@@ -183,6 +183,14 @@
     $('stat-best').textContent = best.toLocaleString('en-US');
     $('stat-wins').textContent = ((f.duel || 0) + (f.team || 0) + (f.death || 0)).toLocaleString('en-US');
     $('stat-pets').textContent = Object.keys(P.state.owned).length + ' of ' + C.SPECIES.length;
+    // Reef Rating: from online fights against real players (worked out by the server)
+    $('stat-rating').textContent = '–'; $('stat-rank').textContent = 'Reef rating';
+    if (window.Online && window.Online.myRating) window.Online.ready.then(() => window.Online.myRating()).then((rec) => {
+      if (!rec) return;
+      const k = window.JellyRating.rank(rec);
+      $('stat-rating').textContent = k.placing ? k.played + ' of ' + k.of : k.r.toLocaleString('en-US');
+      $('stat-rank').textContent = k.placing ? 'Placing fights' : k.name;
+    });
     const signedIn = !!(auth && auth.mode === 'user');
     $('prof-acct').classList.toggle('hidden', !signedIn);
     $('prof-signin').classList.toggle('hidden', signedIn);

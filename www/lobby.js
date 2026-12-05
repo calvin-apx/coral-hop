@@ -204,6 +204,7 @@
     else if (p.host) sub.textContent = 'Host';
     else if (p.ready) { sub.textContent = 'Ready'; sub.className = 'ready'; }
     g.append(b);
+    if (p.rank && !p.old) sub.textContent = sub.textContent ? sub.textContent + ' · ' + p.rank : p.rank; // Reef Rating
     if (sub.textContent) g.append(sub);
     row.append(av, g);
     // In a friend room the host can take anyone else out. Not in a public room: there

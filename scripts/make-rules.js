@@ -25,12 +25,20 @@ function rules() {
     rules: {
       '.read': false,
       '.write': false,
+      // Reef Rating: anyone signed in can read; only the server (worker.js) writes.
+      ratings: { '.read': 'auth != null', '.indexOn': ['r'] },
       open: { $mode: { '.read': 'auth != null', '.write': 'auth != null' } },
       rooms: {
         '.read': 'auth != null',
         '.indexOn': ['ts'],
         $room: {
           '.write': 'auth != null',
+          // Fight reports: each player writes only their own (computer rivals'
+          // ids start with "bot"). A .validate, so the room-wide .write can't skip it.
+          // Reef Rating (worker.js) trusts these, so nobody can report for someone else.
+          s: { $round: { $pid: { '.validate': "$pid.beginsWith(auth.uid + '-') || $pid.beginsWith('bot')" } } },
+          // A fight's line-up, written once at the start, read by the rating server.
+          fights: { $at: { '.validate': '!data.exists()' } },
           chat: {
             $msg: {
               '.validate': sender + ' && ((' + phrase + ') || (' + typed + '))',

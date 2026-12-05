@@ -285,6 +285,12 @@
       caption: mode === 'duel' ? 'Last one swimming wins.' : 'Up to ' + cap + ' players. Last one swimming wins.',
     };
   }
+  const ranks = {}; // seat id → "Seahorse 1,124" (kept for the session; ratings change after fights only)
+  function rankText(rec) {
+    if (!rec) return '';
+    const k = window.JellyRating.rank(rec);
+    return k.placing ? 'Placing' : k.name + ' ' + k.r.toLocaleString('en-US');
+  }
   function openLobby() {
     net = { phase: 'lobby' };
     const mine = room = {};
@@ -299,7 +305,18 @@
             mode = info.mode; saveFights(); match = newMatch(); renderFightMenu();
             window.Lobby.open(lobbyOpts(), mine.buttons, true);
           }
+          mine.info = info;
+          // Each player's rank, read from the saved ratings (only the server writes them).
+          const need = info.players.filter((p) => !(p.id in ranks)).map((p) => p.id);
+          for (const p of info.players) p.rank = ranks[p.id] || '';
           window.Lobby.room(info);
+          if (need.length && Online.ratingsOf) {
+            need.forEach((id) => { ranks[id] = ''; });
+            Online.ratingsOf(need).then((recs) => {
+              for (const id of need) ranks[id] = rankText(recs[id]);
+              if (inLobby() && mine.info && need.some((id) => ranks[id])) this.lobby(mine.info); // the latest line-up
+            });
+          }
         },
         chat(msg) { if (room === mine) window.Lobby.chat(msg); }, // kept even mid-fight, to read on coming back
         start(info) {
@@ -496,6 +513,12 @@
     }
     if (!res) return;
     match.over = true; match.result = res; match.endedAt = time;
+    // Reef Rating: fights against real players count. The server waits until
+    // everyone has finished, then answers with the new rating.
+    if (match.online && match.bots.some((b) => b.human) && Online.rate) {
+      const m = match;
+      Online.rate().then((v) => { m.rating = v; if (match === m && duelShown) { duelShown = false; showDuelResult(true); } });
+    }
     res.bonus = 0;
     if (res.win) {
       if (window.Celebrate) window.Celebrate.play(); // confetti for a fight win
@@ -1219,6 +1242,17 @@
     plain(String(n), cx, dy + 2, pt(52), ACCENT, 700);
   }
 
+  // Reef Rating after an online fight: "Seahorse 1,124 (+18)", or while placing
+  // "Placing 2 of 5 (+40)". Empty while the server hasn't answered, or if the
+  // fight didn't count.
+  function ratingText() {
+    const v = match && match.rating;
+    if (!v || !v.mine) return '';
+    const R = window.JellyRating, k = R.rank({ r: v.mine.to, n: v.mine.n }), dl = v.mine.to - v.mine.from;
+    const delta = '(' + (dl >= 0 ? '+' : '−') + Math.abs(dl) + ')';
+    return k.placing ? 'Placing ' + k.played + ' of ' + k.of + ' ' + delta : k.name + ' ' + k.r.toLocaleString('en-US') + ' ' + delta;
+  }
+
   // ---------- a duel's result card (index.html #duel-result) ----------
   // Both players side by side, what was won, and two ways on. The back arrow and
   // the pearl pill hide while it shows.
@@ -1251,6 +1285,9 @@
     $('dr-grow').style.display = runResult ? '' : 'none';
     const n = fights.duel || 0;
     $('dr-wins').textContent = n + (n === 1 ? ' win' : ' wins') + ' at Duel Rock';
+    const rt = ratingText();
+    $('dr-rating').textContent = rt;
+    $('dr-rating').style.display = rt ? '' : 'none';
     setTimeout(() => { if (duelShown) $('dr-again').focus({ preventScroll: true }); }, 0);
   }
   // Play again: a friend room goes back to the same room (the host starts the
@@ -1401,6 +1438,7 @@
         if (mode === 'team') { const t = teamTotals(); detail = 'Your team ' + t.us + '  ·  Rivals ' + t.them; }
         else if (mode === 'duel') detail = 'You ' + score + '  ·  ' + match.bots[0].name + ' ' + match.bots[0].score;
         else if (res) detail = 'Finished ' + ord(res.place) + ' of ' + res.of;
+        if (res && ratingText()) detail += '  ·  ' + ratingText();
         if (res) bonus = res.bonus;
         if (res && res.note) note = res.note;
       }

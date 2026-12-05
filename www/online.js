@@ -300,7 +300,11 @@
       }
     }
     be.update(room$(r.id), { ts: be.now() }); // a room in use is not tidied away as an old one
-    be.set(room$(r.id) + '/start', { at: be.now() + COUNTDOWN, seed: Math.floor(Math.random() * 2147483647), host: be.uid, roster });
+    const at = be.now() + COUNTDOWN;
+    // The line-up again, kept after the fight for the rating server (start is
+    // cleared between fights). Written once: nobody can change it afterwards.
+    be.set(room$(r.id) + '/fights/' + at, { mode: r.mode, host: be.uid, roster });
+    be.set(room$(r.id) + '/start', { at, seed: Math.floor(Math.random() * 2147483647), host: be.uid, roster });
     return true;
   }
 
@@ -386,6 +390,62 @@
   /** Publish states keyed by player id. */
   function send(states) { if (room && room.started && room.round) be.update(room$(room.id) + '/s/' + room.round, states); }
 
+  // ---------- Reef Rating (rating.js) ----------
+  // The server works ratings out (worker.js /api/rate); the game only asks and shows.
+  const API = /^https?:$/.test(location.protocol) && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)
+    ? '' : 'https://jelly-drift.jelly-drift.workers.dev'; // the app (capacitor://) and local tests ask the live server
+  const R = window.JellyRating;
+  const mineAcc = () => (be ? R.account(be.uid) : null);
+
+  /** Your saved rating record ({ r, n }) or null (not rated yet). */
+  function myRating() { return be ? be.get('ratings/' + mineAcc()).catch(() => null) : Promise.resolve(null); }
+  /** Rating records for seat ids: { id: { r, n } | null }. */
+  function ratingsOf(ids) {
+    if (!be) return Promise.resolve({});
+    return Promise.all(ids.map((id) => be.get('ratings/' + R.account(id)).catch(() => null))).then((v) => Object.fromEntries(ids.map((id, i) => [id, v[i]])));
+  }
+
+  // The same-browser stand-in has no server: work it out here, with the same rules.
+  function rateHere(roomId, at) {
+    return Promise.all([be.get(room$(roomId) + '/fights/' + at), be.get(room$(roomId) + '/s/' + at), be.get('rated/' + roomId + '_' + at)]).then(([fight, states, done]) => {
+      if (done) return done;
+      const st = R.standings(fight && Object.assign({ at }, fight), states || {}, be.now());
+      if (!st) return { pending: true };
+      if (st.skip) return { skip: st.skip };
+      const recs = {};
+      return Promise.all(st.players.map((p) => be.get('ratings/' + p.acc).then((v) => { recs[p.acc] = v || {}; }))).then(() => {
+        const ch = R.rate(st.players, recs), out = { at, changes: {} };
+        for (const p of st.players) {
+          out.changes[p.id] = { from: ch[p.acc].from, to: ch[p.acc].to, n: ch[p.acc].n, place: p.place };
+          be.set('ratings/' + p.acc, { r: ch[p.acc].to, n: ch[p.acc].n });
+        }
+        be.set('rated/' + roomId + '_' + at, out);
+        return out;
+      });
+    });
+  }
+
+  /**
+   * After an online fight: ask for the new ratings. Resolves with
+   * { mine: { from, to, n, place } } when rated, { skip: why } when the fight
+   * doesn't count, or null (no answer: offline, not set up, gave up waiting).
+   */
+  function rate() {
+    const r = room;
+    if (!be || !r || !r.id || !r.round) return Promise.resolve(null);
+    const id = r.id, at = r.round, uid = be.uid, local = /[?&]net=local\b/.test(location.search);
+    const ask = () => (local ? rateHere(id, at) : fetch(API + '/api/rate', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ room: id, at }),
+    }).then((res) => (res.ok || res.status === 202 ? res.json() : null)));
+    const tries = (n) => ask().then((v) => {
+      if (v && (v.pending || v.busy) && n > 0) return new Promise((ok) => setTimeout(ok, 3000)).then(() => tries(n - 1));
+      if (!v || v.pending || v.busy) return null;
+      if (v.skip) return { skip: v.skip };
+      return v.changes && v.changes[uid] ? { mine: v.changes[uid] } : { skip: 'not in this fight' };
+    });
+    return tries(30).catch(() => null);
+  }
+
   const ready = (async () => {
     try {
       if (/[?&]net=local\b/.test(location.search)) be = localBackend('u' + Math.random().toString(36).slice(2, 8));
@@ -405,5 +465,6 @@
     get inRoom() { return !!(room && room.mine); },
     PHRASES, TEXT_MAX: window.JellyChat.TEXT_MAX, get friendRoom() { return !!(room && room.code); },
     join, cancel, leave: cancel, backToLobby, setReady, say, sayText, send, start, kick,
+    rate, myRating, ratingsOf,
   };
 })();

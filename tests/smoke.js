@@ -365,6 +365,33 @@ function check(cond, what) { if (!cond) throw new Error(what); }
     return r.max + ' letters';
   });
 
+  await step('reef rating: fair fights only, Elo changes, ranks, server-only writes', async () => {
+    const R = require('../www/rating.js');
+    const fight = { at: 0, mode: 'duel', roster: [{ id: 'aaa-x1' }, { id: 'bbb-y2' }, { id: 'bot0', bot: true }] };
+    const ok = { 'aaa-x1': { d: 3000, s: 9, a: 0, w: 1, t: 20000 }, 'bbb-y2': { d: 2900, s: 8, a: 0, t: 19000 } };
+    const st = R.standings(fight, ok, 60000);
+    check(st.players && st.players[0].acc === 'aaa' && st.players[0].place === 1 && st.players.length === 2, 'winner first, computer rivals left out: ' + JSON.stringify(st));
+    const ch = R.rate(st.players, {});
+    check(ch.aaa.to === 1032 && ch.bbb.to === 968, 'a new player beating a new player while placing: +32/−32: ' + JSON.stringify(ch));
+    const later = R.rate(st.players, { aaa: { r: 1000, n: 9 }, bbb: { r: 1200, n: 9 } });
+    check(later.aaa.to - 1000 > 16 && later.bbb.to - 1200 > -32, 'beating a stronger player gains more than 16: ' + JSON.stringify(later));
+    check(R.standings(fight, { 'aaa-x1': ok['aaa-x1'], 'bbb-y2': { d: 600, s: 0, a: 0, t: 6000 } }, 60000).skip, 'no rating when the loser passed under 5 corals');
+    check(R.standings({ at: 0, roster: [{ id: 'aaa-x1' }, { id: 'aaa-x2' }] }, { 'aaa-x1': ok['aaa-x1'], 'aaa-x2': { d: 2000, s: 6, t: 20000 } }, 60000).skip, 'no rating for one account in two tabs');
+    check(R.standings(fight, { 'aaa-x1': { d: 90000, s: 9, w: 1, t: 20000 }, 'bbb-y2': ok['bbb-y2'] }, 60000).skip, 'no rating for an impossible distance');
+    check(R.standings(fight, { 'aaa-x1': { d: 1000, s: 2, a: 1, t: 59000 }, 'bbb-y2': ok['bbb-y2'] }, 60000) === null, 'waits while someone still swims');
+    check(R.rank({ r: 1130, n: 9 }).name === 'Seahorse' && R.rank({ r: 1000, n: 2 }).placing, 'ranks by rating, Placing for the first 5 fights');
+    const rules = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'database.rules.json'), 'utf8')).rules;
+    check(rules.ratings && !rules.ratings['.write'] && /auth.uid/.test(JSON.stringify(rules.rooms.$room.s)), 'ratings are read-only to players; each player writes only their own fight reports');
+    const r = await run(`
+      Lobby.open({ title: '1 vs 1' }, {}); Lobby.room({ code: 'ABCD', cap: 2, host: true, players: [
+        { id: 'a', name: 'Me', pet: { id: 0, stage: 0 }, me: true, host: true, rank: 'Seahorse 1,130' },
+        { id: 'b', name: 'Pal', pet: { id: 1, stage: 0 }, rank: 'Placing' }] });
+      const t = [...document.querySelectorAll('#lobby-players .lb-seat small')].map((e) => e.textContent);
+      Lobby.close(); return t;`);
+    check(r[0] === 'You · Host · Seahorse 1,130' && r[1] === 'Placing', 'the lobby shows ranks: ' + JSON.stringify(r));
+    return ch.aaa.to + ' / ' + ch.bbb.to;
+  });
+
   await step('online (local stand-in): friend room, typing, duel, result card, play again', async () => {
     await run(`localStorage.removeItem('jd_localnet'); localStorage.jd_mode = 'duel';`);
     await go(base + '/__two.html');
