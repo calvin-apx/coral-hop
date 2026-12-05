@@ -958,7 +958,7 @@
   // Only the drawing grows: hit areas and physics are the same.
   function fightScale(sp, stage, style) {
     if (mode !== 'duel') return FIGHT_SCALE;
-    return window.Creatures.fitZoom(sp, stage, { fill: 0.5, style }) * pt(64) / 46;
+    return window.Creatures.swimZoom(sp, stage, { style }) * pt(64) / 46;
   }
   // A white capsule with a name in it, centred on x, y (12pt navy).
   function nameTag(str, x, y, bg, color) {
@@ -1010,7 +1010,7 @@
   // drawing grows: the hit area (JELLY_R) and the physics are the same as before.
   function runScale() {
     const pet = window.Pets.current();
-    return window.Creatures.fitZoom(pet.sp, pet.stage, { fill: 0.5, style: pet.style }) * pt(64) / 46;
+    return window.Creatures.swimZoom(pet.sp, pet.stage, { style: pet.style }) * pt(64) / 46;
   }
   function drawJelly() {
     const dead = state === DEAD && !won;

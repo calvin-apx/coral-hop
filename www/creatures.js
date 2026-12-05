@@ -3585,13 +3585,14 @@
     f.setTransform(FIT_K, 0, 0, FIT_K, S / 2, S / 2);
     draw(f, sp, stage, opts.t || 0, { style: opts.style });
     const d = f.getImageData(0, 0, S, S).data;
-    let x0 = S, y0 = S, x1 = -1, y1 = -1;
+    let x0 = S, y0 = S, x1 = -1, y1 = -1, ink = 0;
     for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-      if (d[(y * S + x) * 4 + 3] > 24) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      if (d[(y * S + x) * 4 + 3] > 24) { ink++; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
     }
-    return x1 < 0 ? null : { x0, y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+    return x1 < 0 ? null : { x0, y0, w: x1 - x0 + 1, h: y1 - y0 + 1, ink };
   }
   /** How much to zoom a pet so what is drawn fills `fill` of its 92-unit box (for renderTo's zoom). */
+  const SWIM_INK = 4000; // how much ink (pixels in the measuring canvas) every pet covers in a swim: about a typical fish
   const zoomCache = new Map();
   function fitZoom(sp, stage, opts) {
     opts = opts || {};
@@ -3600,6 +3601,24 @@
     const b = measure(sp, stage, opts);
     const z = b ? Math.min(2.4, (92 * (opts.fill || 0.8)) / (Math.max(b.w, b.h) / FIT_K)) : 1;
     zoomCache.set(key, z);
+    return z;
+  }
+  /** How much to zoom a pet in a swim so every pet looks about as big as the others: sized by
+   *  how much of it is drawn (its ink), not by its longest side, so a round jelly is not drawn
+   *  much bigger than a long thin fish. Never longer than `max` of the 92-unit box. */
+  const swimCache = new Map();
+  function swimZoom(sp, stage, opts) {
+    opts = opts || {};
+    const key = sp.id + ':' + stage + ':' + JSON.stringify(opts.style || {});
+    if (swimCache.has(key)) return swimCache.get(key);
+    const b = measure(sp, stage, opts);
+    let z = 1;
+    if (b) {
+      const fit = (92 * 0.5) / (Math.max(b.w, b.h) / FIT_K); // the old size: longest side fitted to half the box
+      z = Math.sqrt(SWIM_INK / b.ink); // the same ink as every other pet
+      z = Math.min(z, fit * 1.12, 2.4); // a thin pet grows a little at most, so it never gets too long
+    }
+    swimCache.set(key, z);
     return z;
   }
   function fitInto(c, px, sp, stage, opts) {
@@ -3682,5 +3701,5 @@
     const st = sp.stages ? Math.min(stage, sp.stages - 1) : stage, name = form(sp, stage).name;
     return sp.stages && st === sp.stages - 1 && st > 0 && name === sp.top + ' ' + sp.names[st - 1] ? sp.names[st - 1] : name;
   }
-  window.Creatures = { SPECIES, OLD_TYPES, RETIRED, form, shortName, draw, renderTo, previewTo, fitZoom, hat, eyewear }; // hat and eyewear: the Style Shop draws item-only thumbnails
+  window.Creatures = { SPECIES, OLD_TYPES, RETIRED, form, shortName, draw, renderTo, previewTo, fitZoom, swimZoom, _measure: measure, hat, eyewear }; // hat and eyewear: the Style Shop draws item-only thumbnails
 })();
