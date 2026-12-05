@@ -1,9 +1,8 @@
 /* Jelly Drift — the Style Shop: players design the pet they swim with.
  *
  * Colour and pattern are free. Hats and eyewear can be tried on for free, then
- * cost pearls once and belong to the player. Every pet is offered its own
- * selection from the catalogue (5 hats and 3 eyewear); an item the player owns
- * can be worn by any pet whose selection includes it. A pet's look is saved
+ * cost pearls once and belong to the player. Every pet is offered the whole
+ * catalogue, so an item the player owns can be worn by any pet. A pet's look is saved
  * with it (owned[id].style) and is purely cosmetic.
  *
  * Two outfits are in play on this screen:
@@ -30,18 +29,12 @@
     ['monocle', 'Monocle', 40], ['patch', 'Eye patch', 24], ['goggles', 'Goggles', 36],
     ['snorkel', 'Snorkel mask', 40], ['3d', '3D glasses', 30], ['cateye', 'Cat-eye glasses', 36]];
   const KEYS = ['hat', 'eyes'];
-  // What one pet is offered: `count` items picked by its id (always the same
-  // for that pet, different from its neighbours), plus whatever it wears now.
-  function offer(all, petId, count, stride, hop, worn) {
-    const out = [];
-    for (let j = 0; j < count; j++) out.push(all[(petId * stride + j * hop) % all.length]);
-    const mine = worn && all.find((it) => it[0] === worn);
-    if (mine && !out.includes(mine)) out.unshift(mine);
-    return out;
-  }
-  const hatsFor = (id, worn) => [[null, 'No hat', 0]].concat(offer(ALL_HATS, id, 5, 5, [3, 5, 1][Math.floor(id / ALL_HATS.length)] || 3, worn)); // the changing step keeps all 30 selections different
-  const eyesFor = (id, worn) => [[null, 'No eyewear', 0]].concat(offer(ALL_EYES, id, 3, 2, 3, worn));
-  const listFor = (key) => (key === 'hat' ? hatsFor : eyesFor)(petId(), look()[key]);
+  // Every pet is offered the whole catalogue (the owner's choice, 2026-12-06): before,
+  // each pet saw only 5 hats and 3 eyewear, so most items, bought ones included,
+  // could not be worn by most pets.
+  const hatsFor = () => [[null, 'No hat', 0]].concat(ALL_HATS);
+  const eyesFor = () => [[null, 'No eyewear', 0]].concat(ALL_EYES);
+  const listFor = (key) => (key === 'hat' ? hatsFor : eyesFor)();
 
   // Tile captions: a check for Wearing, a lock for Need N more, a pearl before a price.
   const svg = (d) => '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">' + d + '</svg>';
