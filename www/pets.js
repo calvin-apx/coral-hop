@@ -101,6 +101,14 @@
     out.selected = selected != null && owned[selected] ? selected : ids[0];
     return out;
   }
+  // Hats swapped out of the Style Shop (2026-12-06): whoever bought or wears one gets the hat that replaced it.
+  function renameHats(sv) {
+    const R = C.HAT_RENAMED || {};
+    let changed = false;
+    for (const [o, n] of Object.entries(R)) if (sv.items && sv.items[o]) { sv.items[n] = sv.items[o]; delete sv.items[o]; changed = true; }
+    for (const pet of Object.values(sv.owned)) if (pet && pet.style && R[pet.style.hat]) { pet.style.hat = R[pet.style.hat]; changed = true; }
+    return changed;
+  }
   function load() {
     let raw = null;
     try { raw = localStorage.getItem(KEY); s = JSON.parse(raw || 'null'); } catch (e) { s = null; }
@@ -118,6 +126,7 @@
       if (moved) { s = moved; save(); }
       else { const kept = fresh(); kept.pearls = s.pearls || 0; if (s.items) kept.items = s.items; if (s.milestones) kept.milestones = s.milestones; s = kept; needsFirstEgg = true; return; }
     }
+    if (s && s.owned && renameHats(s)) save();
     // No save yet: a stand-in is used until the player hatches their first egg.
     if (!s || !s.owned || !s.owned[s.selected]) { s = fresh(); needsFirstEgg = true; }
   }

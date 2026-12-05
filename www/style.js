@@ -20,10 +20,11 @@
   const HUES = [0, 28, 50, 90, 140, 175, 200, 230, 265, 300, 330];
   const PATTERNS = [[null, 'Original'], ['none', 'Plain'], ['spots', 'Spots'], ['stripes', 'Stripes'], ['star', 'Stars'], ['bands', 'Bands']];
   // The whole catalogue: [id, name, price in pearls].
-  const ALL_HATS = [['bow', 'Bow', 20], ['flower', 'Flower', 20], ['cap', 'Cap', 30], ['party', 'Party hat', 30], ['tophat', 'Top hat', 50],
+  // Swapped 2026-12-06: shark hood for the flower, diving helmet for the pearl tiara and propeller cap for the coral antlers (owners keep theirs: see Pets), plus the new jelly cap.
+  const ALL_HATS = [['bow', 'Bow', 20], ['shark', 'Shark hood', 30], ['cap', 'Cap', 30], ['party', 'Party hat', 30], ['tophat', 'Top hat', 50],
     ['beanie', 'Beanie', 24], ['pirate', 'Pirate hat', 40], ['chef', 'Chef hat', 30], ['headphones', 'Headphones', 40], ['sailor', 'Sailor cap', 24],
     ['wizard', 'Wizard hat', 50], ['cowboy', 'Cowboy hat', 36], ['viking', 'Viking helmet', 44], ['straw', 'Straw hat', 24],
-    ['starfish', 'Starfish clip', 24], ['shell', 'Shell crown', 36], ['tiara', 'Pearl tiara', 44], ['coral', 'Coral antlers', 30]]; // the last four: sea things, made for the reef
+    ['starfish', 'Starfish clip', 24], ['shell', 'Shell crown', 36], ['diver', 'Diving helmet', 44], ['propeller', 'Propeller cap', 30], ['jellycap', 'Jelly cap', 36]];
   const ALL_EYES = [['round', 'Glasses', 30], ['shades', 'Shades', 40], ['star', 'Star shades', 50], ['heart', 'Heart shades', 36],
     ['monocle', 'Monocle', 40], ['patch', 'Eye patch', 24], ['goggles', 'Goggles', 36]];
   const KEYS = ['hat', 'eyes'];

@@ -502,7 +502,11 @@
     if (st.hat) { out.crest = null; out.crest2 = null; }
     return out;
   }
+  // Hats that were swapped out (2026-12-06) draw as the hat that replaced them, e.g. for an online rival on an older build.
+  const HAT_RENAMED = { flower: 'shark', tiara: 'diver', coral: 'propeller' };
+  let hatTime = 1; // the clock for hats that move (the propeller, the bubble, the jelly's tentacles); draw() sets it
   function hat(ctx, kind, x, y, sc, rot) {
+    kind = HAT_RENAMED[kind] || kind;
     ctx.save();
     ctx.translate(x, y); if (rot) ctx.rotate(rot); ctx.scale(sc || 1, sc || 1);
     ctx.lineJoin = 'round';
@@ -512,13 +516,6 @@
         ctx.beginPath(); ctx.moveTo(0, -3); ctx.lineTo(s * 11, -10); ctx.lineTo(s * 11, 3); ctx.closePath(); ctx.fill(); ctx.stroke();
       }
       ctx.fillStyle = '#c93677'; ctx.beginPath(); ctx.arc(0, -3, 3, 0, TAU); ctx.fill();
-    } else if (kind === 'flower') {
-      ctx.fillStyle = '#ff8fc8'; // pink petals: a white flower vanished on white tiles and pale pets
-      for (let i = 0; i < 5; i++) {
-        const a = -Math.PI / 2 + (i * TAU) / 5;
-        ctx.beginPath(); ctx.arc(4 + Math.cos(a) * 5, -5 + Math.sin(a) * 5, 4, 0, TAU); ctx.fill();
-      }
-      ctx.fillStyle = '#ffd95e'; ctx.beginPath(); ctx.arc(4, -5, 3, 0, TAU); ctx.fill();
     } else if (kind === 'cap') {
       ctx.fillStyle = '#2f7fd6'; ctx.beginPath(); ctx.ellipse(9, -1, 9, 2.6, 0, 0, TAU); ctx.fill();
       ctx.fillStyle = '#4aa3ff'; ctx.beginPath(); ctx.arc(0, 0, 10, Math.PI, 0); ctx.closePath(); ctx.fill();
@@ -601,23 +598,47 @@
       ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 1.1;
       for (let i = 1; i < 6; i++) { const a = Math.PI + 0.2 + (i * (Math.PI - 0.4)) / 6; ctx.beginPath(); ctx.moveTo(0, -1); ctx.lineTo(Math.cos(a) * 11, -2 + Math.sin(a) * 12); ctx.stroke(); }
       ctx.fillStyle = '#d9735a'; ctx.beginPath(); ctx.rect(-4.5, -1.5, 9, 3); ctx.fill();
-    } else if (kind === 'tiara') { // a gold band set with pearls
-      ctx.strokeStyle = '#e0a82e'; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.arc(0, 9, 12, Math.PI * 1.22, Math.PI * 1.78); ctx.stroke();
-      const P = [[-8, -2, 2.2], [-4.4, -4.6, 2.6], [0, -7, 3.6], [4.4, -4.6, 2.6], [8, -2, 2.2]];
-      for (const [x, y, r] of P) {
-        ctx.fillStyle = '#d9cfee'; ctx.beginPath(); ctx.arc(x, y, r + 0.7, 0, TAU); ctx.fill();
-        ctx.fillStyle = '#fffaf0'; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
-        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x - r * 0.35, y - r * 0.35, r * 0.35, 0, TAU); ctx.fill();
+    } else if (kind === 'shark') { // a shark hood: a blue beanie with a fin on top and white teeth round the brim
+      ctx.fillStyle = '#5b8fd9';
+      ctx.beginPath(); ctx.moveTo(-3, -9.4); ctx.quadraticCurveTo(-2, -16, 4.5, -19); ctx.quadraticCurveTo(2.6, -13, 4.6, -8.6); ctx.closePath(); ctx.fill(); // the fin
+      ctx.fillStyle = '#6fa3ee'; ctx.beginPath(); ctx.arc(0, 0.5, 11, Math.PI, 0); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#e2536e'; ctx.beginPath(); ctx.rect(-11, -3.4, 22, 3.9); ctx.fill(); // the open mouth round the brim
+      ctx.fillStyle = '#ffffff'; // a row of white teeth, pointing down
+      for (let i = 0; i < 6; i++) { const x = -9.2 + i * 3.68; ctx.beginPath(); ctx.moveTo(x - 1.6, -3.4); ctx.lineTo(x + 1.6, -3.4); ctx.lineTo(x, -0.6); ctx.closePath(); ctx.fill(); }
+      ctx.fillStyle = '#4a78bd'; for (const x of [5, 7.2]) { ctx.beginPath(); ctx.rect(x, -8.4, 0.9, 3.6); ctx.fill(); } // gills
+    } else if (kind === 'propeller') { // a kid's cap in four colours with a propeller that spins
+      const Q = ['#ff6b6b', '#ffd95e', '#4aa3ff', '#5fd08a'];
+      for (let i = 0; i < 4; i++) { ctx.fillStyle = Q[i]; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 10, Math.PI + (i * Math.PI) / 4, Math.PI + ((i + 1) * Math.PI) / 4); ctx.closePath(); ctx.fill(); }
+      ctx.fillStyle = '#2f7fd6'; ctx.beginPath(); ctx.ellipse(8, -0.6, 7, 2.2, 0, 0, TAU); ctx.fill(); // a short peak
+      ctx.fillStyle = '#8a8fa6'; ctx.beginPath(); ctx.rect(-0.7, -14, 1.4, 4.4); ctx.fill();
+      const c = Math.cos(hatTime * 14), w = Math.sign(c || 1) * (2.5 + Math.abs(c) * 5); // the blades, turning (never quite edge-on)
+      ctx.fillStyle = '#ff5fa2'; ctx.beginPath(); ctx.ellipse(w / 2, -14, Math.abs(w / 2) + 0.4, 1.4, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#c93677'; ctx.beginPath(); ctx.ellipse(-w / 2, -14, Math.abs(w / 2) + 0.4, 1.4, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#ffd95e'; ctx.beginPath(); ctx.arc(0, -14, 1.5, 0, TAU); ctx.fill();
+    } else if (kind === 'diver') { // the top of an old brass diving helmet, with a porthole and a rising bubble
+      ctx.fillStyle = '#b97d22'; ctx.beginPath(); ctx.rect(-11.5, -3, 23, 3.4); ctx.fill(); // the collar
+      ctx.fillStyle = '#e8ae3e'; ctx.beginPath(); ctx.arc(0, -2.6, 10, Math.PI, 0); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#b97d22'; ctx.beginPath(); ctx.arc(0, -7, 4.6, 0, TAU); ctx.fill(); // the porthole
+      ctx.fillStyle = '#bfe8ff'; ctx.beginPath(); ctx.arc(0, -7, 3.4, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(-1.1, -8.1, 1, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#ffe3a1'; for (const x of [-8, -4, 4, 8]) { ctx.beginPath(); ctx.arc(x, -1.3, 0.8, 0, TAU); ctx.fill(); } // rivets
+      const b = (hatTime * 0.6) % 1; // a bubble floating up from the top
+      ctx.strokeStyle = 'rgba(255,255,255,' + (0.9 - b * 0.7) + ')'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(3 + Math.sin(b * 6) * 1, -14 - b * 7, 1.6 + b * 0.8, 0, TAU); ctx.stroke();
+    } else if (kind === 'jellycap') { // a tiny pink jellyfish sitting on the head
+      ctx.strokeStyle = '#ffb3d1'; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
+      for (const x of [-8.5, -5, 5, 8.5]) { // short wiggly tentacles over the brim, at the sides only
+        ctx.beginPath(); ctx.moveTo(x, -1);
+        for (let k = 1; k <= 4; k++) ctx.lineTo(x + Math.sin(hatTime * 3 + x + k) * 0.9, -1 + k * 1.4);
+        ctx.stroke();
       }
-    } else if (kind === 'coral') { // two little branches of pink coral, like antlers
-      ctx.strokeStyle = '#ff6fae'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-      for (const s of [-1, 1]) {
-        ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(s * 3, 0); ctx.quadraticCurveTo(s * 5, -8, s * 9, -15); ctx.stroke();
-        ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(s * 5.4, -7); ctx.quadraticCurveTo(s * 10, -8, s * 12.5, -11); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(s * 7.4, -11.5); ctx.lineTo(s * 5.5, -16); ctx.stroke();
-        ctx.fillStyle = '#ffb3d6'; for (const [x, y] of [[9, -15], [12.5, -11], [5.5, -16]]) { ctx.beginPath(); ctx.arc(s * x, y, 1.8, 0, TAU); ctx.fill(); }
-      }
+      ctx.fillStyle = '#ff9cc6'; ctx.beginPath(); ctx.moveTo(10, -1);
+      ctx.bezierCurveTo(10.4, -16, -10.4, -16, -10, -1);
+      for (let i = 0; i < 4; i++) { const x1 = -10 + ((i + 1) * 20) / 4; ctx.quadraticCurveTo(x1 - 2.5, 1.6, x1, -1); }
+      ctx.fill();
+      ctx.fillStyle = '#ffc4dc'; ctx.beginPath(); ctx.ellipse(-4, -9, 2.4, 1.5, -0.5, 0, TAU); ctx.fill(); // a soft highlight
+      ctx.fillStyle = '#2b2440'; for (const x of [-2.6, 2.6]) { ctx.beginPath(); ctx.arc(x, -5.5, 1.1, 0, TAU); ctx.fill(); } // its own little face
+      ctx.strokeStyle = '#2b2440'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.arc(0, -4.6, 1, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
     }
     ctx.restore();
   }
@@ -3500,6 +3521,7 @@
   /** Draw a pet centred on the current origin. o: { squash, tilt, dead, scale, style } */
   function draw(ctx, sp, stage, t, o) {
     o = o || {};
+    hatTime = t || 0;
     const st = o.style || null;
     const f = styled(form(sp, stage), st), P = palette(f);
     const size = (f.flat ? 1 : 1 + Math.min(stage, 2) * 0.09) * (o.scale || 1); // staged pets grow in their own drawings
@@ -3684,5 +3706,5 @@
     const st = sp.stages ? Math.min(stage, sp.stages - 1) : stage, name = form(sp, stage).name;
     return sp.stages && st === sp.stages - 1 && st > 0 && name === sp.top + ' ' + sp.names[st - 1] ? sp.names[st - 1] : name;
   }
-  window.Creatures = { SPECIES, OLD_TYPES, RETIRED, form, shortName, draw, renderTo, previewTo, fitZoom, swimZoom, _measure: measure, hat, eyewear }; // hat and eyewear: the Style Shop draws item-only thumbnails
+  window.Creatures = { SPECIES, OLD_TYPES, RETIRED, form, shortName, draw, renderTo, previewTo, fitZoom, swimZoom, _measure: measure, hat, eyewear, HAT_RENAMED }; // hat and eyewear: the Style Shop draws item-only thumbnails
 })();
