@@ -131,9 +131,9 @@
   // now; each bot below is the seam where a real player's inputs will plug in.
   const MODES = {
     solo: { label: 'Solo swim', blurb: 'a reef adventure' },
-    duel: { label: '1 vs 1', blurb: '1 vs 1 · last pet swimming wins', online: '1 vs 1 · highest score wins', rivals: 1, allies: 0, bonus: 1 },
+    duel: { label: '1 vs 1', blurb: '1 vs 1 · last pet swimming wins', online: '1 vs 1 · last one swimming wins', rivals: 1, allies: 0, bonus: 1 },
     team: { label: 'Team fight', blurb: 'Team fight · 3 vs 3 · best total wins', rivals: 3, allies: 2, bonus: 2 },
-    death: { label: 'Survival', blurb: 'Survival · 8 pets · 1 survivor', online: 'Survival · up to 8 · highest score wins', rivals: 7, allies: 0, bonus: 3 },
+    death: { label: 'Survival', blurb: 'Survival · 8 pets · 1 survivor', online: 'Survival · up to 8 · last one swimming wins', rivals: 7, allies: 0, bonus: 3 },
   };
   const BOT_NAMES = ['Mako', 'Rin', 'Tide', 'Juno', 'Kai', 'Nori', 'Sol', 'Reef', 'Ola', 'Zed', 'Miso', 'Bex', 'Tavi', 'Lumi', 'Oki', 'Dune'];
   const FIGHT_SCALE = 1;
@@ -1195,15 +1195,13 @@
     window.Creatures.draw(ctx, sp, stage, time, { scale: window.Creatures.fitZoom(sp, stage, { fill: 0.5, style }) * r * 1.7 / 46, style });
     ctx.restore();
   }
-  // In a duel: the pause button on the left and one white capsule beside it, like a
-  // solo swim's. You on the left, a grey "vs", your rival on the right. Its size is
+  // In a duel: one white capsule at the top, like a solo swim's. You on the left, a grey "vs", your rival on the right. Its size is
   // fixed, so nothing moves as scores grow. Both sit a little below the top safe area.
   const DUEL_TOP = () => (Math.max(safeTop, 12) + 14) / view.k;
   function drawDuelRun() {
     const b = match.bots[0], pet = window.Pets.current();
-    const left = pt(16 + 36 + 10), right = W - pt(16); // clear of the pause button
+    const left = pt(16), right = W - pt(16);
     const w = Math.min(pt(320), right - left), h = pt(56), x = left + (right - left - w) / 2, y = DUEL_TOP(), cy = y + h / 2;
-    placePause(true, pt(16 + 18), cy);
     ctx.fillStyle = 'rgba(255,255,255,0.9)'; roundRect(x, y, w, h, pt(18)); ctx.fill();
     const r = pt(18), out = !b.alive || b.gone;
     avatar(pet.sp, pet.stage, pet.style, x + pt(10) + r, cy, r);
@@ -1304,29 +1302,10 @@
     reset(); begin();
   }
 
-  // ---------- a duel's pause button (index.html #duel-pause) ----------
-  // Online the duel can't stop for one player, so the card only offers to leave;
-  // against a computer rival on this phone it really pauses.
-  let paused = false, lastPause = '';
-  function placePause(show, x, y) {
-    const key = show ? Math.round(x) + ',' + Math.round(y) : '';
-    if (key === lastPause) return;
-    lastPause = key;
-    document.body.classList.toggle('duel-on', !!show);
-    if (!show) { closeDuelMenu(); return; }
-    const btn = $('duel-pause');
-    btn.style.left = (view.x + x * view.k - 22) + 'px';
-    btn.style.top = (view.y + y * view.k - 22) + 'px';
-  }
-  function openDuelMenu() {
-    if (state !== PLAY || !match) return;
-    paused = !match.online;
-    $('dm-leave').textContent = 'Leave duel';
-    $('dm-title').textContent = match.online ? 'Leave the duel?' : 'Paused';
-    $('dm-text').textContent = match.online ? 'The duel keeps going while this is open.' : '';
-    document.body.classList.add('duel-menu');
-    $('dm-keep').focus({ preventScroll: true });
-  }
+  // ---------- the pause card (index.html #duel-menu) ----------
+  // There is no pause button (the owner took it out of duels); the card only
+  // shows when the app goes to the background mid-swim.
+  let paused = false;
   // The app went to the background mid-swim: pause it (solo and computer fights),
   // with the same card, so coming back never drops you in mid-air.
   function pauseForBackground() {
@@ -1359,7 +1338,7 @@
   function drawHUD() {
     const cx = W / 2;
     if (state !== DEAD) { placeActions(false); showDuelResult(false); }
-    if (!(state === PLAY && mode === 'duel' && match && !intro)) placePause(false);
+    if (state !== PLAY) closeDuelMenu();
     if (state === PLAY && intro) {
       // nothing over the water while the pet takes its place
     } else if (state === PLAY && !match) {
@@ -1542,9 +1521,6 @@
   $('res-map').addEventListener('click', () => { if (resultReady()) { reset(); window.ReefMap.open(); } });
   $('dr-again').addEventListener('click', () => { if (resultReady() && duelShown) { audio(); playAgain(); } });
   $('dr-map').addEventListener('click', () => { if (resultReady() && duelShown) { reset(); window.ReefMap.open(); } });
-  // the pause button's taps never reach the game as a swim tap
-  $('duel-pause').addEventListener('pointerdown', (e) => e.stopPropagation());
-  $('duel-pause').addEventListener('click', openDuelMenu);
   $('dm-keep').addEventListener('click', closeDuelMenu);
   $('dm-leave').addEventListener('click', () => {
     const solo = !match && state === PLAY;

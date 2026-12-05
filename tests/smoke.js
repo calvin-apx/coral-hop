@@ -299,22 +299,22 @@ function check(cond, what) { if (!cond) throw new Error(what); }
     return r.title;
   });
 
-  await step('duel pause: the button is no swim tap, and pauses a computer duel', async () => {
+  await step('duel: no pause button; going to the background pauses a computer duel', async () => {
     const r = await run(`const J = __jelly; J.setMode('duel'); J.press();
-      await __until(() => J.state === 1 && document.body.classList.contains('duel-on'));
-      const btn = document.getElementById('duel-pause'), box = btn.getBoundingClientRect();
-      const vy = J.jelly.vy;
-      btn.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); btn.click();
-      const tapped = J.jelly.vy < vy - 50;
+      await __until(() => J.state === 1);
+      const button = !!document.getElementById('duel-pause');
+      Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+      delete document.visibilityState;
       const open = document.body.classList.contains('duel-menu');
-      const s0 = J.score, y0 = J.jelly.y; await new Promise((ok) => setTimeout(ok, 400));
+      const y0 = J.jelly.y; await new Promise((ok) => setTimeout(ok, 400));
       const frozen = J.jelly.y === y0;
       document.getElementById('dm-keep').click();
       await new Promise((ok) => setTimeout(ok, 200));
       const moving = J.jelly.y !== y0;
-      return { size: [Math.round(box.width), Math.round(box.height), Math.round(box.left)], tapped, open, frozen, moving, menu: document.body.classList.contains('duel-menu') };`);
-    check(r.size[0] === 44 && r.size[1] === 44 && r.size[2] < 40, 'a 44pt tap area at the top left: ' + r.size);
-    check(r.open && !r.tapped, 'the pause button opens its card and is not a swim tap');
+      return { button, open, frozen, moving, menu: document.body.classList.contains('duel-menu') };`);
+    check(!r.button, 'a duel has no pause button');
+    check(r.open, 'going to the background opens the pause card');
     check(r.frozen && r.moving && !r.menu, 'a computer duel pauses, and Keep playing goes on');
   });
 
