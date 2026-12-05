@@ -518,6 +518,14 @@
     $('egg-stage').classList.add('hidden'); $('egg-stage').classList.remove('playing');
     $('egg-shell').classList.remove('hidden');
   }
+  function loadEggVideo() { // loaded once; later eggs reuse it
+    const idle = $('egg-idle');
+    if (idle.getAttribute('src')) return;
+    idle.addEventListener('error', eggFallback);
+    $('egg-burst').addEventListener('error', eggFallback);
+    idle.src = 'video/egg-idle.mp4';
+    $('egg-burst').src = 'video/egg-hatch.mp4';
+  }
   function startEggVideo() {
     const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
     const idle = $('egg-idle');
@@ -525,12 +533,7 @@
     eggVideo = true;
     $('egg-shell').classList.add('hidden');
     $('egg-stage').classList.remove('hidden'); $('egg-stage').classList.add('playing');
-    if (!idle.getAttribute('src')) { // loaded once; later eggs reuse it
-      idle.addEventListener('error', eggFallback);
-      $('egg-burst').addEventListener('error', eggFallback);
-      idle.src = 'video/egg-idle.mp4';
-      $('egg-burst').src = 'video/egg-hatch.mp4';
-    }
+    loadEggVideo();
     idle.currentTime = 0;
     const p = idle.play();
     if (p && p.catch) p.catch(eggFallback); // e.g. autoplay blocked in Low Power Mode
@@ -603,14 +606,24 @@
     $('egg-idle').pause(); $('egg-burst').pause();
     document.body.classList.remove('egg-open');
     if (eggNew !== null) { const id = eggNew; eggNew = null; showNewPet(id); }
+    else if (window.Home) window.Home.open(); // a first pet: on to the start screen, like everyone else
   });
+  // A new player's first egg: the intro shows the egg and "Hatch the egg" (intro.js), and this
+  // opens the egg screen, which cracks straight away. There is no separate egg card first.
+  function hatchFirst() {
+    if (!needsFirstEgg) return;
+    resetEgg('It\'s hatching…', '', 'Let\'s swim!');
+    document.body.classList.add('egg-open');
+    startEggVideo();
+    setTimeout(() => $('egg-hatch').click(), reduceMotion() ? 0 : 400); // a moment of rocking, then it cracks
+  }
   $('egg').addEventListener('pointerdown', (e) => e.stopPropagation());
 
   // ---------- wire up ----------
   load();
   renderButton();
   $('evo-video').src = 'video/evolve.mp4'; // small; loaded early so the evolution starts on time
-  if (needsFirstEgg) { document.body.classList.add('egg-open'); startEggVideo(); }
+  if (needsFirstEgg) loadEggVideo(); // the egg itself is on the intro (intro.js) until "Hatch the egg"
   $('pets-btn').addEventListener('click', () => window.ReefMap.show('nursery')); // the pearl pill over the game
   $('pet-use').addEventListener('click', () => {
     s.selected = viewing; save(); renderMine(true); renderButton();
@@ -637,7 +650,8 @@
   for (const id of ['pets', 'evo']) $(id).addEventListener('pointerdown', (e) => e.stopPropagation());
 
   window.Pets = {
-    current, currentOf, recordRun, evolve, showEvolution, rule, open, close,
+    current, currentOf, recordRun, evolve, showEvolution, rule, open, close, hatchFirst,
+    get needsFirstEgg() { return needsFirstEgg; },
     growth: () => progress(s.selected), // the companion's growth, as the Nursery shows it (null: fully grown)
     nameOf: (id) => nameOf(id, s.owned[id].stage),
     get selected() { return s.selected; },

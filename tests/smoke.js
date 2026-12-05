@@ -121,14 +121,17 @@ function check(cond, what) { if (!cond) throw new Error(what); }
   await run('localStorage.clear();');
   await go(base + '/');
 
-  await step('first launch: the egg alone, no sign-in sheet', async () => {
-    const r = await run(`return { body: document.body.className, online: Online.enabled, ver: window.JELLY_VERSION };`);
-    check(/egg-open/.test(r.body) && !/auth-open/.test(r.body), 'expected the egg and no sign-in sheet, got "' + r.body + '"');
+  await step('first launch: the egg on the intro, one tap, then the hatch; no sign-in sheet', async () => {
+    const r = await run(`return { html: document.documentElement.className, body: document.body.className, online: Online.enabled, ver: window.JELLY_VERSION,
+      egg: getComputedStyle(document.getElementById('intro-new')).display };`);
+    check(/intro-new/.test(r.html) && r.egg === 'flex' && !/auth-open|egg-open/.test(r.body), 'expected the intro with the egg and no sign-in sheet, got "' + r.html + ' / ' + r.body + '"');
     check(!r.online, 'Firebase should be blocked in the test');
-    await run(`document.getElementById('egg-hatch').click();
-      await __until(() => !document.getElementById('egg-ok').classList.contains('hidden')); document.getElementById('egg-ok').click();`);
-    const s = await run(`return { body: document.body.className, save: JSON.parse(localStorage.jd_pets) };`);
-    check(s.body === 'map-open', 'after hatching only the map should be open, got "' + s.body + '"');
+    // a tap anywhere shows "Hatch the egg", which opens the egg screen; it cracks by itself
+    await run(`document.getElementById('home-box').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      await __until(() => document.getElementById('intro-hatch').offsetParent); document.getElementById('intro-hatch').click();
+      await __until(() => !document.getElementById('egg-ok').classList.contains('hidden'), 8000); document.getElementById('egg-ok').click();`);
+    const s = await run(`return { html: document.documentElement.className, body: document.body.className, save: JSON.parse(localStorage.jd_pets) };`);
+    check(s.body === 'map-open home-open' && !/intro/.test(s.html), 'after hatching the start screen should be open, got "' + s.html + ' / ' + s.body + '"');
     check(Object.keys(s.save.owned).length === 1, 'one pet should be saved');
     const asked = await run(`localStorage.jd_ran = '1'; ReefMap.open(); const on = document.body.classList.contains('auth-open');
       document.getElementById('btn-guest').click(); return on;`);
@@ -138,6 +141,7 @@ function check(cond, what) { if (!cond) throw new Error(what); }
 
   await step('app shell: tabs switch whole screens, one header and pearl pill, nothing under the tab bar', async () => {
     const r = await run(`
+      if (document.body.classList.contains('home-open')) document.getElementById('home-play').click(); // from the start screen to the map
       const tab = (t) => document.querySelector('#tabbar [data-tab="' + t + '"]').click();
       const seen = (el) => !!el && el.offsetParent !== null && getComputedStyle(el).visibility !== 'hidden';
       const out = {};
@@ -331,6 +335,9 @@ function check(cond, what) { if (!cond) throw new Error(what); }
     const r = await run(`return { save: localStorage.jd_pets, body: document.body.className, mode: Game.mode };`);
     check(r.save === before, 'save changed on reload');
     check(r.body === 'map-open home-open', 'returning player should land on the opening screen over the map, got "' + r.body + '"');
+    // the intro moves on to the start screen by itself, with no tap
+    const t = await run(`await __until(() => !document.documentElement.classList.contains('intro'), 6000); return Math.round(performance.now() - __intro.t0);`);
+    return 'intro over by itself after ' + t + 'ms';
   });
 
   // shared by the two online checks: the lobby's helpers inside each test page
