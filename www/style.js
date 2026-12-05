@@ -143,7 +143,7 @@
     c.width = c.height = S;
     const g = c.getContext('2d', { willReadFrequently: true });
     g.setTransform(5, 0, 0, 5, S / 2, S / 2);
-    if (key === 'hat') C.hat(g, item, 0, 0, 1, 0); else C.eyewear(g, item, [0, 0, 7, 1, false]);
+    if (key === 'hat') C.hat(g, item, 0, 0, 1, 0); else C.eyewear(g, item, [0, 0, 7, 1, false, 3.4], { bare: true });
     const out = { c, box: cropDrawn(c, S) };
     thumbs.set(id, out);
     return out;
