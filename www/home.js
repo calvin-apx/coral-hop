@@ -41,11 +41,14 @@
   }
 
   let raf = 0, zoomKey = '', zoom = 1;
+  // the two reef friends drifting over the reef: a clownfish swimming along and a little jelly
+  const friends = [['.f1', 'clownfish'], ['.f2', 'jelly']].map(([q, ty]) => [document.querySelector('#home-floor ' + q), C.SPECIES.find((s) => s.type === ty)]);
   function animate(now) {
     const pet = Pets.current();
     const key = pet.sp.id + ':' + pet.stage + ':' + JSON.stringify(pet.style || {});
     if (key !== zoomKey) { zoomKey = key; zoom = C.fitZoom(pet.sp, pet.stage, { style: pet.style, fill: 0.8 }); }
     C.renderTo($('home-pet'), pet.sp, pet.stage, { size: 120, t: now / 1000, style: pet.style, zoom });
+    friends.forEach(([cv, sp], i) => { if (sp) C.renderTo(cv, sp, 1, { size: 44, t: now / 1000 + i * 1.7, zoom: C.fitZoom(sp, 1, { fill: 0.85 }) }); });
     raf = requestAnimationFrame(animate);
   }
 

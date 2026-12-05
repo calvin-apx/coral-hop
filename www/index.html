@@ -996,13 +996,19 @@
   #home-menu .home-spot small { font-size: 12px; }
   .home-spot .best { display: flex; align-items: center; gap: 5px; font-size: 14px; font-weight: 600; color: var(--ink); }
   .home-spot .best svg { width: 16px; height: 16px; }
-  #home-floor { position: absolute; left: 0; right: 0; bottom: 0; height: 150px; pointer-events: none; }
-  #home-floor .sand { position: absolute; left: 0; bottom: 0; width: 100%; height: 44px; }
-  #home-floor .weed { position: absolute; bottom: 14px; width: 60px; height: 150px; }
-  #home-floor .weed.l { left: 6px; } #home-floor .weed.r { right: 6px; }
+  #home-floor { position: absolute; left: 0; right: 0; bottom: 0; height: 280px; pointer-events: none; overflow: hidden; }
+  #home-floor .reef { position: absolute; left: 0; bottom: 0; width: 100%; height: 100%; }
+  #home-floor .weed { transform-box: fill-box; transform-origin: 50% 100%; animation: home-sway 4.5s ease-in-out infinite alternate; }
+  #home-floor .w2 { animation-duration: 5.5s; animation-delay: -2s; } #home-floor .w3 { animation-duration: 3.8s; animation-delay: -1s; }
+  @keyframes home-sway { from { transform: rotate(-4deg); } to { transform: rotate(4deg); } }
+  /* two little reef friends drifting across, low over the reef */
+  #home-floor .friend { position: absolute; width: 44px; height: 44px; left: 0; animation: home-swim 30s linear infinite; }
+  #home-floor .f1 { bottom: 54px; }
+  #home-floor .f2 { bottom: 96px; animation-duration: 42s; animation-delay: -18s; animation-direction: reverse; }
+  @keyframes home-swim { from { transform: translateX(-60px); } to { transform: translateX(min(100vw, 430px)); } }
   @media (min-height: 760px) { #home-logo { margin: 18px 0 22px; } #home-menu { gap: 12px; } }
   @media (max-height: 600px) { #home-pet { width: 84px; height: 84px; } #home-logo h1 { font-size: 36px; } .home-play { min-height: 64px; } .home-row { min-height: 54px; } #home-menu { gap: 8px; } }
-  @media (prefers-reduced-motion: reduce) { #home-pet, #home-deco .bub { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { #home-pet, #home-deco .bub, #home-floor .weed, #home-floor .friend { animation: none; } #home-floor .friend { display: none; } }
 
   /* the intro: a quiet hint that a tap skips it */
   #intro-skip { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 28px); transform: translateX(-50%); padding: 7px 14px; border-radius: 999px;
@@ -1070,9 +1076,23 @@
       <button class="home-spot" id="home-spot" type="button"><span class="disc" id="home-spot-art" aria-hidden="true"></span><span class="tx"><small>Last swim</small><b id="home-spot-name">Sunny Reef</b><span class="best" id="home-spot-best"></span></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
     </nav>
     <div id="home-floor" aria-hidden="true">
-      <svg class="weed l" viewBox="0 0 60 150"><path d="M8 150 Q2 90 16 20 Q26 90 24 150Z M30 150 Q28 110 42 70 Q50 120 46 150Z" fill="#5fc7a6" opacity="0.55"/></svg>
-      <svg class="weed r" viewBox="0 0 60 150"><path d="M14 150 Q12 100 26 54 Q34 110 30 150Z M36 150 Q30 80 46 10 Q56 80 52 150Z" fill="#5fc7a6" opacity="0.55"/></svg>
-      <svg class="sand" viewBox="0 0 480 40" preserveAspectRatio="none"><path d="M0 40 L0 18 Q80 6 160 14 Q260 26 340 12 Q420 2 480 14 L480 40Z" fill="#f5dfa6"/></svg>
+      <!-- a little reef at the bottom: soft hills, puffy sponges and anemones, swaying weed, a branch coral and the sand -->
+      <svg class="reef" viewBox="0 0 430 280" preserveAspectRatio="xMidYMax slice">
+        <path d="M0 200 Q70 150 150 178 Q220 200 290 160 Q360 124 430 168 L430 280 L0 280Z" fill="#9fdde8"/>
+        <path d="M0 226 Q90 186 180 212 Q260 232 330 196 Q390 170 430 196 L430 280 L0 280Z" fill="#7fcfdc"/>
+        <g class="sponge"><rect x="-6" y="96" width="62" height="164" rx="12" fill="#ee8fd8"/><circle cx="22" cy="92" r="40" fill="#f7a8e4"/><circle cx="48" cy="104" r="24" fill="#f7a8e4"/><circle cx="34" cy="84" r="20" fill="#fbc4ee"/></g>
+        <g class="sponge"><rect x="108" y="168" width="40" height="92" rx="10" fill="#f6b1d0"/><circle cx="128" cy="164" r="25" fill="#f9cde3"/><circle cx="110" cy="172" r="15" fill="#f9cde3"/><circle cx="134" cy="156" r="12" fill="#fde0ef"/></g>
+        <g class="sponge"><rect x="258" y="122" width="44" height="138" rx="10" fill="#a891ec"/><circle cx="282" cy="118" r="30" fill="#bba7f4"/><circle cx="258" cy="130" r="18" fill="#bba7f4"/><circle cx="290" cy="106" r="14" fill="#cdbdf8"/></g>
+        <g class="sponge"><rect x="378" y="140" width="60" height="120" rx="12" fill="#ff8a5c"/><circle cx="404" cy="132" r="34" fill="#ffb88f"/><circle cx="380" cy="146" r="20" fill="#ffb88f"/><circle cx="414" cy="120" r="16" fill="#ffd0b2"/></g>
+        <g class="weed w1"><path d="M70 268 Q58 190 84 116 Q96 196 88 268Z" fill="#5fc7a6"/><path d="M90 268 Q92 220 112 184 Q116 236 104 268Z" fill="#7fd6b8"/></g>
+        <g class="weed w2"><path d="M346 268 Q338 200 364 140 Q374 210 362 268Z" fill="#5fc7a6"/></g>
+        <g class="weed w3"><path d="M206 268 Q200 236 214 206 Q222 240 218 268Z" fill="#7fd6b8"/></g>
+        <path d="M318 266 L318 234 Q300 222 302 198 M318 236 Q334 224 334 206 M334 214 Q346 208 348 194 M318 250 Q300 246 292 232" fill="none" stroke="#ff9a6a" stroke-width="9" stroke-linecap="round"/>
+        <path d="M0 280 L0 252 Q90 236 190 248 Q300 262 430 244 L430 280Z" fill="#f5dfa6"/>
+        <g fill="#ecca86"><ellipse cx="60" cy="266" rx="5" ry="2"/><ellipse cx="240" cy="270" rx="6" ry="2"/><ellipse cx="380" cy="266" rx="4" ry="1.6"/></g>
+      </svg>
+      <canvas class="friend f1" width="48" height="48"></canvas>
+      <canvas class="friend f2" width="48" height="48"></canvas>
     </div>
   </div>
 </div>
