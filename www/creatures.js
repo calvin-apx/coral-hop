@@ -3583,7 +3583,7 @@
     const f = fitScratch.getContext('2d', { willReadFrequently: true });
     f.setTransform(1, 0, 0, 1, 0, 0); f.clearRect(0, 0, S, S);
     f.setTransform(FIT_K, 0, 0, FIT_K, S / 2, S / 2);
-    draw(f, sp, stage, opts.t || 0, { style: opts.style });
+    draw(f, sp, stage, opts.t != null ? opts.t : STILL_T, { style: opts.style });
     const d = f.getImageData(0, 0, S, S).data;
     let x0 = S, y0 = S, x1 = -1, y1 = -1, ink = 0;
     for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
@@ -3632,6 +3632,9 @@
   }
 
   /** Render a pet into its own small canvas (collection tiles, evolution line). */
+  // A still picture (no opts.t) is drawn at this moment of the animation. Not 0: every
+  // pet blinks at the start of its cycle, so at t = 0 they all looked asleep.
+  const STILL_T = 1;
   function renderTo(canvas, sp, stage, opts) {
     opts = opts || {};
     const css = opts.size || canvas.clientWidth || 64;
@@ -3645,7 +3648,7 @@
     else {
       const k = ((css * dpr) / 92) * (opts.zoom || 1);
       c.setTransform(k, 0, 0, k, canvas.width / 2, canvas.height / 2 - 3 * k);
-      draw(c, sp, stage, opts.t || 0, { style: opts.style });
+      draw(c, sp, stage, opts.t != null ? opts.t : STILL_T, { style: opts.style });
     }
     if (opts.silhouette && opts.mark === false) {
       c.setTransform(1, 0, 0, 1, 0, 0);
