@@ -3525,13 +3525,19 @@
     crest(ctx, f.crest, top[0], top[1] + lift(f.crest), P, t, top[2]);
     if (baseM) ctx.setTransform(baseM); // hats and eyewear go in the plain frame, at the spots the body reported
     if (st && st.hat) {
+      const sg = Math.max(0, Math.min(3, stage));
+      const hg = [0.78, 0.88, 0.96, 1][sg]; // babies get smaller hats
+      if (lastHead) lastHead = [lastHead[0], lastHead[1], lastHead[2] * hg, lastHead[3]];
       if (st.hat === 'headphones' && lastFace && lastFace[4] && lastHead) sidePhones(ctx, lastFace, sp.type === 'seahorse' ? [lastHead[0], lastHead[1], lastHead[2] * 0.65, lastHead[3]] : lastHead);
       else if (lastHead && lastFace && lastFace[4]) { // a side-view fish: a smaller hat, sunk onto the head and tipped forward, so it sits on rather than perches
         const fit = HAT_FIT[sp.type] || HAT_FIT.fish, k = lastHead[2] * fit.k;
         hat(ctx, st.hat, lastHead[0] + fit.dx * k, lastHead[1] + fit.dy * k, k, lastHead[3] * 0.6 + fit.tip);
       }
       else if (lastHead) hat(ctx, st.hat, lastHead[0], lastHead[1], lastHead[2], lastHead[3] * 0.6);
-      else hat(ctx, st.hat, topQ[0], topQ[1] + 1.6 * topQ[2], (top[2] || 1) * topQ[2]); // a little lower, so it rests on the bell
+      else { // a jelly: the hat rests on the bell, and a baby's small bell takes a much smaller hat
+        const k = (top[2] || 1) * topQ[2] * [0.66, 0.8, 0.92, 1][sg];
+        hat(ctx, st.hat, topQ[0], topQ[1] + 1.6 * k, k);
+      }
     }
     // eyewear goes on last, in front of the hat, so a brim never hides the lenses
     if (st && st.eyes && lastFace) {
