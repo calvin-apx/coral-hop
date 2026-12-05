@@ -3333,7 +3333,7 @@
       // big eyes on short stalks, set high
       const ex = L * 1.0, ey = -Hh * 1.3, er = 2.4, blink = (t % 3.4) < 0.12 ? 0.15 : 1;
       ctx.strokeStyle = GRND; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(L * 0.92, -Hh * 0.8); ctx.lineTo(ex, ey + 1.5); ctx.stroke();
-      headAt(ctx, L * 0.5, -Hh * 0.95, 0.1, [0.8, 0.9, 1, 1.05][T]); // the hat sits back on the head, clear of the eye stalk
+      headAt(ctx, ex - 0.3, ey - er - 0.4, 0, [0.5, 0.53, 0.56, 0.58][T]); // its big stalk eye is its head: a hat perches on top of it
       if (T === 3 && !o.noCrown) tinyCrown(ctx, L * 0.66, -Hh * 1.02, -0.1, 0.95);
       ctx.fillStyle = WH; E(ctx, ex, ey, er + 0.9, er + 0.9);
       if (o.dead) { ctx.strokeStyle = INK; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(ex - 1.8, ey - 1.8); ctx.lineTo(ex + 1.8, ey + 1.8); ctx.moveTo(ex + 1.8, ey - 1.8); ctx.lineTo(ex - 1.8, ey + 1.8); ctx.stroke(); }
@@ -3591,13 +3591,13 @@
   // Pets with a small head for their size wear smaller hats (hat) and smaller eyewear (eyes).
   const SHRIMP_FIT = { hat: 0.85, eyes: 0.72 };
   const WEAR_FIT = {
-    peacock: { hat: 0.72, eyes: 0.6 }, // tiny head, one eye up on a stalk
+    peacock: { hat: 1, eyes: 0.58 }, // one eye up on a stalk: the hat perches on it (see peacock), the eyewear wraps round it
     coralband: SHRIMP_FIT, bumblebee: SHRIMP_FIT, camel: { hat: 0.85, eyes: 0.6 }, squat: SHRIMP_FIT, marble: SHRIMP_FIT,
     cleaner: SHRIMP_FIT, fireshrimp: SHRIMP_FIT, peppermint: SHRIMP_FIT, pistol: SHRIMP_FIT,
     friedegg: { hat: 0.72, eyes: 1 }, // the hat sits on the small yolk, not the wide disc
     comb: { hat: 0.8, eyes: 1 },
   };
-  const HAT_FIT = { fish: { k: 0.74, dx: -0.6, dy: 2.4, tip: 0.12 }, seahorse: { k: 0.58, dx: -2.2, dy: -1.2, tip: 0.05 }, peacock: { k: 0.74, dx: -1, dy: 2, tip: 0 } };
+  const HAT_FIT = { fish: { k: 0.74, dx: -0.6, dy: 2.4, tip: 0.12 }, seahorse: { k: 0.58, dx: -2.2, dy: -1.2, tip: 0.05 }, peacock: { k: 1, dx: 0, dy: 0.9, tip: -0.04 } };
 
   /** Draw a pet centred on the current origin. o: { squash, tilt, dead, scale, style } */
   function draw(ctx, sp, stage, t, o) {
