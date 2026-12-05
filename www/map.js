@@ -38,13 +38,15 @@
       '<text x="0" y="-28.5" font-size="13" font-weight="800" text-anchor="middle" fill="#f3efe9">?</text>' },
   ];
   const GAME = { solo: 1, duel: 1, death: 1 };
-  const DISC = 84, BLOCK = 140; // a place: the 84px disc, its name capsule and caption
-  const PET = 60;               // the pet beside the selected place
+  const PET = 48;               // the pet beside the selected place
+  const RING = 6;               // the selection ring around a disc (3px outline, 3px offset)
+  const LOCK = '<svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="currentColor"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>';
+  let disc = 72;                // 72px, down to 64px when the screen is short (layout)
   const reduce = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
 
   let selected = 'solo', laid = [], tab = 'map';
-  const TITLES = { map: 'Jelly Drift', nursery: 'Pet Nursery', shop: 'Style Shop', profile: 'Shell House' };
+  const TITLES = { map: 'Map', nursery: 'Pet Nursery', shop: 'Style Shop', profile: 'Shell House' };
   const SCROLLER = { nursery: 'pets-scroll', shop: 'style-scroll', profile: 'profile-scroll' };
   const scrolled = {}; // each tab's scroll position, kept while you are on another tab
 
@@ -56,13 +58,13 @@
       b.dataset.go = p.go; b.style.setProperty('--face', p.face); b.style.setProperty('--i', i);
       if (p.go === 'soon') b.setAttribute('aria-disabled', 'true');
       b.innerHTML =
-        '<span class="disc"><svg viewBox="-50 -54 100 100" aria-hidden="true">' + p.art + '</svg>' +
-        (p.go === 'soon' ? '<span class="lock" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="currentColor"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" fill="none" stroke="currentColor" stroke-width="2.4"/></svg></span>' : '') +
+        '<span class="disc">' + (p.go === 'soon' ? LOCK.replace('<svg', '<svg aria-hidden="true"') : '<svg viewBox="-50 -54 100 100" aria-hidden="true">' + p.art + '</svg>') +
         '</span><span class="nm">' + p.name + '</span><span class="sb"></span>';
       b.addEventListener('click', () => tap(p.go));
       field.insertBefore(b, $('map-pet-spot'));
     });
     $('map-pet-spot').addEventListener('click', () => show('nursery', { pet: window.Pets.selected })); // the pet's own page in the Nursery
+    $('evo-row').addEventListener('click', () => { if (evoId != null) show('nursery', { pet: evoId }); });
     $('map-go').addEventListener('click', () => enter(selected));
     $('home-btn').addEventListener('click', () => window.Home && window.Home.open());
     // the "coming soon" line clears on the next tap anywhere else
@@ -83,33 +85,86 @@
     $('confirm-cancel').addEventListener('click', () => document.body.classList.remove('confirm-open'));
     $('confirm-ok').addEventListener('click', () => { document.body.classList.remove('confirm-open'); window.JellyAuth.signOut(); });
     $('confirm').addEventListener('pointerdown', (e) => e.stopPropagation());
-    window.addEventListener('resize', layout);
+    window.addEventListener('resize', () => layout(false));
     // the build number is for debugging only
     if (/[?&]debug\b/.test(location.search)) $('map-build').textContent = 'build ' + (window.JELLY_VERSION || '?');
   }
 
-  // A loose zigzag, two columns, sized to the space between the header and the start button.
-  function layout() {
+  // Shallow to deep, top to bottom: Sunny Reef top left, Duel Rock lower on the right,
+  // The Abyss lowest on the left, just above the start button. Friends Cove sits apart,
+  // small, top right, level with Sunny Reef. Duel Rock's caption must end above The
+  // Abyss's ring, so a band edge can run between them: if the space is short the discs
+  // shrink toward 64px before anything overlaps. Then the four bands are fitted around them.
+  const GAP = 12; // the third band, between Duel Rock's caption and The Abyss's ring
+  function layout(glide) {
     const field = $('map-field'), w = field.clientWidth, h = field.clientHeight;
     if (!w || !h) return;
-    const dx = Math.min(84, w * 0.22);
-    const step = Math.max(64, Math.min(170, (h - BLOCK) / (SPOTS.length - 1))); // evenly spread over the space
-    const top = Math.max(0, (h - (step * (SPOTS.length - 1) + BLOCK)) / 2) + DISC / 2;
-    laid = SPOTS.map((p, i) => ({ x: w / 2 + (i % 2 ? dx : -dx), y: top + i * step }));
-    document.querySelectorAll('#map .spot').forEach((b, i) => { b.style.left = laid[i].x + 'px'; b.style.top = laid[i].y + 'px'; });
-    placePet(false);
+    const els = [...field.querySelectorAll('.spot')], el = (go) => els[SPOTS.findIndex((p) => p.go === go)];
+    field.style.setProperty('--capw', Math.round(Math.min(168, w * 0.44)) + 'px');
+    const xL = Math.round(w * 0.28), xD = Math.round(w * 0.64), xC = w - 46; // Friends Cove hugs the right edge, so Duel Rock can rise beside its words
+    let at;
+    for (disc of [72, 68, 64]) {
+      field.style.setProperty('--disc', disc + 'px');
+      const R = disc / 2, hs = el('solo').offsetHeight, hd = el('duel').offsetHeight, ha = el('death').offsetHeight;
+      const cove = el('soon'), cr = cove.querySelector('.disc').offsetHeight / 2;
+      const ySun = RING + R, coveEnd = ySun - cr + cove.offsetHeight;
+      const yAby = h - (ha - R) - 2;
+      // size for the worst case (either one's caption on two lines), so the discs don't change size as you pick
+      const one = (b) => b.querySelector('.sb').offsetHeight < 20, extra = one(el('duel')) && one(el('death')) ? 15 : 0;
+      const lo = Math.max(ySun + disc * 0.75, ySun - cr + cove.querySelector('.disc').offsetHeight + 4 + RING + R), hi = yAby - R - RING - GAP - (hd - R);
+      at = { R, ySun, yAby, yDuel: lo <= hi ? (lo + hi) / 2 : hi, sunEnd: ySun - R + hs, coveEnd, duelEnd: 0 };
+      at.duelEnd = at.yDuel - R + hd;
+      if (lo <= hi - extra) break;
+    }
+    laid = [{ x: xL, y: at.ySun }, { x: xD, y: at.yDuel }, { x: xL, y: at.yAby }, { x: xC, y: at.ySun }];
+    els.forEach((b, i) => { b.style.left = laid[i].x + 'px'; b.style.top = laid[i].y + 'px'; });
+    // the bands, in the box's own coordinates
+    const top = field.offsetTop, bands = $('map-bands').children;
+    const b1 = top + (Math.max(at.sunEnd, at.coveEnd) + at.yDuel - at.R - RING) / 2;
+    const b2 = top + at.duelEnd + 2, b3 = Math.max(b2, top + at.yAby - at.R - RING - 4);
+    bands[0].style.height = b1 + 'px'; bands[1].style.height = (b2 - b1) + 'px'; bands[2].style.height = (b3 - b2) + 'px';
+    // a place is "deep" once its words sit on the dark band: white caption, white ring
+    els.forEach((b, i) => b.classList.toggle('deep', top + laid[i].y - at.R > b3));
+    placePet(glide);
   }
-  // The pet floats beside the selected place, on the side facing the middle.
+  // The pet floats beside the selected place, on the side with more room, clear of every
+  // name and caption (and of the card, which is above the field).
   function placePet(glide) {
     const i = SPOTS.findIndex((p) => p.go === selected), at = laid[i];
     if (!at) return;
-    const h = $('map-pet-spot'), side = at.x < $('map-field').clientWidth / 2 ? 1 : -1;
+    const field = $('map-field'), w = field.clientWidth, half = PET / 2, off = disc / 2 + RING + 2 + half;
+    const boxes = [];
+    field.querySelectorAll('.spot').forEach((b) => {
+      for (const c of b.children) boxes.push([b.offsetLeft + c.offsetLeft, b.offsetTop + c.offsetTop, c.offsetWidth, c.offsetHeight]);
+    });
+    const bob = reduce() ? 0 : 4, v = half + bob + 2, u = half + 2; // it bobs 4px up and down
+    const clear = (x, y) => x - half >= 0 && x + half <= w && y - half - bob >= 0 &&
+      boxes.every(([l, t, bw, bh]) => x + u <= l || x - u >= l + bw || y + v <= t || y - v >= t + bh);
+    const sides = at.x < w / 2 ? [1, -1] : [-1, 1];
+    let side = sides[0], y = at.y;
+    find: for (const dy of [0, -8, 8, -16, 16]) for (const s of sides) if (clear(at.x + s * off, at.y + dy)) { side = s; y = at.y + dy; break find; }
+    const h = $('map-pet-spot');
     h.classList.toggle('glide', !!glide && !reduce());
-    h.style.left = (at.x + side * (DISC / 2 + PET / 2 + 2)) + 'px';
-    h.style.top = at.y + 'px';
+    h.style.left = (at.x + side * off) + 'px';
+    h.style.top = y + 'px';
     h.style.setProperty('--flip', side < 0 ? 1 : -1);
   }
 
+  // On the map: each place shows its mode, and the selected one says what's next there,
+  // from values the game already keeps (growth, the next coral reward, today's win bonuses).
+  const MODE_NAMES = { solo: 'Solo swim', duel: '1 vs 1', death: 'Survival', soon: 'Coming soon' };
+  function nextLine(go) {
+    const P = window.Pets, wb = window.Game.winBonus;
+    if (go === 'solo') {
+      const g = P.growth(), m = P.nextMilestone(0), reward = plural(m[1], 'pearl') + ' at ' + m[0] + ' coral';
+      return g && !g.ready ? 'Growth ' + g.passes + ' of ' + g.runs + ' · ' + reward : reward;
+    }
+    if (go === 'duel') return wb.left ? wb.left + ' of ' + wb.perDay + ' win bonuses left today' : 'Win bonuses done for today';
+    if (go === 'death') return 'Up to ' + wb.deathPlayers + ' players · ' + (wb.left ? plural(wb.death, 'pearl') + ' to win' : 'win bonuses done for today');
+    return MODE_NAMES[go];
+  }
+
+  // The start screen's card for the last place played still shows the best and the wins.
   function captions() {
     const G = window.Game;
     let best = 0;
@@ -122,11 +177,38 @@
     };
   }
 
-  function render() {
-    const pearls = window.Pets.state.pearls, cap = captions();
+  // The card under the header: today's goal, then (only when one waits) a pet ready to evolve.
+  let evoId = null;
+  function renderCard() {
+    const P = window.Pets, d = P.daily();
+    $('goal-text').textContent = 'Today: ' + d.text;
+    const f = d.done ? 1 : d.runs === 1 ? Math.min(1, d.best / d.score) : d.passes / d.runs;
+    $('goal-fill').style.width = (f * 100).toFixed(1) + '%';
+    $('goal-cap').textContent = d.done ? 'Done' : d.runs === 1 ? 'Best today ' + d.best : d.passes + ' of ' + d.runs + ' swims';
+    $('goal-amt').textContent = d.reward;
+    $('goal-end').classList.toggle('hidden', d.done);
+    $('goal-done').classList.toggle('hidden', !d.done);
+    $('goal-row').setAttribute('aria-label', 'Today: ' + d.text + '. ' + (d.done ? 'Done' : $('goal-cap').textContent + '. Reward ' + plural(d.reward, 'pearl')));
+    const ready = P.readyPets();
+    evoId = ready.length ? ready[0] : null;
+    $('evo-row').classList.toggle('hidden', evoId == null);
+    if (evoId != null) {
+      const name = P.nameOf(evoId), C = window.Creatures, pet = P.currentOf(evoId);
+      $('evo-text').textContent = ready.length > 1 ? name + ' and ' + (ready.length - 1) + ' more are ready to evolve' : name + ' is ready to evolve';
+      C.renderTo($('evo-pet'), pet.sp, pet.stage, { size: 28, style: pet.style, zoom: C.fitZoom(pet.sp, pet.stage, { style: pet.style, fill: 0.8 }) });
+    }
+    $('tab-nursery-dot').classList.toggle('hidden', evoId == null);
+    $('tab-nursery').setAttribute('aria-label', 'Nursery' + (evoId != null ? ', a pet is ready to evolve' : ''));
+  }
+
+  function render(glide) {
+    const pearls = window.Pets.state.pearls;
     $('map-pearls').textContent = Number(pearls).toLocaleString('en-US');
+    renderCard();
+    const cap = {};
     document.querySelectorAll('#map .spot').forEach((b) => {
       const go = b.dataset.go, on = go === selected, p = SPOTS.find((s) => s.go === go);
+      cap[go] = on ? nextLine(go) : MODE_NAMES[go];
       b.classList.toggle('on', on);
       b.querySelector('.sb').textContent = cap[go];
       b.setAttribute('aria-pressed', String(on));
@@ -138,6 +220,7 @@
     $('tab-shop-dot').classList.toggle('hidden', !dot);
     $('tab-shop').setAttribute('aria-label', 'Shop' + (dot ? ', something new you can afford' : ''));
     if (tab === 'profile') renderProfile();
+    if (tab === 'map' && document.body.classList.contains('map-open')) layout(glide); // captions and the card change the space
   }
 
   // ---------- nickname editor ----------
@@ -204,7 +287,7 @@
     if (go === selected) { enter(go); return; }
     selected = go;
     try { if (navigator.vibrate) navigator.vibrate(8); } catch (e) {} // a light tap where the phone supports it
-    render(); placePet(true);
+    render(true);
   }
   function enter(go) {
     if (!GAME[go]) return;
@@ -230,7 +313,6 @@
     for (const t of document.querySelectorAll('#tabbar button')) t.setAttribute('aria-selected', String(t.dataset.tab === tab));
     if (tab === 'nursery') window.Pets.open(opts.pet);
     if (tab === 'shop') window.StyleShop.open(opts.pet);
-    if (tab === 'map') { layout(); placePet(false); }
     render();
     // back where you were on this tab, unless something new was asked for
     if (SCROLLER[tab]) $(SCROLLER[tab]).scrollTop = opts.pet != null && tab !== was ? 0 : (scrolled[tab] || 0);
@@ -264,7 +346,7 @@
     note('');
     document.body.classList.add('map-open');
     if (tab !== 'map') show('map');
-    layout(); render();
+    render();
     const field = $('map-field');
     field.classList.remove('enter'); void field.offsetWidth; field.classList.add('enter');
     cancelAnimationFrame(raf); raf = requestAnimationFrame(animate);

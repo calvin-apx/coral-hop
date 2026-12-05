@@ -123,11 +123,16 @@
   #map-deco { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
   #map-deco .bub { position: absolute; bottom: -20px; border-radius: 50%; background: rgba(255, 255, 255, 0.55); animation: map-rise linear infinite; }
   @keyframes map-rise { from { transform: translateY(0); opacity: 0; } 10% { opacity: 1; } 90% { opacity: 1; } to { transform: translateY(-105vh); opacity: 0; } }
-  #map-floor { position: absolute; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom, 0px) + 49px); height: 150px; pointer-events: none; }
-  #map-floor .sand { position: absolute; left: 0; bottom: 0; width: 100%; height: 40px; }
-  #map-floor .weed { position: absolute; bottom: 10px; width: 60px; height: 150px; }
-  #map-floor .weed.l { left: max(6px, calc(50% - 230px)); }
-  #map-floor .weed.r { right: max(6px, calc(50% - 230px)); }
+  /* The water: four flat bands, shallow at the top to deep at the bottom. map.js sets
+     their heights so each place sits in its own band (The Abyss and the start button
+     in the deepest). Only the deepest band is dark: text on it is white (5.4:1). */
+  #map-bands { position: absolute; inset: 0; z-index: 0; display: flex; flex-direction: column; pointer-events: none; }
+  #map-bands i { flex: none; height: var(--h, 25%); }
+  #map-bands i:nth-child(1) { background: #e3f6fc; }
+  #map-bands i:nth-child(2) { background: #b6e3f4; }
+  #map-bands i:nth-child(3) { background: #5f9cc6; }
+  #map-bands i:nth-child(4) { flex: 1; background: #2f6f9e; }
+  #map:not([data-tab="map"]) #map-bands, #map:not([data-tab="map"]) #map-card { display: none; }
   /* a plain large title on the water, the white pearl pill on the right */
   #map-head { position: relative; z-index: 1; flex: none; display: flex; align-items: center; gap: 12px; box-sizing: border-box;
     width: 100%; max-width: 480px; margin: 0 auto; padding: calc(env(safe-area-inset-top, 0px) + 14px) 16px 4px; }
@@ -135,40 +140,61 @@
   #map-head h1 { margin: 0; font-size: 28px; line-height: 1.15; font-weight: 500; color: #12304a; }
   #map-head p { margin: 2px 0 0; font-size: 14px; font-weight: 400; color: #12304a; }
   #map-head .pearl-pill { flex: none; }
-  /* the places */
-  #map-field { position: relative; z-index: 1; flex: 1; min-height: 0; width: 100%; max-width: 480px; margin: 0 auto; }
-  .spot { position: absolute; width: 150px; margin-left: -75px; margin-top: -42px; padding: 0; border: 0; background: none;
+  /* the card under the header: today's goal, and a pet ready to evolve */
+  #map-card { position: relative; z-index: 1; flex: none; margin: 0 16px 6px; border-radius: 14px; background: #fff; overflow: hidden; }
+  .mc-row { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; box-sizing: border-box; min-height: 44px; margin: 0; padding: 8px 14px;
+    border: 0; background: none; font: inherit; text-align: left; color: #1c1c1e; }
+  .mc-row + .mc-row::before { content: ''; position: absolute; top: 0; left: 54px; right: 0; height: 1px; background: rgba(60, 60, 67, 0.18); }
+  .mc-row.hidden, .mc-done.hidden, .mc-end.hidden { display: none; }
+  .mc-ico { flex: none; width: 28px; height: 28px; color: var(--accent); }
+  .mc-main { flex: 1; min-width: 0; font-size: 14px; line-height: 18px; }
+  .mc-main p { margin: 0; }
+  .mc-bar { display: block; height: 4px; margin: 5px 0 4px; border-radius: 2px; background: #e5e5ea; overflow: hidden; }
+  .mc-bar i { display: block; height: 100%; width: 0; border-radius: 2px; background: #2a9d58; }
+  .mc-cap { font-size: 12px; line-height: 15px; color: #6c6c70; }
+  .mc-end { flex: none; display: flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 500; color: #1c1c1e; }
+  .mc-end .pearl-ico { width: 17px; height: 17px; }
+  .mc-done { flex: none; width: 22px; height: 22px; color: #248a4d; }
+  #evo-row { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  #evo-row:active { background: #f2f2f7; }
+  #evo-pet { flex: none; width: 28px; height: 28px; border-radius: 50%; background: #eef4fb; }
+  .mc-chev { flex: none; width: 16px; height: 16px; color: #a3a3a8; }
+  /* the places: 72px discs (64px on short screens: map.js sets --disc), placed by map.js */
+  #map-field { --disc: 72px; position: relative; z-index: 1; flex: 1; min-height: 0; width: 100%; max-width: 480px; margin: 0 auto; }
+  .spot { position: absolute; width: var(--capw, 160px); margin-left: calc(var(--capw, 160px) / -2); margin-top: calc(var(--disc) / -2); padding: 0; border: 0; background: none;
     display: flex; flex-direction: column; align-items: center; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-  .spot .disc { position: relative; display: grid; place-items: center; width: 84px; height: 84px; border-radius: 50%; background: var(--face); }
-  .spot .disc svg { width: 64px; height: 64px; }
+  .spot .disc { position: relative; display: grid; place-items: center; width: var(--disc); height: var(--disc); border-radius: 50%; background: var(--face); }
+  .spot .disc svg { width: calc(var(--disc) * 0.76); height: calc(var(--disc) * 0.76); }
   .spot.on .disc { outline: 3px solid var(--accent); outline-offset: 3px; }
+  .spot.deep.on .disc { outline-color: #fff; }
   .spot:focus-visible { outline: none; }
   .spot:focus-visible .disc { outline: 3px solid var(--accent-ink); outline-offset: 6px; }
-  .spot .nm { margin-top: 10px; padding: 3px 12px; border-radius: 999px; background: #fff; font-size: 14px; font-weight: 500; line-height: 1.3; color: #12304a; white-space: nowrap; }
+  .spot.deep:focus-visible .disc { outline-color: #fff; }
+  .spot .nm { margin-top: 8px; padding: 2px 12px; border-radius: 999px; background: #fff; font-size: 14px; font-weight: 500; line-height: 18px; color: #12304a; white-space: nowrap; }
   .spot.on .nm { background: var(--accent); color: #fff; }
-  .spot .sb { margin-top: 3px; font-size: 12px; font-weight: 400; color: #12304a; white-space: nowrap; }
+  .spot .sb { max-width: 100%; margin-top: 2px; font-size: 12px; font-weight: 400; line-height: 15px; color: #12304a; text-align: center; }
   .spot.on .sb { font-weight: 500; }
-  .spot.soon { cursor: default; }
-  .spot.soon .disc { background: #e3e7ed; }
-  .spot.soon .disc svg { opacity: 0.5; filter: grayscale(1); }
-  .spot.soon .nm { background: rgba(255, 255, 255, 0.75); color: #4a5a6a; }
-  .spot .lock { position: absolute; right: -4px; bottom: -4px; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: #fff; color: #6b7889; }
-  .spot .lock svg { width: 14px; height: 14px; }
+  .spot.deep .sb { color: #fff; }
+  /* Friends Cove: a small grey disc with a lock, plain grey words, off to the side */
+  .spot.soon { --disc: 44px; cursor: default; }
+  .spot.soon .disc { background: #d5dbe2; color: #5f6b78; }
+  .spot.soon .disc svg { width: 20px; height: 20px; }
+  .spot.soon .nm { margin-top: 4px; padding: 0; background: none; font-size: 12px; line-height: 15px; color: #5f6b78; }
+  .spot.soon .sb { margin-top: 0; font-size: 11px; line-height: 14px; color: #5f6b78; }
   #map-field.enter .spot { animation: map-pop 0.45s cubic-bezier(.3, 1.5, .5, 1) backwards; animation-delay: calc(var(--i) * 60ms); }
   @keyframes map-pop { from { transform: scale(0.5); opacity: 0; } }
   /* the pet, beside the selected place; it glides over when another place is picked */
-  #map-pet-spot { position: absolute; z-index: 2; width: 60px; height: 60px; margin: -30px 0 0 -30px; padding: 0; border: 0; background: none; cursor: pointer; }
+  #map-pet-spot { position: absolute; z-index: 2; width: 48px; height: 48px; margin: -24px 0 0 -24px; padding: 0; border: 0; background: none; cursor: pointer; }
   #map-pet-spot.glide { transition: left 0.5s cubic-bezier(.45, 0, .3, 1), top 0.5s cubic-bezier(.45, 0, .3, 1); }
   #map-pet-spot .flip { width: 100%; height: 100%; transform: scaleX(var(--flip, 1)); }
-  #map-pet { display: block; width: 60px; height: 60px; animation: map-bob 2.6s ease-in-out infinite alternate; }
+  #map-pet { display: block; width: 48px; height: 48px; animation: map-bob 2.6s ease-in-out infinite alternate; }
   @keyframes map-bob { from { transform: translateY(-4px); } to { transform: translateY(4px); } }
-  /* the one start button, and the line for Friends Cove */
-  /* the start button stays clear of the sand (its crest is 38px above the tab bar) with room to spare */
-  #map-foot { position: relative; z-index: 1; flex: none; display: flex; flex-direction: column; align-items: center; padding: 0 16px 46px; }
-  #map-note { min-height: 20px; margin: 0 0 6px; font-size: 14px; color: #12304a; text-align: center; }
+  /* the status line and the one start button, on the deepest band; 16px clear of the tab bar */
+  #map-foot { position: relative; z-index: 1; flex: none; display: flex; flex-direction: column; align-items: center; padding: 0 16px 16px; }
+  #map-note { min-height: 18px; margin: 0 0 6px; font-size: 14px; line-height: 18px; color: #fff; text-align: center; }
   #map-go { width: min(240px, 100%); height: 52px; margin: 0; padding: 0 20px; border: 0; border-radius: 26px; background: var(--accent); color: #fff;
     font: inherit; font-size: 17px; font-weight: 600; cursor: pointer; white-space: nowrap; }
-  #map-build { position: absolute; left: 0; right: 0; bottom: 2px; margin: 0; text-align: center; font-size: 11px; color: rgba(18, 48, 74, 0.6); }
+  #map-build { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; text-align: center; font-size: 11px; color: #fff; }
   /* the tab bar */
   #tabbar { position: relative; z-index: 1; flex: none; display: flex; padding: 0 0 env(safe-area-inset-bottom, 0px);
     background: rgba(255, 255, 255, 0.94); border-top: 0.5px solid rgba(60, 60, 67, 0.29); }
@@ -816,16 +842,14 @@
   #map { background: #e8e4f3; }
   #map-box { max-width: 430px; margin: 0 auto; background: var(--bg); }
   #map[data-tab="map"] #map-box { background: linear-gradient(#e3f6fc 0%, #bfe9f7 35%, #9edcf2 75%, #8ad4ef 100%); }
-  #map:not([data-tab="map"]) #map-deco, #map:not([data-tab="map"]) #map-floor,
+  #map:not([data-tab="map"]) #map-deco,
   #map:not([data-tab="map"]) #map-field, #map:not([data-tab="map"]) #map-foot { display: none; }
   /* one header on every tab: title top left, the one pearl pill top right, both in the same place */
-  #map-head { max-width: none; align-items: flex-start; padding: calc(env(safe-area-inset-top, 0px) + 14px) 16px 10px; }
+  #map-head { max-width: none; align-items: flex-start; padding: calc(env(safe-area-inset-top, 0px) + 12px) 16px 8px; }
   #map-head h1 { font-size: 26px; line-height: 32px; font-weight: 500; color: #12304a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #map-head p { color: #12304a; }
   #map-head .pearl-pill { margin-top: 0; }
   #map-field { max-width: none; }
-  #map-floor .weed.l { left: 6px; }
-  #map-floor .weed.r { right: 6px; }
   #tabbar button { font-size: 11px; }
   /* the three screens that live in the column */
   #map-box > .screen { position: relative; inset: auto; z-index: 1; display: none; flex: 1 1 0; min-height: 0; flex-direction: column; justify-content: flex-start; background: none; }
@@ -1199,17 +1223,22 @@
 
 <div id="map" data-tab="map" aria-label="Jelly Drift">
   <div id="map-box">
+    <div id="map-bands" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
     <div id="map-deco" aria-hidden="true"></div>
-    <div id="map-floor" aria-hidden="true">
-      <svg class="weed l" viewBox="0 0 60 150"><path d="M8 150 Q2 90 16 20 Q26 90 24 150Z M30 150 Q28 110 42 70 Q50 120 46 150Z" fill="#5fc7a6" opacity="0.5"/></svg>
-      <svg class="weed r" viewBox="0 0 60 150"><path d="M14 150 Q12 100 26 54 Q34 110 30 150Z M36 150 Q30 80 46 10 Q56 80 52 150Z" fill="#5fc7a6" opacity="0.5"/></svg>
-      <svg class="sand" viewBox="0 0 480 40" preserveAspectRatio="none"><path d="M0 40 L0 18 Q80 6 160 14 Q260 26 340 12 Q420 2 480 14 L480 40Z" fill="#f5dfa6"/></svg>
-    </div>
     <header id="map-head">
       <button id="home-btn" type="button" aria-label="Back to the start screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v8.5a1.5 1.5 0 0 1-1.5 1.5H15v-6H9v6H5.5A1.5 1.5 0 0 1 4 19.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button>
-      <div class="grow"><h1 id="app-title">Jelly Drift</h1><p id="app-sub">Where to today?</p></div>
+      <div class="grow"><h1 id="app-title">Map</h1><p id="app-sub">Where to today?</p></div>
       <div class="pearl-pill" id="app-pearls"><i class="pearl-ico" aria-hidden="true"></i><span id="map-pearls">0</span><span class="sr"> pearls</span></div>
     </header>
+    <div id="map-card">
+      <div class="mc-row" id="goal-row">
+        <svg class="mc-ico" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="11" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="14" cy="14" r="6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="14" cy="14" r="2.6" fill="currentColor"/></svg>
+        <div class="mc-main"><p id="goal-text"></p><span class="mc-bar" aria-hidden="true"><i id="goal-fill"></i></span><p class="mc-cap" id="goal-cap"></p></div>
+        <div class="mc-end" id="goal-end"><i class="pearl-ico" aria-hidden="true"></i><span id="goal-amt"></span><span class="sr"> pearls</span></div>
+        <svg class="mc-done hidden" id="goal-done" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="currentColor"/><path d="M7 12.4l3.2 3.2L17 8.8" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <button class="mc-row hidden" id="evo-row" type="button"><canvas id="evo-pet" width="28" height="28" aria-hidden="true"></canvas><span class="mc-main" id="evo-text"></span><svg class="mc-chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5L10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </div>
     <div id="map-field">
       <button id="map-pet-spot" type="button" aria-label="Your pet: open it in the Pet Nursery"><span class="flip"><canvas id="map-pet" width="60" height="60"></canvas></span></button>
     </div>
@@ -1362,7 +1391,7 @@
     </section>
     <nav id="tabbar" role="tablist" aria-label="Sections">
       <button type="button" role="tab" data-tab="map" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4.5L3.5 6.5v13L9 17.5l6 2 5.5-2v-13L15 6.5z M9 4.5v13 M15 6.5v13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>Map</button>
-      <button type="button" role="tab" data-tab="nursery" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c-3.9 0-7 6-7 10.4a7 7 0 0 0 14 0C19 9 15.9 3 12 3z" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>Nursery</button>
+      <button type="button" role="tab" data-tab="nursery" id="tab-nursery" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c-3.9 0-7 6-7 10.4a7 7 0 0 0 14 0C19 9 15.9 3 12 3z" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>Nursery<span class="badge hidden" id="tab-nursery-dot" aria-hidden="true"></span></button>
       <button type="button" role="tab" data-tab="shop" id="tab-shop" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7.2a2 2 0 1 1 2-2.1c0 1-.8 1.5-2 2.4v1.3m0 0L3.4 15.1a1.5 1.5 0 0 0 .9 2.7h15.4a1.5 1.5 0 0 0 .9-2.7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Shop<span class="badge hidden" id="tab-shop-dot" aria-hidden="true"></span></button>
       <button type="button" role="tab" data-tab="profile" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4.5 20.5c.8-4 3.8-6 7.5-6s6.7 2 7.5 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Profile</button>
     </nav>

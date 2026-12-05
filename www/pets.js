@@ -142,9 +142,43 @@
     return `${name} growth: ${p.passes} of ${p.runs}`;
   }
 
+  // The daily goal: one a day from this fixed list, picked by the local date, so
+  // everyone gets the same goal all day. Any swim counts (solo or fight), by coral
+  // passed. It pays DAILY_REWARD pearls once, and starts over at local midnight.
+  // 5 pearls: the size of the first coral reward, about a third of a day of fight bonuses.
+  const DAILY_REWARD = 5;
+  const DAILY_GOALS = [
+    { text: 'Pass 15 coral in one swim', score: 15, runs: 1 },
+    { text: 'Pass 10 coral in 3 swims', score: 10, runs: 3 },
+    { text: 'Pass 25 coral in one swim', score: 25, runs: 1 },
+    { text: 'Pass 15 coral in 2 swims', score: 15, runs: 2 },
+    { text: 'Pass 30 coral in one swim', score: 30, runs: 1 },
+  ];
+  function dayKey(d) { return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+  /** Today's goal and how far along it is: { text, score, runs, best, passes, done, reward }. */
+  function daily() {
+    const d = new Date(), key = dayKey(d);
+    if (!s.daily || s.daily.day !== key) s.daily = { day: key, best: 0, passes: 0, done: false };
+    const n = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
+    return Object.assign({ reward: DAILY_REWARD }, DAILY_GOALS[n % DAILY_GOALS.length], s.daily, { day: undefined });
+  }
+  function dailyRun(score) {
+    const g = daily(), d = s.daily;
+    d.best = Math.max(d.best, score);
+    if (score >= g.score) d.passes = Math.min(g.runs, d.passes + 1);
+    if (!d.done && d.passes >= g.runs) { d.done = true; s.pearls += DAILY_REWARD; return DAILY_REWARD; }
+    return 0;
+  }
+  /** Pets whose swims are done and who wait to evolve: the companion first. */
+  function readyPets() {
+    const ids = Object.keys(s.owned).map(Number).filter((id) => { const p = progress(id); return p && p.ready; });
+    return ids.sort((a, b) => (b === s.selected) - (a === s.selected));
+  }
+
   /** Called by the game when a run ends. */
   function recordRun(score, pearls) {
     s.pearls += pearls;
+    dailyRun(score);
     const id = s.selected, pet = s.owned[id], r = rule(pet.stage, species(id));
     let ready = false;
     const passed = !!r && score >= r.score && pet.passes < r.runs; // once ready, more runs don't count
@@ -168,6 +202,7 @@
     // Hats and eyewear stay on.
     if (pet.style) { delete pet.style.hue; delete pet.style.pattern; }
     save(); renderButton();
+    if (window.ReefMap) window.ReefMap.render(); // the Nursery tab's dot clears once no pet waits to evolve
     showEvolution({ id, from: pet.stage - 1, to: pet.stage });
     return true;
   }
@@ -639,6 +674,7 @@
   window.Pets = {
     current, currentOf, recordRun, evolve, showEvolution, rule, open, close,
     growth: () => progress(s.selected), // the companion's growth, as the Nursery shows it (null: fully grown)
+    daily, readyPets,
     nameOf: (id) => nameOf(id, s.owned[id].stage),
     get selected() { return s.selected; },
     refresh() { if (document.body.classList.contains('pets-open')) { renderMine(); renderCollection(); setPearls(false); } }, milestone, nextMilestone, REWARD_EVERY,

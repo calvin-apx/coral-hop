@@ -1559,7 +1559,9 @@
   });
   window.addEventListener('pagehide', () => { if (state === PLAY) openRun(true); });
   keepClosedRun();
-  window.Game = { setMode, lobby, newNickname, setNickname, get nickname() { return playerName(); }, get mode() { return mode; }, get fights() { return fights; } };
+  window.Game = { setMode, lobby, newNickname, setNickname, get nickname() { return playerName(); }, get mode() { return mode; }, get fights() { return fights; },
+    // read-only, for the map's captions: win bonuses still paid today (shared by every fight), and what each pays
+    get winBonus() { return { left: Math.max(0, BONUS_PER_DAY - paidToday()), perDay: BONUS_PER_DAY, duel: MODES.duel.bonus, death: MODES.death.bonus, deathPlayers: MODES.death.rivals + 1 }; } };
 
   // Once we know real-player fights are on, clear the computer rivals off the start screen.
   Online.ready.then((on) => { if (on && state === READY && !net) reset(); renderFightMenu(); });
