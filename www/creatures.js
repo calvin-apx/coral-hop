@@ -874,8 +874,8 @@
   // two ruffled arms in the middle. Crown: a small crown.
   function flatJelly(ctx, f, t, o) {
     const T = Math.max(0, Math.min(3, f.tier != null ? f.tier : f.grow));
-    const W = [12, 15, 18, 20][T], H = [12, 14.5, 17, 19][T], rim = 3;
-    const BELL = '#ffc9df', DEEP = '#f590bf', TENT = '#ffd9e8', RING = '#ec86b9', INK = '#2b2440';
+    const W = [12, 15, 18, 20][T], H = [13.5, 16, 18.5, 20.5][T], rim = 3;
+    const BELL = '#ffc9df', SKIRT = '#ffb0d2', DEEP = '#f590bf', TENT = '#ffd9e8', RING = '#ec86b9', INK = '#2b2440';
     const pulse = 1 + Math.sin(t * 3) * 0.035, sw = (o.tilt || 0) * 8;
     const n = [3, 11, 13, 15][T], len = [7, 7, 8, 9][T];
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -908,6 +908,10 @@
       for (let i = 0; i < m; i++) { const x1 = -W + ((i + 1) * 2 * W) / m; ctx.quadraticCurveTo(x1 - W / m, 5.5, x1, 0); }
     }
     ctx.fill();
+    ctx.save(); ctx.clip(); ctx.fillStyle = SKIRT; // a deeper pink skirt round the rim, wavy on top
+    ctx.beginPath(); ctx.moveTo(-W - 2, 8); ctx.lineTo(-W - 2, -3);
+    for (let i = 0; i < 6; i++) { const x1 = -W - 2 + ((i + 1) * (2 * W + 4)) / 6; ctx.quadraticCurveTo(x1 - (W + 2) / 6, -5.2, x1, -3); }
+    ctx.lineTo(W + 2, 8); ctx.fill(); ctx.restore();
     if (T >= 2) { // the four horseshoe rings showing through the top of the bell
       ctx.strokeStyle = RING; ctx.lineWidth = 1.5;
       const cy = -H * 0.7; // a little four-leaf clover in the middle of the bell
@@ -3562,9 +3566,15 @@
   // A jelly's face. k.T is its stage: a baby gets big sparkly eyes set a little wider and
   // lower, a tiny smile and rosy cheeks, so it reads as a baby; a juvenile a little of that.
   function jellyFace(ctx, g, ey, t, o, k) {
-    const T = k.T == null ? 2 : k.T, boost = [1.38, 1.16, 1, 1][T], er0 = k.er || 2.1;
-    const INK = '#2b2440', WH = '#ffffff', er = er0 * boost, blink = (t % 3.4) < 0.12 ? 0.15 : 1;
+    const T = k.T == null ? 2 : k.T, boost = [1.24, 1.1, 1, 1][T], er0 = (k.er || 2.1) * 1.15;
+    const INK = '#2b2440', IRIS = '#4c4290', WH = '#ffffff', er = er0 * boost, blink = (t % 3.4) < 0.12 ? 0.15 : 1;
     g *= [1.12, 1.05, 1, 1][T]; ey += er0 * (boost - 1) * 0.5;
+    if (k.shine !== false) { // a soft flat shine on the top left of the bell, like a glossy jelly sweet
+      const sx = -g * 1.45, sy = ey - g * (k.shineUp || 1.05);
+      ctx.fillStyle = 'rgba(255,255,255,0.55)';
+      ctx.beginPath(); ctx.ellipse(sx, sy, g * 0.5, g * 0.25, -0.8, 0, TAU); ctx.fill();
+      E(ctx, sx + g * 0.5, sy - g * 0.42, g * 0.13, g * 0.13);
+    }
     if (k.ring) { ctx.fillStyle = WH; for (const ex of [-g, g]) E(ctx, ex, ey, er + 0.9, er + 0.9); }
     if (o.dead) {
       ctx.strokeStyle = INK; ctx.lineWidth = 1.6;
@@ -3572,15 +3582,16 @@
     } else {
       ctx.fillStyle = INK; for (const ex of [-g, g]) E(ctx, ex, ey, er, er * 1.1 * blink);
       if (blink === 1) {
-        ctx.fillStyle = WH; for (const ex of [-g, g]) E(ctx, ex + er * 0.3, ey - er * 0.38, er * 0.34, er * 0.34);
-        if (T <= 1) for (const ex of [-g, g]) E(ctx, ex - er * 0.32, ey + er * 0.4, er * 0.16, er * 0.16); // a second little sparkle
+        ctx.fillStyle = IRIS; for (const ex of [-g, g]) E(ctx, ex, ey + er * 0.42, er * 0.62, er * 0.48); // a lighter glint low in the eye
+        ctx.fillStyle = WH; for (const ex of [-g, g]) E(ctx, ex + er * 0.3, ey - er * 0.36, er * 0.4, er * 0.4); // a big sparkle
+        for (const ex of [-g, g]) E(ctx, ex - er * 0.38, ey + er * 0.4, er * 0.17, er * 0.17); // and a little one
       }
       ctx.strokeStyle = k.smile || INK; ctx.lineWidth = 1.2;
-      const sr = er0 * (T ? 0.8 : 0.62); // a baby's smile stays tiny
-      ctx.beginPath(); ctx.arc(0, ey + er + 0.3, sr, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+      const sr = er0 * (T ? 0.72 : 0.58); // a baby's smile stays tiny
+      ctx.beginPath(); ctx.arc(0, ey + er * 0.75, sr, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
     }
     const cs = [1.25, 1.1, 1, 1][T];
-    ctx.fillStyle = k.cheek; for (const ex of [-g - er - 1.3, g + er + 1.3]) E(ctx, ex, ey + er + 0.7, 1.9 * cs, 1.3 * cs);
+    ctx.fillStyle = k.cheek; for (const ex of [-g - er * 0.75, g + er * 0.75]) E(ctx, ex, ey + er + 1.3, 2 * cs, 1.3 * cs);
     lastFace = faceAt(ctx, [0, ey, g, 1, false]);
   }
 
