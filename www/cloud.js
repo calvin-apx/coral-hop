@@ -17,6 +17,10 @@
  *    later, and at once when the app is closed).
  * If the merge changes this device's progress the game reloads to show it
  * (never mid-swim).
+ * Only progress that belongs to no account is ever merged in. A device that
+ * last synced with another account (a shared phone, a second Google account)
+ * holds that account's progress, so it is swapped for this account's instead:
+ * otherwise switching accounts would copy pearls and pets from one to the other.
  */
 (function (root) {
   'use strict';
@@ -137,6 +141,15 @@
     try {
       const there = (await ref().once('value')).val() || {};
       if (uid !== user.uid) return; // signed out meanwhile
+      const last = parse(ls.getItem(SYNCED));
+      if (last && last.uid && last.uid !== uid) { // this device holds another account's progress
+        for (const k of KEYS) { if (there[k] != null) setItem.call(ls, k, there[k]); else ls.removeItem(k); }
+        setItem.call(ls, STAMP, String(there.at || 0));
+        setBase(pearlsHere());
+        ready = true;
+        reloadWhenFree(); // show this account's pets (or its first egg)
+        return;
+      }
       const m = merge(readHere(), there, baseFor(uid));
       if (m.hereChanged) {
         for (const k of KEYS) { if (m.save[k] != null) setItem.call(ls, k, m.save[k]); }

@@ -321,7 +321,7 @@
      The account lives in Shell House on the map. It spans the canvas column, not the window. */
   #account { display: none !important; }
   #topbar { position: fixed; z-index: 5; top: calc(env(safe-area-inset-top, 0px) + 12px); left: 50%; transform: translateX(-50%);
-    width: min(100vw, 75vh); box-sizing: border-box; padding: 0 14px; display: flex; justify-content: space-between; align-items: center; pointer-events: none; }
+    width: min(100vw, 62.5vh); box-sizing: border-box; padding: 0 14px; /* the play field's width: 400 × 640 (game.js) */ display: flex; justify-content: space-between; align-items: center; pointer-events: none; }
   #topbar > button { position: static; transform: none; pointer-events: auto; box-sizing: border-box; height: 44px; min-width: 44px; margin: 0;
     padding: 0 16px 0 12px; display: flex; align-items: center; gap: 6px; border-radius: 999px; font-size: 16px; font-weight: 600; color: var(--ink); }
   #topbar #fight-btn svg { width: 18px; height: 18px; flex: none; }
