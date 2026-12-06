@@ -874,7 +874,7 @@
   // two ruffled arms in the middle. Crown: a small crown.
   function flatJelly(ctx, f, t, o) {
     const T = Math.max(0, Math.min(3, f.tier != null ? f.tier : f.grow));
-    const W = [12, 15, 18, 20][T], H = [13.5, 16, 18.5, 20.5][T], rim = 3;
+    const W = [10.8, 13.5, 16.2, 18][T], H = [16.9, 20, 23.1, 25.6][T], rim = 3;
     const BELL = '#ffc9df', SKIRT = '#ffb0d2', DEEP = '#f590bf', TENT = '#ffd9e8', RING = '#ec86b9', INK = '#2b2440';
     const pulse = 1 + Math.sin(t * 3) * 0.035, sw = (o.tilt || 0) * 8;
     const n = [3, 11, 13, 15][T], len = [7, 7, 8, 9][T];
@@ -2841,7 +2841,7 @@
     // arms. Adult: a speckled mosaic of pale spots on the bell. Royal: a crown.
     blubber(ctx, f, P, t, o) {
       const T = Math.max(0, Math.min(3, f.tier != null ? f.tier : f.grow));
-      const W = [11, 13.5, 15.5, 16.5][T], H = [12, 14.5, 17, 18][T], rim = 2;
+      const W = [9.9, 12.2, 14, 14.8][T], H = [15, 18.1, 21.3, 22.5][T], rim = 2;
       const BELL = '#6f95ee', BELLD = '#5a7fdc', DOT = '#a9c1f7', ARM = '#9a8ff0', FRILL = '#c9c0ff', WH = '#ffffff', INK = '#2b2440';
       const pulse = 1 + Math.sin(t * 3) * 0.04, sw = (o.tilt || 0) * 6;
 
@@ -2886,7 +2886,7 @@
     // and the pale ribbon arms. Adult: darker stripes running down the bell. Royal: a crown.
     nettle(ctx, f, P, t, o) {
       const T = Math.max(0, Math.min(3, f.tier != null ? f.tier : f.grow));
-      const W = [11, 13, 15, 16][T], H = [10, 12, 13.5, 14.5][T], rim = 0;
+      const W = [9.9, 11.7, 13.5, 14.4][T], H = [12.5, 15, 16.9, 18.1][T], rim = 0;
       const BELL = '#f5a53a', BELLD = '#d9822a', STRIPE = '#c96a22', TENT = '#e8782a', RIB = '#fff1d6', RIBD = '#f6d9a8', WH = '#ffffff', INK = '#2b2440';
       const pulse = 1 + Math.sin(t * 3) * 0.05, sw = (o.tilt || 0) * 6;
 
@@ -3032,7 +3032,7 @@
     // frilly arms. Adult: more spots and white clubs on the arm tips. Royal: a crown.
     lagoon(ctx, f, P, t, o) {
       const T = Math.max(0, Math.min(3, f.tier != null ? f.tier : f.grow));
-      const W = [11, 13.5, 15, 16][T], H = [11, 13, 14.5, 15.5][T], rim = 1;
+      const W = [9.9, 12.2, 13.5, 14.4][T], H = [13.8, 16.3, 18.1, 19.4][T], rim = 1;
       const BELL = '#c99766', BELLD = '#a57447', SPOT = '#fff5e4', ARM = '#b07f52', FRILL = '#dcb88c', CLUB = '#fbefd9';
       const pulse = 1 + Math.sin(t * 3) * 0.04, sw = (o.tilt || 0) * 6;
       const xs = T === 0 ? [-0.3, 0.3] : [-0.5, -0.17, 0.17, 0.5], len = [6, 11, 13, 14][T];
@@ -3067,7 +3067,7 @@
     // purple stripes. Adult: long tentacles and long frilly pink arms. Royal: a crown.
     purplestripe(ctx, f, P, t, o) {
       const T = Math.max(0, Math.min(3, f.tier != null ? f.tier : f.grow));
-      const W = [11, 13, 15, 16][T], H = [10, 12, 13.5, 14.5][T], rim = 0;
+      const W = [9.9, 11.7, 13.5, 14.4][T], H = [12.5, 15, 16.9, 18.1][T], rim = 0;
       const BELL = '#ead6f3', BELLD = '#cfb2e0', STRIPE = '#9349bd', TENT = '#7b2f7e', RIB = '#f9d3e8', RIBD = '#eeb0d3';
       const pulse = 1 + Math.sin(t * 3) * 0.05, sw = (o.tilt || 0) * 6;
       const nt = [4, 6, 8, 8][T], tl = [8, 14, 24, 26][T];
@@ -3111,7 +3111,7 @@
     // thin lines down the bell. Royal: a crown.
     flowerhat(ctx, f, P, t, o) {
       const T = Math.max(0, Math.min(3, f.tier != null ? f.tier : f.grow));
-      const W = [10, 12, 13.5, 14.5][T], H = [10, 11.5, 13, 14][T], rim = 2;
+      const W = [9, 10.8, 12.2, 13.1][T], H = [12.5, 14.4, 16.3, 17.5][T], rim = 2;
       const BELL = '#b8e1f0', BELLD = '#93c9dc', LINE = '#86c1d4', STEM = '#e2cf3e', TIP = '#ff5fa8', TIP2 = '#a45be0';
       const pulse = 1 + Math.sin(t * 3) * 0.05, sw = (o.tilt || 0) * 6;
       // where tentacles grow: round the rim on a baby, then all over the bell (not the very top, where a crown sits)
@@ -3357,7 +3357,7 @@
     // long deep red mane and frilly arms. Royal: a crown.
     lionsmane(ctx, f, P, t, o) {
       const T = Math.max(0, Math.min(3, f.tier != null ? f.tier : f.grow));
-      const W = [11, 13.5, 15.5, 16.5][T], H = [9.5, 11, 12.5, 13][T], rim = 0;
+      const W = [9.9, 12.2, 14, 14.8][T], H = [11.9, 13.8, 15.6, 16.3][T], rim = 0;
       const BELL = '#f2763a', BELLD = '#d9572a', MANE = ['#f6b26b', '#e8823e', '#c8473a'][Math.min(T, 2)], MANE2 = '#ffd9a0', ARM = '#ffc59a';
       const pulse = 1 + Math.sin(t * 3) * 0.05, sw = (o.tilt || 0) * 6;
       const nt = [5, 14, 18, 18][T], tl = [8, 16, 22, 24][T];
@@ -3388,7 +3388,7 @@
     // the spokes. Adult: the glowing dots and many fine tentacles. Royal: a crown.
     crystal(ctx, f, P, t, o) {
       const T = Math.max(0, Math.min(3, f.tier != null ? f.tier : f.grow));
-      const W = [11, 13.5, 15.5, 16.5][T], H = [8, 9.5, 10.5, 11][T], rim = 1;
+      const W = [9.9, 12.2, 14, 14.8][T], H = [10, 11.9, 13.1, 13.8][T], rim = 1;
       const BELL = '#d5eef8', BELLD = '#a9d6ea', LINE = '#8fc6de', TENT = '#a9d6ea', GLOW = '#56e0a8', GLOWL = '#c6ffe6';
       const pulse = 1 + Math.sin(t * 3) * 0.05, sw = (o.tilt || 0) * 6;
       const nt = [5, 9, 15, 15][T], tl = [7, 10, 14, 15][T];
@@ -3444,7 +3444,7 @@
     // Adult: little dark eyes in a row along the sides. Royal: a crown.
     boxjelly(ctx, f, P, t, o) {
       const T = Math.max(0, Math.min(3, f.tier != null ? f.tier : f.grow));
-      const W = [9.5, 11.5, 13, 13.5][T], H = [10, 12, 13.5, 14][T], rim = 2;
+      const W = [8.6, 10.3, 11.7, 12.2][T], H = [12.5, 15, 16.9, 17.5][T], rim = 2;
       const BELL = '#c9e0ff', BELLD = '#9fc2f2', TENT = '#86a9e6', DARK = '#3b4a7a';
       const pulse = 1 + Math.sin(t * 3) * 0.04, sw = (o.tilt || 0) * 6;
       const per = [1, 3, 3, 4][T], tl = [8, 18, 22, 24][T];
