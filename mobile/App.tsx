@@ -11,7 +11,8 @@ import { BackHandler, Linking, Platform, Pressable, StyleSheet, Text, View } fro
 import { StatusBar } from 'expo-status-bar';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { WebView } from 'react-native-webview';
+import { WebView, type WebViewMessageEvent } from 'react-native-webview';
+import { signInWithGoogle } from './googleSignIn';
 
 const GAME_URL = 'https://jelly-drift.jelly-drift.workers.dev';
 const REEF = '#bfe9f7'; // the game's own pastel reef blue (www/index.html)
@@ -21,10 +22,13 @@ const INK = '#0d4c6b';
 const Web = WebView<object>;
 type Web = WebView<object>;
 
-// Sign-in pages. In a WebView the game's sign-in pop-up would load these over
-// the game, and Google refuses embedded WebViews (403 disallowed_useragent), so
-// the player would be stuck on an error page. They are never opened: the game
-// then reports that sign-in did not open, and guest play carries on.
+// Tells the game it runs in this app, before its scripts start: www/auth.js
+// then asks the app to sign in (googleSignIn.ts) instead of opening a pop-up.
+const APP_MARKER = `window.JellyDriftApp = ${JSON.stringify({ app: 'expo', platform: Platform.OS, signIn: ['google.com'] })}; true;`;
+
+// Sign-in pages. In a WebView a sign-in pop-up would load these over the game,
+// and Google refuses embedded WebViews (403 disallowed_useragent), so the
+// player would be stuck on an error page. They are never opened in the view.
 const SIGN_IN = /^https:\/\/([a-z0-9-]+\.)*(accounts\.google\.com|google\.com\/o\/oauth2|facebook\.com|appleid\.apple\.com)|\/__\/auth\/handler/i;
 
 /** May the game's own view go to this address? Other sites open in the phone's browser. */
@@ -57,6 +61,20 @@ export default function App() {
     return () => sub.remove();
   }, []);
 
+  // The game asks to sign in: do it natively and hand the answer back to the page.
+  const signingIn = useRef(false);
+  const onMessage = useCallback(async (e: WebViewMessageEvent) => {
+    if (!e.nativeEvent.url.startsWith(GAME_URL)) return; // only the game itself may ask
+    let m: { type?: string; provider?: string; id?: number };
+    try { m = JSON.parse(e.nativeEvent.data); } catch { return; }
+    if (m.type !== 'jd-sign-in' || typeof m.id !== 'number') return;
+    const answer = m.provider !== 'google.com' ? { error: 'not-set-up' }
+      : signingIn.current ? { error: 'busy' }
+      : await (async () => { signingIn.current = true; try { return await signInWithGoogle(); } finally { signingIn.current = false; } })();
+    const reply = JSON.stringify({ id: m.id, ...answer });
+    web.current?.injectJavaScript(`window.JellyAuth && window.JellyAuth.appResult(${reply}); true;`);
+  }, []);
+
   const retry = useCallback(() => {
     setOffline(false);
     setLoaded(false);
@@ -75,6 +93,8 @@ export default function App() {
             style={styles.web}
             containerStyle={styles.web}
             originWhitelist={['https://*', 'about:*', 'blob:*', 'data:*']}
+            injectedJavaScriptBeforeContentLoaded={APP_MARKER}
+            onMessage={onMessage}
             onShouldStartLoadWithRequest={stayInGame}
             onOpenWindow={(e) => stayInGame({ url: e.nativeEvent.targetUrl })}
             javaScriptEnabled

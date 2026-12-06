@@ -11,6 +11,14 @@
  * Capacitor bridge. In a browser (the web version) they use Firebase's own
  * pop-up sign-in, which needs the config in firebase-config.js; without it
  * only guest play is available.
+ *
+ * In the Expo app (mobile/), the game runs in a WebView, where Google refuses
+ * its sign-in page. There the app signs in natively (the phone's browser) and
+ * hands the Google ID token to this page, which signs Firebase in with it, the
+ * same way linkWeb() does for the Capacitor apps. The app says it is there
+ * with window.JellyDriftApp ({ signIn: ['google.com'] }) and is reached through
+ * window.ReactNativeWebView.postMessage; it answers by calling
+ * JellyAuth.appResult({ id, idToken, accessToken } | { id, cancelled } | { id, error }).
  */
 (() => {
   'use strict';
@@ -20,6 +28,9 @@
   const isNative = !!(cap && cap.isNativePlatform && cap.isNativePlatform());
   const platform = cap && cap.getPlatform ? cap.getPlatform() : 'web';
   const plugin = () => (isNative && cap.Plugins ? cap.Plugins.FirebaseAuthentication : null);
+  // The Expo app's WebView (never together with Capacitor).
+  const shell = !isNative && window.ReactNativeWebView && window.JellyDriftApp ? window.JellyDriftApp : null;
+  const shellCan = (providerId) => !!(shell && Array.isArray(shell.signIn) && shell.signIn.includes(providerId));
 
   // Web sign-in: the firebase object once it has loaded, else null.
   let webFb = null;
@@ -110,7 +121,12 @@
     try {
       let result;
       if (p) { result = await p[method](); await linkWeb(providerId, result); }
-      else {
+      else if (shell) {
+        if (!shellCan(providerId)) throw new Error('not-in-app');
+        const t = await askShell(providerId);
+        const A = webFb.auth;
+        result = await webFb.auth().signInWithCredential(A.GoogleAuthProvider.credential(t.idToken, t.accessToken || null));
+      } else {
         const A = webFb.auth;
         const provider = providerId === 'google.com' ? new A.GoogleAuthProvider()
           : providerId === 'facebook.com' ? new A.FacebookAuthProvider() : new A.OAuthProvider('apple.com');
@@ -123,7 +139,8 @@
       const text = String((err && (err.message || err.code)) || err);
       // Backing out of the provider's own screen is not an error worth shouting about.
       msg(/cancel|popup-closed/i.test(text) ? 'Sign-in cancelled.'
-        : /popup-blocked/i.test(text) ? 'Your browser blocked the sign-in window. Allow pop-ups and try again.' : 'Could not sign in with ' + label + '. Please try again.');
+        : /not-set-up|not-in-app/i.test(text) ? label + ' sign-in is not ready in this app yet. Play as guest for now.'
+        : /popup-blocked/i.test(text) && !shell ?'Your browser blocked the sign-in window. Allow pop-ups and try again.' : 'Could not sign in with ' + label + '. Please try again.');
       console.warn('[auth] ' + providerId + ' sign-in failed:', text);
     } finally {
       busy(false);
@@ -142,6 +159,25 @@
         : new A.OAuthProvider('apple.com').credential({ idToken: c.idToken, rawNonce: c.nonce });
       await fb.auth().signInWithCredential(cred);
     } catch (e) { console.warn('[auth] could not link the account for saving:', e && e.message); }
+  }
+
+  // Expo app: ask it to sign in natively; resolves with { idToken, accessToken }.
+  const asks = new Map();
+  let askId = 0;
+  function askShell(providerId) {
+    return new Promise((ok, fail) => {
+      const id = ++askId;
+      const timer = setTimeout(() => { asks.delete(id); fail(new Error('No answer from the app')); }, 10 * 60 * 1000);
+      asks.set(id, { ok, fail, timer });
+      window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'jd-sign-in', provider: providerId, id }));
+    });
+  }
+  function appResult(r) {
+    const a = r && asks.get(r.id);
+    if (!a) return;
+    asks.delete(r.id); clearTimeout(a.timer);
+    if (r.idToken) a.ok({ idToken: r.idToken, accessToken: r.accessToken || null });
+    else a.fail(new Error(r.cancelled ? 'cancelled' : String(r.error || 'no token')));
   }
 
   function playAsGuest() {
@@ -188,6 +224,8 @@
   // ---------- wire up ----------
   // Apple requires its own sign-in wherever other social logins are offered on iOS.
   if (platform === 'ios') $('btn-apple').classList.remove('hidden');
+  // The Expo app offers only the sign-ins it can do natively (Google for now).
+  if (shell) for (const [id, el] of [['google.com', 'btn-google'], ['facebook.com', 'btn-facebook']]) $(el).classList.toggle('hidden', !shellCan(id));
 
   $('btn-google').addEventListener('click', () => signIn('google.com'));
   $('btn-facebook').addEventListener('click', () => signIn('facebook.com'));
@@ -217,6 +255,6 @@
   window.JellyAuth = {
     get session() { return session; },
     get isOpen() { return document.body.classList.contains('auth-open'); },
-    open, close, maybeAsk, signOut,
+    open, close, maybeAsk, signOut, appResult,
   };
 })();

@@ -15,13 +15,34 @@ The game itself lives in `../www` and is not changed here.
 Expo Go shows its own icon and name; the Jelly Drift icon, name and splash
 appear only in a real build.
 
-## Sign-in
+## Sign-in (Google)
 
-Google (and Facebook) refuse sign-in inside an embedded WebView
-(`403 disallowed_useragent`), and the Capacitor Firebase plugin the iOS/Android
-apps use is not available here. So the app never opens the sign-in pages in its
-view: guest play works, sign-in does not. Fix to come: sign in natively
-(expo-auth-session or the system browser) and hand the account to the game.
+Google refuses sign-in inside an embedded WebView (`403 disallowed_useragent`),
+so the app does it itself ([googleSignIn.ts](googleSignIn.ts)): the game's
+"Google" button asks the app, the app opens Google in the phone's browser
+sheet (expo-auth-session, code flow + PKCE), and hands the Google ID token to
+the page, which signs Firebase in with it (`www/auth.js`). The account save
+then works exactly as on the web. Facebook is hidden in the app for now.
+
+**Expo Go:** not possible. Google sends the player back to the app by its
+bundle id (`com.jellydrift.app:/oauthredirect`), and Expo Go is a different app.
+There the button says "Google sign-in is not ready in this app yet" and guest
+play goes on. Use a development build (`eas build --profile development`) or a
+store build.
+
+**To switch it on** (Google Cloud console of the Firebase project, APIs &
+Services → Credentials → Create credentials → OAuth client ID):
+
+1. **iOS** client: bundle ID `com.jellydrift.app`. Paste its client ID into
+   `app.json` → `expo.extra.googleSignIn.iosClientId`.
+2. **Android** client: package `com.jellydrift.app`, SHA-1 of the signing key
+   (`npx eas-cli@latest credentials` shows it after the first EAS Android
+   build). In the client's Advanced settings, turn on **Custom URI scheme**.
+   Paste its client ID into `androidClientId`.
+3. They must be in the same Google Cloud project as Firebase (Firebase accepts
+   ID tokens from that project's clients). Google must already be switched on
+   under Firebase → Authentication → Sign-in method (it is, for the web game).
+4. Rebuild the app (client IDs and the URL scheme are baked into the build).
 
 ## Store builds (EAS)
 

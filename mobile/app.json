@@ -2,7 +2,10 @@
   "expo": {
     "name": "Jelly Drift",
     "slug": "jelly-drift",
-    "scheme": "jellydrift",
+    "scheme": [
+      "jellydrift",
+      "com.jellydrift.app"
+    ],
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -37,7 +40,14 @@
           "resizeMode": "cover",
           "backgroundColor": "#ffffff"
         }
-      ]
-    ]
+      ],
+      "expo-web-browser"
+    ],
+    "extra": {
+      "googleSignIn": {
+        "iosClientId": "",
+        "androidClientId": ""
+      }
+    }
   }
 }

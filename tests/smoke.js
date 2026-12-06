@@ -633,6 +633,72 @@ function check(cond, what) { if (!cond) throw new Error(what); }
     return r.inRoom;
   });
 
+  // The Expo app (mobile/): the page asks the app to sign in with Google, and
+  // signs Firebase in with the ID token it hands back. A pretend app and a
+  // pretend Firebase stand in, on this page load only.
+  await step('Expo app: Google sign-in hands the token to the page; no pop-up', async () => {
+    const { identifier } = await send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => {
+      if (!/apptest/.test(location.search)) return;
+      window.__posted = []; window.__answer = null;
+      window.JellyDriftApp = { app: 'expo', platform: 'ios', signIn: ['google.com'] };
+      window.ReactNativeWebView = { postMessage(s) { const m = JSON.parse(s); __posted.push(m);
+        setTimeout(() => JellyAuth.appResult(Object.assign({ id: m.id }, __answer)), 50); } };
+      const snap = { val: () => null, forEach() {}, key: null };
+      const ref = () => new Proxy(function () {}, { get: (t, k) => k === 'then' ? undefined
+        : k === 'once' ? (...a) => { const cb = a.find((x) => typeof x === 'function'); if (cb) cb(snap); return Promise.resolve(snap); }
+        : k === 'transaction' ? () => Promise.resolve({ committed: false, snapshot: snap })
+        : k === 'on' ? (e, cb) => cb : () => ref() });
+      let user = null; const subs = [];
+      const tell = () => subs.slice().forEach((f) => f(user));
+      const auth = { get currentUser() { return user; },
+        onAuthStateChanged(cb) { subs.push(cb); setTimeout(() => cb(user)); return () => { const i = subs.indexOf(cb); if (i >= 0) subs.splice(i, 1); }; },
+        async signInAnonymously() { user = { uid: 'anon1', isAnonymous: true }; tell(); return { user }; },
+        async signInWithCredential(c) { window.__cred = c; user = { uid: 'g1', isAnonymous: false, displayName: 'Test Jelly', providerData: [{ providerId: 'google.com' }] }; tell(); return { user }; },
+        async signInWithPopup() { window.__popup = true; throw new Error('auth/popup-blocked'); },
+        async signOut() { user = null; tell(); } };
+      const authFn = () => auth;
+      authFn.GoogleAuthProvider = Object.assign(function () {}, { credential: (idToken, accessToken) => ({ providerId: 'google.com', idToken, accessToken }) });
+      authFn.FacebookAuthProvider = function () {}; authFn.OAuthProvider = function () {};
+      const fb = Promise.resolve({ auth: authFn, database: () => ({ ref }) });
+      Object.defineProperty(window, 'JellyFirebase', { get: () => fb, set() {}, configurable: true });
+    })();` });
+    try {
+      await go(base + '/?net=local&apptest');
+      const r = await run(`
+        await window.JellyFirebase; await new Promise((ok) => setTimeout(ok, 100));
+        const hidden = (id) => document.getElementById(id).classList.contains('hidden');
+        const buttons = { google: !hidden('btn-google'), facebook: !hidden('btn-facebook'), apple: !hidden('btn-apple') };
+        const m = () => document.getElementById('auth-msg').textContent;
+        JellyAuth.open();
+        __answer = { cancelled: true };
+        document.getElementById('btn-google').click();
+        await __until(() => /cancelled/.test(m()), 3000);
+        const cancelled = m(), stillGuest = !JellyAuth.session || JellyAuth.session.mode !== 'user';
+        __answer = { error: 'not-set-up' };
+        document.getElementById('btn-google').click();
+        await __until(() => /not ready/.test(m()), 3000);
+        const notReady = m();
+        __answer = { idToken: 'test-id-token', accessToken: 'test-access' };
+        document.getElementById('btn-google').click();
+        await __until(() => JellyAuth.session && JellyAuth.session.mode === 'user', 3000);
+        const s = JellyAuth.session;
+        return { buttons, posted: __posted, cancelled, stillGuest, notReady, cred: window.__cred, popup: !!window.__popup,
+          name: s.name, provider: s.provider, closed: !JellyAuth.isOpen, chip: document.getElementById('account-name').textContent };`);
+      check(r.buttons.google && !r.buttons.facebook && !r.buttons.apple, 'in the app only Google should be offered: ' + JSON.stringify(r.buttons));
+      check(r.posted.length === 3 && r.posted.every((m) => m.type === 'jd-sign-in' && m.provider === 'google.com'), 'each tap should ask the app: ' + JSON.stringify(r.posted));
+      check(r.cancelled === 'Sign-in cancelled.' && r.stillGuest, 'backing out should say cancelled and stay a guest: ' + r.cancelled);
+      check(/Google sign-in is not ready in this app/.test(r.notReady) && !/pop-up|browser blocked/i.test(r.notReady), 'an app without Google set up should say so: ' + r.notReady);
+      check(!r.popup, 'the app must never open the web pop-up');
+      check(r.cred && r.cred.providerId === 'google.com' && r.cred.idToken === 'test-id-token' && r.cred.accessToken === 'test-access', 'Firebase should get the Google token: ' + JSON.stringify(r.cred));
+      check(r.name === 'Test Jelly' && r.provider === 'google.com' && r.closed && r.chip === 'Test Jelly', 'signed in, the sheet closes and the chip shows the name: ' + JSON.stringify(r));
+      await run(`await JellyAuth.signOut();`);
+      return 'signed in as ' + r.name;
+    } finally {
+      await send('Page.removeScriptToEvaluateOnNewDocument', { identifier });
+      await run(`localStorage.removeItem('jd_session');`);
+    }
+  });
+
   await step('no uncaught errors', async () => {
     check(!cdp.errors.length, cdp.errors.length + ' error(s):\n    ' + cdp.errors.join('\n    '));
   });
