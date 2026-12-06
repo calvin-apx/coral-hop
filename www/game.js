@@ -1121,12 +1121,13 @@
   // The tallest kelp blade reaches 102 units above the sand (drawBackground); the start
   // screen keeps clear of it, with a little open water to spare.
   const KELP_TOP = FLOOR - 102 - 10;
-  // The start screen is one centred column: title, subtitle, pet, name, button, hint,
-  // labels. It sits between the top bar and the kelp; on short screens the pet
+  // The start screen is one centred column: title, pet, name, button, how-to hint (only
+  // until the first swim that scores), labels. It sits between the top bar and the kelp; on short screens the pet
   // shrinks (down to 100pt) before anything may overlap. Play-field units.
   function soloLayout() {
     const top = sy(barBottom + 12), bottom = KELP_TOP;
-    const rows = [['title', 30], ['gap', 2], ['sub', 18], ['gap', 18], ['pet', 0], ['gap', 8], ['name', 20], ['gap', 20], ['btn', 52], ['gap', 14], ['hint', 18], ['gap', 6], ['labels', 18]];
+    const hint = best > 0 ? [] : [['gap', 14], ['hint', 18]];
+    const rows = [['title', 30], ['gap', 18], ['pet', 0], ['gap', 8], ['name', 20], ['gap', 20], ['btn', 52], ...hint, ['gap', best > 0 ? 14 : 6], ['labels', 18]];
     const fixed = rows.reduce((a, [, h]) => a + pt(h), 0);
     const petH = Math.max(pt(100), Math.min(pt(130), bottom - top - fixed));
     let y = top + Math.max(0, (bottom - top - fixed - petH) / 2);
@@ -1135,19 +1136,18 @@
     const pet = window.Pets.current();
     // measured at half size, so the zoom limit for tiny baby drawings never caps it
     const petS = window.Creatures.fitZoom(pet.sp, pet.stage, { fill: 0.5, style: pet.style }) * petH / 46;
-    return { titleY: at.title, subY: at.sub, petY: at.pet, petS, nameY: at.name, btnY: at.btn, btnH: pt(52), howY: at.hint, goalY: at.labels };
+    return { titleY: at.title, petY: at.pet, petS, nameY: at.name, btnY: at.btn, btnH: pt(52), howY: at.hint, goalY: at.labels };
   }
   function drawSoloStart() {
     const cx = W / 2, L = soloLayout();
     plain('Solo swim', cx, L.titleY, pt(26), NAVY, 500);
-    plain('A reef adventure', cx, L.subY, pt(14), NAVY, 400);
     plain(window.Pets.nameOf(window.Pets.selected), cx, L.nameY, pt(16), NAVY, 500);
     // the one filled button: at most 320pt wide, 40pt from the edges on a phone; a slow pulse
     const k = calm() ? 1 : 1 + Math.sin(time * 2.4) * 0.018;
     const bw = Math.min(pt(320), W - pt(80)) * k, bh = L.btnH * k;
     ctx.fillStyle = ACCENT; roundRect(cx - bw / 2, L.btnY - bh / 2, bw, bh, bh / 2); ctx.fill();
     plain('Tap to swim', cx, L.btnY + 1, pt(17), '#ffffff', 600);
-    plain('Tap to swim up. Dodge the coral.', cx, L.howY, pt(14), NAVY, 400);
+    if (L.howY) plain('Tap to swim up. Dodge the coral.', cx, L.howY, pt(14), NAVY, 400); // for new players only
     const g = window.Pets.growth(), items = [];
     if (g) items.push([g.ready ? 'Ready to evolve' : g.passes + ' of ' + g.runs + ' swims done', sproutIcon]); // the Nursery's words
     if (best > 0) items.push(['Best ' + best, navyTrophy]);
@@ -1445,7 +1445,7 @@
       const rows = [];
       if (detail) { rows.push(['detail', y]); y += 24; }
       if (runResult) {
-        rows.push(['pearls', y]); y += 24;
+        if (runPearls + bonus + runReward > 0) { rows.push(['pearls', y]); y += 24; } // no "+0 pearls" line
         if (pearlParts(bonus).length > 1) { rows.push(['parts', y]); y += 20; }
         rows.push(['progress', y]); y += 22;
         if (note) { rows.push(['note', y]); y += 20; }

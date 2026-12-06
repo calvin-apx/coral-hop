@@ -141,7 +141,7 @@ function check(cond, what) { if (!cond) throw new Error(what); }
 
   await step('app shell: tabs switch whole screens, one header and pearl pill, nothing under the tab bar', async () => {
     const r = await run(`
-      if (document.body.classList.contains('home-open')) document.getElementById('home-play').click(); // from the start screen to the map
+      if (document.body.classList.contains('home-open')) { Home.close(); ReefMap.show('map'); } // from the start screen to the map (Play now starts a swim)
       const tab = (t) => document.querySelector('#tabbar [data-tab="' + t + '"]').click();
       const seen = (el) => !!el && el.offsetParent !== null && getComputedStyle(el).visibility !== 'hidden';
       const out = {};

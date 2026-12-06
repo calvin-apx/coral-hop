@@ -287,13 +287,13 @@
     $('pet-use').classList.toggle('hidden', mine);
     $('pet-status').classList.toggle('hidden', !mine);
     const p = progress(viewing);
-    // still growing: the rule, a bar and "N of M done"; fully grown: one row with a crown
+    // still growing: "Evolve · N of M swims", a bar and which swims count; fully grown: one row with a crown
     $('grow-on').classList.toggle('hidden', !p); $('grow-ico').classList.toggle('hidden', !p);
     $('grow-done').classList.toggle('hidden', !!p); $('grow-crown').classList.toggle('hidden', !!p);
     if (p) {
-      $('pet-progress').textContent = p.ready ? 'Ready to evolve' : goalText(p);
+      $('pet-progress').textContent = p.ready ? 'Ready to evolve' : `Evolve · ${p.passes} of ${p.runs} swims`;
       $('pet-bar-fill').style.width = Math.round((p.passes / p.runs) * 100) + '%';
-      $('pet-bar-text').textContent = p.ready ? `All ${p.runs} swims done · evolving costs ${p.cost} pearls` : doneText(p);
+      $('pet-bar-text').textContent = p.ready ? `All ${p.runs} swims done · evolving costs ${p.cost} pearls` : `Swims count once you pass ${p.score} coral`;
     } else $('grow-done').textContent = `Fully grown · ${sp.top} form`;
     // the Evolve button: only once the runs are done; greyed out until there are enough pearls
     const evo = $('pet-evolve'), short = p && p.ready ? p.cost - s.pearls : 0;
