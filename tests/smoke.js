@@ -141,7 +141,7 @@ function check(cond, what) { if (!cond) throw new Error(what); }
 
   await step('app shell: tabs switch whole screens, one header and pearl pill, nothing under the tab bar', async () => {
     const r = await run(`
-      if (document.body.classList.contains('home-open')) document.getElementById('home-play').click(); // from the start screen to the map
+      if (document.body.classList.contains('home-open')) { Home.close(); ReefMap.show('map'); } // from the start screen to the map (Play now starts a swim)
       const tab = (t) => document.querySelector('#tabbar [data-tab="' + t + '"]').click();
       const seen = (el) => !!el && el.offsetParent !== null && getComputedStyle(el).visibility !== 'hidden';
       const out = {};
@@ -310,12 +310,14 @@ function check(cond, what) { if (!cond) throw new Error(what); }
       const y0 = J.jelly.y; await new Promise((ok) => setTimeout(ok, 400));
       const frozen = J.jelly.y === y0;
       document.getElementById('dm-keep').click();
-      await new Promise((ok) => setTimeout(ok, 200));
+      await new Promise((ok) => setTimeout(ok, 300));
+      const waits = J.jelly.y === y0; // frozen until the first tap
+      J.press(); await new Promise((ok) => setTimeout(ok, 200));
       const moving = J.jelly.y !== y0;
-      return { button, open, frozen, moving, menu: document.body.classList.contains('duel-menu') };`);
+      return { button, open, frozen, waits, moving, menu: document.body.classList.contains('duel-menu') };`);
     check(!r.button, 'a duel has no pause button');
     check(r.open, 'going to the background opens the pause card');
-    check(r.frozen && r.moving && !r.menu, 'a computer duel pauses, and Keep playing goes on');
+    check(r.frozen && r.waits && r.moving && !r.menu, 'a computer duel pauses; after Keep playing it waits for a tap, then goes on: ' + JSON.stringify(r));
   });
 
   for (const mode of ['duel', 'death']) {
@@ -370,6 +372,32 @@ function check(cond, what) { if (!cond) throw new Error(what); }
     check(chat.allowed({ u: 'a', n: 'b', t: 'hi' }, false) && chat.allowed({ u: 'a', n: 'b', t: 'hi' }, true), 'typed in every room');
     check(!rules.includes("code').val().length === 4"), 'the database rules should allow typing in public rooms too');
     return r.max + ' letters';
+  });
+
+  await step('account save: device and account progress merge, nothing lost, pearls counted like a bank', async () => {
+    const C = require('../www/cloud.js');
+    const pc = { gen: 9, ids: 9, selected: 3, pearls: 120, owned: { 3: { stage: 2, passes: 1 }, 5: { stage: 0, passes: 4 } }, items: { tophat: 1 } };
+    const phone = { gen: 9, ids: 9, selected: 7, pearls: 40, owned: { 7: { stage: 1, passes: 0 }, 5: { stage: 1, passes: 0 } }, items: { heart: 1 } };
+    const m = C.merge({ jd_pets: JSON.stringify(phone), jd_best_coral: '12', jd_fights: JSON.stringify({ duel: 2, day: 'd', paid: 1 }), jd_nick: 'Phone Jelly', at: 200 },
+      { jd_pets: JSON.stringify(pc), jd_best_coral: '30', jd_fights: JSON.stringify({ duel: 5, death: 1, day: 'd', paid: 3 }), jd_nick: 'PC Jelly', at: 100 });
+    const p = JSON.parse(m.save.jd_pets), fi = JSON.parse(m.save.jd_fights);
+    check(Object.keys(p.owned).sort().join() === '3,5,7' && p.owned[5].stage === 1 && p.owned[3].stage === 2, 'every pet from both, at the higher stage: ' + JSON.stringify(p.owned));
+    check(p.items.tophat && p.items.heart, 'items bought on either device are kept');
+    check(p.pearls === 160 && p.selected === 7 && m.save.jd_nick === 'Phone Jelly', 'a device that never synced brings all its pearls; pet and name from the device played last: ' + p.pearls);
+    // a synced device: the account's pearls plus what this device earned since (here 300 → 340, the account got +20 elsewhere)
+    const pet1 = (pearls) => JSON.stringify({ gen: 9, ids: 9, selected: 5, pearls, owned: { 5: { stage: 1 } } });
+    check(C.merge({ jd_pets: pet1(340), at: 1 }, { jd_pets: pet1(320), at: 9 }, 300).save.pearls === 360, 'pearls earned on both devices are both kept');
+    check(C.merge({ jd_pets: pet1(250), at: 9 }, { jd_pets: pet1(300), at: 1 }, 300).save.pearls === 250, 'pearls spent on this device stay spent');
+    check(C.merge({ jd_pets: pet1(0), at: 999 }, { jd_pets: pet1(500), at: 1 }, 0).save.pearls === 500, 'a new device never wipes the account pearls');
+    check(m.save.jd_best_coral === '30' && fi.duel === 5 && fi.death === 1 && fi.paid === 3, 'the higher best and win counts: ' + m.save.jd_fights);
+    check(m.hereChanged && m.thereChanged, 'both sides get the merged save');
+    const fresh = C.merge({}, { jd_pets: JSON.stringify(pc), at: 100 });
+    check(fresh.save.jd_pets === JSON.stringify(pc) && fresh.hereChanged && !fresh.thereChanged, 'a new device takes the account save as it is');
+    const rules = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'database.rules.json'), 'utf8')).rules;
+    check(rules.users.$uid['.write'].includes('auth.uid === $uid'), 'each account writes only its own save');
+    const r = await run(`return { cloud: !!window.JellyCloud, saved: document.getElementById('prof-saved').textContent };`);
+    check(r.cloud && /account/.test(r.saved), 'the account save is loaded in the game');
+    return Object.keys(p.owned).length + ' pets';
   });
 
   await step('reef rating: fair fights only, Elo changes, ranks, server-only writes', async () => {
@@ -603,6 +631,72 @@ function check(cond, what) { if (!cond) throw new Error(what); }
       return { shownName, inRoom: me.textContent };`);
     check(r.shownName && r.shownName === r.inRoom, 'lobby said ' + r.shownName + ', room says ' + r.inRoom);
     return r.inRoom;
+  });
+
+  // The Expo app (mobile/): the page asks the app to sign in with Google, and
+  // signs Firebase in with the ID token it hands back. A pretend app and a
+  // pretend Firebase stand in, on this page load only.
+  await step('Expo app: Google sign-in hands the token to the page; no pop-up', async () => {
+    const { identifier } = await send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => {
+      if (!/apptest/.test(location.search)) return;
+      window.__posted = []; window.__answer = null;
+      window.JellyDriftApp = { app: 'expo', platform: 'ios', signIn: ['google.com'] };
+      window.ReactNativeWebView = { postMessage(s) { const m = JSON.parse(s); __posted.push(m);
+        setTimeout(() => JellyAuth.appResult(Object.assign({ id: m.id }, __answer)), 50); } };
+      const snap = { val: () => null, forEach() {}, key: null };
+      const ref = () => new Proxy(function () {}, { get: (t, k) => k === 'then' ? undefined
+        : k === 'once' ? (...a) => { const cb = a.find((x) => typeof x === 'function'); if (cb) cb(snap); return Promise.resolve(snap); }
+        : k === 'transaction' ? () => Promise.resolve({ committed: false, snapshot: snap })
+        : k === 'on' ? (e, cb) => cb : () => ref() });
+      let user = null; const subs = [];
+      const tell = () => subs.slice().forEach((f) => f(user));
+      const auth = { get currentUser() { return user; },
+        onAuthStateChanged(cb) { subs.push(cb); setTimeout(() => cb(user)); return () => { const i = subs.indexOf(cb); if (i >= 0) subs.splice(i, 1); }; },
+        async signInAnonymously() { user = { uid: 'anon1', isAnonymous: true }; tell(); return { user }; },
+        async signInWithCredential(c) { window.__cred = c; user = { uid: 'g1', isAnonymous: false, displayName: 'Test Jelly', providerData: [{ providerId: 'google.com' }] }; tell(); return { user }; },
+        async signInWithPopup() { window.__popup = true; throw new Error('auth/popup-blocked'); },
+        async signOut() { user = null; tell(); } };
+      const authFn = () => auth;
+      authFn.GoogleAuthProvider = Object.assign(function () {}, { credential: (idToken, accessToken) => ({ providerId: 'google.com', idToken, accessToken }) });
+      authFn.FacebookAuthProvider = function () {}; authFn.OAuthProvider = function () {};
+      const fb = Promise.resolve({ auth: authFn, database: () => ({ ref }) });
+      Object.defineProperty(window, 'JellyFirebase', { get: () => fb, set() {}, configurable: true });
+    })();` });
+    try {
+      await go(base + '/?net=local&apptest');
+      const r = await run(`
+        await window.JellyFirebase; await new Promise((ok) => setTimeout(ok, 100));
+        const hidden = (id) => document.getElementById(id).classList.contains('hidden');
+        const buttons = { google: !hidden('btn-google'), facebook: !hidden('btn-facebook'), apple: !hidden('btn-apple') };
+        const m = () => document.getElementById('auth-msg').textContent;
+        JellyAuth.open();
+        __answer = { cancelled: true };
+        document.getElementById('btn-google').click();
+        await __until(() => /cancelled/.test(m()), 3000);
+        const cancelled = m(), stillGuest = !JellyAuth.session || JellyAuth.session.mode !== 'user';
+        __answer = { error: 'not-set-up' };
+        document.getElementById('btn-google').click();
+        await __until(() => /not ready/.test(m()), 3000);
+        const notReady = m();
+        __answer = { idToken: 'test-id-token', accessToken: 'test-access' };
+        document.getElementById('btn-google').click();
+        await __until(() => JellyAuth.session && JellyAuth.session.mode === 'user', 3000);
+        const s = JellyAuth.session;
+        return { buttons, posted: __posted, cancelled, stillGuest, notReady, cred: window.__cred, popup: !!window.__popup,
+          name: s.name, provider: s.provider, closed: !JellyAuth.isOpen, chip: document.getElementById('account-name').textContent };`);
+      check(r.buttons.google && !r.buttons.facebook && !r.buttons.apple, 'in the app only Google should be offered: ' + JSON.stringify(r.buttons));
+      check(r.posted.length === 3 && r.posted.every((m) => m.type === 'jd-sign-in' && m.provider === 'google.com'), 'each tap should ask the app: ' + JSON.stringify(r.posted));
+      check(r.cancelled === 'Sign-in cancelled.' && r.stillGuest, 'backing out should say cancelled and stay a guest: ' + r.cancelled);
+      check(/Google sign-in is not ready in this app/.test(r.notReady) && !/pop-up|browser blocked/i.test(r.notReady), 'an app without Google set up should say so: ' + r.notReady);
+      check(!r.popup, 'the app must never open the web pop-up');
+      check(r.cred && r.cred.providerId === 'google.com' && r.cred.idToken === 'test-id-token' && r.cred.accessToken === 'test-access', 'Firebase should get the Google token: ' + JSON.stringify(r.cred));
+      check(r.name === 'Test Jelly' && r.provider === 'google.com' && r.closed && r.chip === 'Test Jelly', 'signed in, the sheet closes and the chip shows the name: ' + JSON.stringify(r));
+      await run(`await JellyAuth.signOut();`);
+      return 'signed in as ' + r.name;
+    } finally {
+      await send('Page.removeScriptToEvaluateOnNewDocument', { identifier });
+      await run(`localStorage.removeItem('jd_session');`);
+    }
   });
 
   await step('no uncaught errors', async () => {

@@ -5,30 +5,34 @@
   const canvas = document.getElementById('game');
   const ctx = canvas.getContext('2d');
 
-  // Logical play field: fixed height, width follows the screen's aspect ratio.
-  const H = 640;
-  let W = 360;
-  let scale = 1;
+  // Logical play field: the same W × H on every screen, so every player sees the
+  // same distance ahead (a fair fight, the same solo swim on a phone or a PC).
+  // A wide screen shows exactly the field, scaled to the height (the page shows
+  // beside it). A tall phone shows it scaled to the width, with OY more water
+  // above (up to the surface the pet can't swim past) and sand below.
+  const H = 640, W = 400;
+  let scale = 1, OY = 0;
 
   function resize() {
     const vw = window.innerWidth, vh = window.innerHeight;
-    const cssH = vh;
-    const cssW = Math.min(vw, vh * 0.75);
-    W = Math.max(300, Math.round(H * cssW / cssH));
+    const cssH = vh, fitH = vh * W / H;
+    const cssW = Math.min(vw, fitH);
+    const k = cssW < fitH ? cssW / W : cssH / H; // tall: fit the width; wide: fit the height
+    OY = Math.max(0, (cssH / k - H) / 2);
     const dpr = Math.min(window.devicePixelRatio || 1, 3);
     canvas.style.width = cssW + 'px';
     canvas.style.height = cssH + 'px';
     canvas.width = Math.round(cssW * dpr);
     canvas.height = Math.round(cssH * dpr);
-    scale = canvas.height / H;
-    // Where the canvas sits on the page, so real buttons can be laid over the result card.
+    scale = k * dpr;
+    // Where the field's top-left sits on the page, so real buttons can be laid over the result card.
     const rect = canvas.getBoundingClientRect();
-    view = { x: rect.left, y: rect.top, k: cssH / H };
+    view = { x: rect.left, y: rect.top + OY * k, k };
     // The result card sits just below the top bar over the game; it must never
     // slide under the bar, even on short screens.
     const bar = document.getElementById('topbar');
-    const below = bar ? (bar.getBoundingClientRect().bottom + 12) * H / cssH : 0;
-    cardTop = Math.round(Math.min(200, Math.max(130, below)));
+    const below = bar ? (bar.getBoundingClientRect().bottom + 12) / k - OY : 0;
+    cardTop = Math.round(Math.min(200, Math.max(130 - OY, below)));
     barBottom = bar ? bar.getBoundingClientRect().bottom : 56;
     // The home indicator's strip, read from the CSS safe-area inset.
     if (!probe) {
@@ -43,6 +47,8 @@
   let cardTop = 150, view = { x: 0, y: 0, k: 1 }, lastActions = '', probe = null, barBottom = 56, safeBottom = 0, safeTop = 0;
   // Screen points (CSS px) to play-field units, for sizes given in points.
   const pt = (n) => n / view.k;
+  // A point measured from the top of the screen (CSS px) to play-field y (negative above the field on tall phones).
+  const sy = (n) => n / view.k - OY;
   const calm = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   window.addEventListener('resize', resize);
   resize();
@@ -449,11 +455,12 @@
       const target = reefs.find((f) => f.x + REEF_W > b.x - R);
       if (target && b.aimN !== target.n) {
         b.aimN = target.n;
-        const fumble = Math.random() < b.slip + target.n * 0.004;
+        // rivals tire a little as the swim goes on, but only up to +6%, so long Survival swims don't collapse
+        const fumble = Math.random() < b.slip + Math.min(0.06, target.n * 0.004);
         b.aim = target.gy + 20 + rand(-10, 10) + (fumble ? (Math.random() < 0.5 ? -1 : 1) * rand(70, 110) : 0);
       }
       if (b.y > (target ? b.aim : H * 0.45) && b.vy > -260) { b.vy = PULSE; b.squash = 1; }
-      if (b.y - R < 0) { b.y = R; b.vy = 0; }
+      if (b.y - R < -OY) { b.y = R - OY; b.vy = 0; }
       if (b.y + R > FLOOR) { b.y = FLOOR - R; botDie(b); continue; }
       for (const f of reefs) {
         if (f.n > b.lastN && f.x + REEF_W < b.x - R) { b.lastN = f.n; b.score++; }
@@ -631,6 +638,7 @@
     if (state === READY) {
       if (match && Online.enabled) openLobby(); else begin();
     } else if (state === PLAY) {
+      if (held) { held = false; jelly.vy = 0; } // back from a pause: this tap starts it again
       if (!intro) pulse();
     } else if (resultReady()) {
       again(false);
@@ -739,9 +747,9 @@
       const b = bubbles[i];
       b.y -= b.v * dt;
       b.x += Math.sin(time * 1.5 + b.w) * 8 * dt - (state === PLAY ? speed() * 0.15 * dt : 0);
-      if (b.y < -10 || b.x < -10) {
+      if (b.y < -OY - 10 || b.x < -10) {
         if (b.temp) bubbles.splice(i, 1);
-        else { b.y = H + 10; b.x = Math.random() * (W + 40); }
+        else { b.y = H + OY + 10; b.x = Math.random() * (W + 40); }
       }
     }
     for (let i = sparks.length - 1; i >= 0; i--) {
@@ -814,7 +822,7 @@
         const got = window.Pets.milestone(cleared);
         if (got) {
           runReward += got; setTimeout(sfx.pearl, 120); buzz(40);
-          if (match) toast = { text: cleared + ' obstacles!  +' + got + ' pearls', at: time };
+          if (match) toast = { text: cleared + ' coral!  +' + got + ' pearls', at: time };
           else goalAt = time;
         }
       }
@@ -836,7 +844,7 @@
       }
     }
     if (jy + r > FLOOR) { jelly.y = FLOOR - r; die(); return; }
-    if (jy - r < 0) { jelly.y = r; jelly.vy = 0; }
+    if (jy - r < -OY) { jelly.y = r - OY; jelly.vy = 0; }
     if (!match && best > 0 && score > best && !bestAt) bestAt = time;
     checkMatch();
   }
@@ -847,13 +855,13 @@
   const TAU = Math.PI * 2;
   function wave(color, baseY, amp, len, par) { // a band of deeper water with a gently wavy top
     ctx.fillStyle = color;
-    ctx.beginPath(); ctx.moveTo(0, H);
+    ctx.beginPath(); ctx.moveTo(0, H + OY);
     for (let x = 0; x <= W + 12; x += 12) ctx.lineTo(x, baseY + Math.sin((x + scroll * par) / len) * amp);
-    ctx.lineTo(W + 12, H); ctx.closePath(); ctx.fill();
+    ctx.lineTo(W + 12, H + OY); ctx.closePath(); ctx.fill();
   }
   function drawBackground() {
     ctx.fillStyle = '#5cc9ec';
-    ctx.fillRect(0, 0, W, H);
+    ctx.fillRect(0, -OY, W, H + 2 * OY);
     wave('#45b8e3', H * 0.4, 10, 170, 0.05);
     wave('#33a6d8', H * 0.68, 12, 130, 0.1);
 
@@ -916,7 +924,7 @@
         ctx.fillStyle = c[1]; ctx.beginPath(); ctx.arc(ax + out * len, by - 18, 5.5, 0, TAU); ctx.fill(); ctx.fillStyle = c[0];
       }
     }
-    roundRect(x + 2, fromTop ? y - 40 : y, w - 4, h + 40, 14); ctx.fill(); // the far end runs off the screen
+    roundRect(x + 2, fromTop ? y - 40 - OY : y, w - 4, h + 40 + OY, 14); ctx.fill(); // the far end runs off the screen
     ctx.fillStyle = 'rgba(255,255,255,0.24)'; // one soft stripe
     roundRect(x + 11, fromTop ? y + 4 : y + 16, 7, Math.max(0, h - 22), 3.5); ctx.fill();
   }
@@ -942,9 +950,9 @@
   function drawFloor() {
     ctx.fillStyle = '#f5d78f';
     ctx.beginPath();
-    ctx.moveTo(0, H);
+    ctx.moveTo(0, H + OY);
     for (let x = 0; x <= W + 8; x += 8) ctx.lineTo(x, FLOOR + Math.sin((x + scroll) / 22) * 3);
-    ctx.lineTo(W + 8, H);
+    ctx.lineTo(W + 8, H + OY);
     ctx.closePath(); ctx.fill();
     for (let i = 0; i < 9; i++) { // pebbles and shells
       const span = W + 80, x = ((i * 71 - scroll) % span + span) % span - 40;
@@ -1113,12 +1121,13 @@
   // The tallest kelp blade reaches 102 units above the sand (drawBackground); the start
   // screen keeps clear of it, with a little open water to spare.
   const KELP_TOP = FLOOR - 102 - 10;
-  // The start screen is one centred column: title, subtitle, pet, name, button, hint,
-  // labels. It sits between the top bar and the kelp; on short screens the pet
+  // The start screen is one centred column: title, pet, name, button, how-to hint (only
+  // until the first swim that scores), labels. It sits between the top bar and the kelp; on short screens the pet
   // shrinks (down to 100pt) before anything may overlap. Play-field units.
   function soloLayout() {
-    const top = (barBottom + 12) / view.k, bottom = KELP_TOP;
-    const rows = [['title', 30], ['gap', 2], ['sub', 18], ['gap', 18], ['pet', 0], ['gap', 8], ['name', 20], ['gap', 20], ['btn', 52], ['gap', 14], ['hint', 18], ['gap', 6], ['labels', 18]];
+    const top = sy(barBottom + 12), bottom = KELP_TOP;
+    const hint = best > 0 ? [] : [['gap', 14], ['hint', 18]];
+    const rows = [['title', 30], ['gap', 18], ['pet', 0], ['gap', 8], ['name', 20], ['gap', 20], ['btn', 52], ...hint, ['gap', best > 0 ? 14 : 6], ['labels', 18]];
     const fixed = rows.reduce((a, [, h]) => a + pt(h), 0);
     const petH = Math.max(pt(100), Math.min(pt(130), bottom - top - fixed));
     let y = top + Math.max(0, (bottom - top - fixed - petH) / 2);
@@ -1127,19 +1136,18 @@
     const pet = window.Pets.current();
     // measured at half size, so the zoom limit for tiny baby drawings never caps it
     const petS = window.Creatures.fitZoom(pet.sp, pet.stage, { fill: 0.5, style: pet.style }) * petH / 46;
-    return { titleY: at.title, subY: at.sub, petY: at.pet, petS, nameY: at.name, btnY: at.btn, btnH: pt(52), howY: at.hint, goalY: at.labels };
+    return { titleY: at.title, petY: at.pet, petS, nameY: at.name, btnY: at.btn, btnH: pt(52), howY: at.hint, goalY: at.labels };
   }
   function drawSoloStart() {
     const cx = W / 2, L = soloLayout();
     plain('Solo swim', cx, L.titleY, pt(26), NAVY, 500);
-    plain('A reef adventure', cx, L.subY, pt(14), NAVY, 400);
     plain(window.Pets.nameOf(window.Pets.selected), cx, L.nameY, pt(16), NAVY, 500);
     // the one filled button: at most 320pt wide, 40pt from the edges on a phone; a slow pulse
     const k = calm() ? 1 : 1 + Math.sin(time * 2.4) * 0.018;
     const bw = Math.min(pt(320), W - pt(80)) * k, bh = L.btnH * k;
     ctx.fillStyle = ACCENT; roundRect(cx - bw / 2, L.btnY - bh / 2, bw, bh, bh / 2); ctx.fill();
     plain('Tap to swim', cx, L.btnY + 1, pt(17), '#ffffff', 600);
-    plain('Tap to swim up. Dodge the coral.', cx, L.howY, pt(14), NAVY, 400);
+    if (L.howY) plain('Tap to swim up. Dodge the coral.', cx, L.howY, pt(14), NAVY, 400); // for new players only
     const g = window.Pets.growth(), items = [];
     if (g) items.push([g.ready ? 'Ready to evolve' : g.passes + ' of ' + g.runs + ' swims done', sproutIcon]); // the Nursery's words
     if (best > 0) items.push(['Best ' + best, navyTrophy]);
@@ -1153,7 +1161,7 @@
   // Its size is fixed, so it never moves as the score grows.
   function capsuleBox() {
     const h = pt(56), w = goal ? Math.min(pt(260), W - pt(32)) : pt(96);
-    return { x: W / 2 - w / 2, y: (safeTop + 10) / view.k, w, h };
+    return { x: W / 2 - w / 2, y: sy(safeTop + 10), w, h };
   }
   function drawSoloRun() {
     const B = capsuleBox(), cy = B.y + B.h / 2;
@@ -1197,7 +1205,7 @@
   }
   // In a duel: one white capsule at the top, like a solo swim's. You on the left, a grey "vs", your rival on the right. Its size is
   // fixed, so nothing moves as scores grow. Both sit a little below the top safe area.
-  const DUEL_TOP = () => (Math.max(safeTop, 12) + 14) / view.k;
+  const DUEL_TOP = () => sy(Math.max(safeTop, 12) + 14);
   function drawDuelRun() {
     const b = match.bots[0], pet = window.Pets.current();
     const left = pt(16), right = W - pt(16);
@@ -1226,7 +1234,7 @@
   // Counting down to an online start: the number, who you're up against and what
   // wins. The two pets wait in the water below with their name tags.
   function drawCountdown() {
-    const cx = W / 2, top = (safeTop + 16) / view.k;
+    const cx = W / 2, top = sy(safeTop + 16);
     const title = mode === 'duel' && match && match.bots[0] ? 'You vs ' + match.bots[0].name : MODES[mode].label;
     plain(title, cx, top + pt(22), pt(24), NAVY, 600);
     plain('Last one swimming wins.', cx, top + pt(52), pt(15), NAVY, 400);
@@ -1306,6 +1314,9 @@
   // There is no pause button (the owner took it out of duels); the card only
   // shows when the app goes to the background mid-swim.
   let paused = false;
+  // After Keep playing the swim waits, frozen, for the player's first tap (which
+  // is also their first swim stroke), so nobody comes back to a jelly mid-fall.
+  let held = false;
   // The app went to the background mid-swim: pause it (solo and computer fights),
   // with the same card, so coming back never drops you in mid-air.
   function pauseForBackground() {
@@ -1319,6 +1330,11 @@
   function closeDuelMenu() {
     paused = false;
     document.body.classList.remove('duel-menu');
+  }
+  function keepPlaying() {
+    const wasPaused = paused;
+    closeDuelMenu();
+    if (wasPaused && state === PLAY) held = true;
   }
 
   // The result card's two real buttons, laid over the canvas card (index.html #result-actions).
@@ -1338,7 +1354,7 @@
   function drawHUD() {
     const cx = W / 2;
     if (state !== DEAD) { placeActions(false); showDuelResult(false); }
-    if (state !== PLAY) closeDuelMenu();
+    if (state !== PLAY) { closeDuelMenu(); held = false; }
     if (state === PLAY && intro) {
       // nothing over the water while the pet takes its place
     } else if (state === PLAY && !match) {
@@ -1356,7 +1372,7 @@
       }
       ctx.font = `600 ${pt(13)}px ${FONT}`;
       const bw = Math.max(pt(96), ctx.measureText(line).width + pt(36)), bh = line ? pt(72) : pt(56);
-      const bx = cx - bw / 2, by = (safeTop + 10) / view.k;
+      const bx = cx - bw / 2, by = sy(safeTop + 10);
       ctx.fillStyle = 'rgba(255,255,255,0.9)'; roundRect(bx, by, bw, bh, pt(18)); ctx.fill();
       plain(String(score), cx, by + pt(line ? 26 : 29), pt(30), NAVY, 500);
       if (line) plain(line, cx, by + bh - pt(16), pt(13), NAVY, 600);
@@ -1429,7 +1445,7 @@
       const rows = [];
       if (detail) { rows.push(['detail', y]); y += 24; }
       if (runResult) {
-        rows.push(['pearls', y]); y += 24;
+        if (runPearls + bonus + runReward > 0) { rows.push(['pearls', y]); y += 24; } // no "+0 pearls" line
         if (pearlParts(bonus).length > 1) { rows.push(['parts', y]); y += 20; }
         rows.push(['progress', y]); y += 22;
         if (note) { rows.push(['note', y]); y += 20; }
@@ -1467,7 +1483,7 @@
   }
 
   function draw() {
-    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    ctx.setTransform(scale, 0, 0, scale, 0, OY * scale); // play-field y 0 sits OY below the screen top
     ctx.save();
     if (shake > 0) {
       // zoom in a touch while shaking so the edges never show
@@ -1486,6 +1502,7 @@
     drawSparks();
     ctx.restore();
     drawHUD();
+    if (held && state === PLAY) pill('Tap to keep swimming', W / 2, H * 0.66, 19, ACCENT);
   }
 
   // ---------- loop ----------
@@ -1503,7 +1520,7 @@
         update(step);
         net.simT += step; need -= step;
       }
-    } else if (!paused) update(Math.min(0.033, real));
+    } else if (!paused && !held) update(Math.min(0.033, real));
     publish();
     draw();
     requestAnimationFrame(frame);
@@ -1521,7 +1538,7 @@
   $('res-map').addEventListener('click', () => { if (resultReady()) { reset(); window.ReefMap.open(); } });
   $('dr-again').addEventListener('click', () => { if (resultReady() && duelShown) { audio(); playAgain(); } });
   $('dr-map').addEventListener('click', () => { if (resultReady() && duelShown) { reset(); window.ReefMap.open(); } });
-  $('dm-keep').addEventListener('click', closeDuelMenu);
+  $('dm-keep').addEventListener('click', keepPlaying);
   $('dm-leave').addEventListener('click', () => {
     const solo = !match && state === PLAY;
     closeDuelMenu();

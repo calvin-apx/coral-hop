@@ -1,8 +1,8 @@
 /* Jelly Drift — the opening screen: the front door the intro (intro.js) turns into.
  *
- * Your pet bobbing over the logo, one big Play button, then rows for
- * Multiplayer, the Nursery and the Style Shop, and a card for the place you
- * last swam. It sits over the reef map (which is already open underneath), so
+ * Your pet bobbing over the logo, one big Play button that starts a solo swim at
+ * Sunny Reef (your best there shown under it), then rows for Multiplayer (Duel
+ * Rock and The Abyss), the Nursery and the Style Shop. It sits over the reef map (which is already open underneath), so
  * every button just closes it and hands over to the map or a tab. The home
  * button on the map brings it back. A brand-new player comes here once their
  * first egg has hatched. The reef at the bottom, the bubbles and the water are
@@ -12,12 +12,9 @@
   'use strict';
   const $ = (id) => document.getElementById(id);
   const C = window.Creatures, Pets = window.Pets;
-  const TROPHY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v4.5a5 5 0 0 1-10 0zM7 6H4.5a3 3 0 0 0 3.2 4M17 6h2.5a3 3 0 0 1-3.2 4M12 13.5V17m-3.5 3.5h7a1.5 1.5 0 0 0-1.5-3.5h-4a1.5 1.5 0 0 0-1.5 3.5z" fill="#f2b233" stroke="#d99a1e" stroke-width="1.2" stroke-linejoin="round"/></svg>';
 
-  const lastSpot = () => {
-    const M = window.ReefMap, mode = window.Game.mode;
-    return M.spots.find((s) => s.go === mode && s.go !== 'soon') || M.spots[0];
-  };
+  // Play is the solo swim; the places you swim with others are behind Multiplayer
+  const soloSpot = () => window.ReefMap.spots.find((s) => s.go === 'solo') || window.ReefMap.spots[0];
 
   function render() {
     const P = Pets, pet = P.current(), pearls = P.state.pearls;
@@ -29,15 +26,11 @@
     $('home-nursery-sub').textContent = owned + ' of ' + C.SPECIES.length + ' pets found';
     const dot = window.StyleShop && window.StyleShop.newlyAffordable && window.StyleShop.newlyAffordable();
     $('home-shop-dot').classList.toggle('hidden', !dot);
-    // the place you last swam, with what you did there
-    const spot = lastSpot(), cap = window.ReefMap.captions()[spot.go] || '';
-    const art = $('home-spot-art');
-    art.style.setProperty('--face', spot.face);
-    art.innerHTML = '<svg viewBox="-50 -54 100 100">' + spot.art + '</svg>';
-    $('home-spot-name').textContent = spot.name;
-    $('home-spot-best').innerHTML = (/Best|win/.test(cap) ? TROPHY : '') + '<span></span>';
-    $('home-spot-best').lastChild.textContent = cap.split(' · ').slice(1).join(' · ') || cap;
-    $('home-spot').setAttribute('aria-label', 'Swim again at ' + spot.name + (cap ? ', ' + cap : ''));
+    // Play starts a solo swim: the place, with your best there
+    const spot = soloSpot(), cap = window.ReefMap.captions()[spot.go] || '';
+    const did = cap.split(' · ').slice(1).join(' · ');
+    $('home-play-sub').textContent = spot.name + (did ? ' · ' + did : '');
+    $('home-play').setAttribute('aria-label', 'Play at ' + spot.name + (did ? ', ' + did : ''));
   }
 
   let raf = 0, zoomKey = '', zoom = 1;
@@ -65,12 +58,12 @@
   // pick a place on the map; tapping the place already picked starts the swim
   function pick(go) { const b = document.querySelector('#map .spot[data-go="' + go + '"]'); if (b && window.ReefMap.selected !== go) b.click(); }
 
-  $('home-play').addEventListener('click', () => go('map'));
+  // Play: straight to the start of a solo swim (the other places are behind Multiplayer and on the Map tab)
+  $('home-play').addEventListener('click', () => { go('map'); pick(soloSpot().go); $('map-go').click(); });
   $('home-multi').addEventListener('click', () => { go('map'); pick('duel'); });
   $('home-nursery').addEventListener('click', () => go('nursery'));
   $('home-shop').addEventListener('click', () => go('shop'));
   $('home-me').addEventListener('click', () => go('profile'));
-  $('home-spot').addEventListener('click', () => { const s = lastSpot(); go('map'); pick(s.go); $('map-go').click(); });
   $('home').addEventListener('pointerdown', (e) => e.stopPropagation()); // taps here never reach the game
 
 
