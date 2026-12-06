@@ -372,7 +372,7 @@ function check(cond, what) { if (!cond) throw new Error(what); }
     return r.max + ' letters';
   });
 
-  await step('account save: device and account progress merge, nothing lost, pearls from the newer', async () => {
+  await step('account save: device and account progress merge, nothing lost, pearls counted like a bank', async () => {
     const C = require('../www/cloud.js');
     const pc = { gen: 9, ids: 9, selected: 3, pearls: 120, owned: { 3: { stage: 2, passes: 1 }, 5: { stage: 0, passes: 4 } }, items: { tophat: 1 } };
     const phone = { gen: 9, ids: 9, selected: 7, pearls: 40, owned: { 7: { stage: 1, passes: 0 }, 5: { stage: 1, passes: 0 } }, items: { heart: 1 } };
@@ -381,7 +381,12 @@ function check(cond, what) { if (!cond) throw new Error(what); }
     const p = JSON.parse(m.save.jd_pets), fi = JSON.parse(m.save.jd_fights);
     check(Object.keys(p.owned).sort().join() === '3,5,7' && p.owned[5].stage === 1 && p.owned[3].stage === 2, 'every pet from both, at the higher stage: ' + JSON.stringify(p.owned));
     check(p.items.tophat && p.items.heart, 'items bought on either device are kept');
-    check(p.pearls === 40 && p.selected === 7 && m.save.jd_nick === 'Phone Jelly', 'pearls, pet and name from the device played last');
+    check(p.pearls === 160 && p.selected === 7 && m.save.jd_nick === 'Phone Jelly', 'a device that never synced brings all its pearls; pet and name from the device played last: ' + p.pearls);
+    // a synced device: the account's pearls plus what this device earned since (here 300 → 340, the account got +20 elsewhere)
+    const pet1 = (pearls) => JSON.stringify({ gen: 9, ids: 9, selected: 5, pearls, owned: { 5: { stage: 1 } } });
+    check(C.merge({ jd_pets: pet1(340), at: 1 }, { jd_pets: pet1(320), at: 9 }, 300).save.pearls === 360, 'pearls earned on both devices are both kept');
+    check(C.merge({ jd_pets: pet1(250), at: 9 }, { jd_pets: pet1(300), at: 1 }, 300).save.pearls === 250, 'pearls spent on this device stay spent');
+    check(C.merge({ jd_pets: pet1(0), at: 999 }, { jd_pets: pet1(500), at: 1 }, 0).save.pearls === 500, 'a new device never wipes the account pearls');
     check(m.save.jd_best_coral === '30' && fi.duel === 5 && fi.death === 1 && fi.paid === 3, 'the higher best and win counts: ' + m.save.jd_fights);
     check(m.hereChanged && m.thereChanged, 'both sides get the merged save');
     const fresh = C.merge({}, { jd_pets: JSON.stringify(pc), at: 100 });

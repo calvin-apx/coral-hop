@@ -814,7 +814,7 @@
         const got = window.Pets.milestone(cleared);
         if (got) {
           runReward += got; setTimeout(sfx.pearl, 120); buzz(40);
-          if (match) toast = { text: cleared + ' obstacles!  +' + got + ' pearls', at: time };
+          if (match) toast = { text: cleared + ' coral!  +' + got + ' pearls', at: time };
           else goalAt = time;
         }
       }
