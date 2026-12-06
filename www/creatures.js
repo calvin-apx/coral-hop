@@ -3566,8 +3566,8 @@
   // A jelly's face. k.T is its stage: a baby gets big sparkly eyes set a little wider and
   // lower, a tiny smile and rosy cheeks, so it reads as a baby; a juvenile a little of that.
   function jellyFace(ctx, g, ey, t, o, k) {
-    const T = k.T == null ? 2 : k.T, boost = [1.24, 1.1, 1, 1][T], er0 = (k.er || 2.1) * 1.15;
-    const INK = '#2b2440', IRIS = '#4c4290', WH = '#ffffff', er = er0 * boost, blink = (t % 3.4) < 0.12 ? 0.15 : 1;
+    const T = k.T == null ? 2 : k.T, boost = [1.14, 1.05, 1, 1][T], er0 = (k.er || 2.1) * 0.92;
+    const INK = '#2b2440', WH = '#ffffff', er = er0 * boost, blink = (t % 3.4) < 0.12 ? 0.15 : 1;
     g *= [1.12, 1.05, 1, 1][T]; ey += er0 * (boost - 1) * 0.5;
     if (k.shine !== false) { // a soft flat shine on the top left of the bell, like a glossy jelly sweet
       const sx = -g * 1.45, sy = ey - g * (k.shineUp || 1.05);
@@ -3582,9 +3582,7 @@
     } else {
       ctx.fillStyle = INK; for (const ex of [-g, g]) E(ctx, ex, ey, er, er * 1.1 * blink);
       if (blink === 1) {
-        ctx.fillStyle = IRIS; for (const ex of [-g, g]) E(ctx, ex, ey + er * 0.42, er * 0.62, er * 0.48); // a lighter glint low in the eye
-        ctx.fillStyle = WH; for (const ex of [-g, g]) E(ctx, ex + er * 0.3, ey - er * 0.36, er * 0.4, er * 0.4); // a big sparkle
-        for (const ex of [-g, g]) E(ctx, ex - er * 0.38, ey + er * 0.4, er * 0.17, er * 0.17); // and a little one
+        ctx.fillStyle = WH; for (const ex of [-g, g]) E(ctx, ex + er * 0.3, ey - er * 0.36, er * 0.36, er * 0.36); // simple eyes: one white dot
       }
       ctx.strokeStyle = k.smile || INK; ctx.lineWidth = 1.2;
       const sr = er0 * (T ? 0.72 : 0.58); // a baby's smile stays tiny
