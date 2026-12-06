@@ -310,12 +310,14 @@ function check(cond, what) { if (!cond) throw new Error(what); }
       const y0 = J.jelly.y; await new Promise((ok) => setTimeout(ok, 400));
       const frozen = J.jelly.y === y0;
       document.getElementById('dm-keep').click();
-      await new Promise((ok) => setTimeout(ok, 200));
+      await new Promise((ok) => setTimeout(ok, 300));
+      const waits = J.jelly.y === y0; // frozen until the first tap
+      J.press(); await new Promise((ok) => setTimeout(ok, 200));
       const moving = J.jelly.y !== y0;
-      return { button, open, frozen, moving, menu: document.body.classList.contains('duel-menu') };`);
+      return { button, open, frozen, waits, moving, menu: document.body.classList.contains('duel-menu') };`);
     check(!r.button, 'a duel has no pause button');
     check(r.open, 'going to the background opens the pause card');
-    check(r.frozen && r.moving && !r.menu, 'a computer duel pauses, and Keep playing goes on');
+    check(r.frozen && r.waits && r.moving && !r.menu, 'a computer duel pauses; after Keep playing it waits for a tap, then goes on: ' + JSON.stringify(r));
   });
 
   for (const mode of ['duel', 'death']) {
