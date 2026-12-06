@@ -109,7 +109,7 @@
     busy(true); msg('Opening ' + label + '…');
     try {
       let result;
-      if (p) result = await p[method]();
+      if (p) { result = await p[method](); await linkWeb(providerId, result); }
       else {
         const A = webFb.auth;
         const provider = providerId === 'google.com' ? new A.GoogleAuthProvider()
@@ -130,6 +130,20 @@
     }
   }
 
+  // Phone app: sign the database's (web) side in with the same account, so the
+  // account save (cloud.js) and fights use it. Best effort: sign-in still works without.
+  async function linkWeb(providerId, result) {
+    try {
+      const fb = await window.JellyFirebase, c = result && result.credential;
+      if (!fb || !c) return;
+      const A = fb.auth;
+      const cred = providerId === 'google.com' ? A.GoogleAuthProvider.credential(c.idToken || null, c.accessToken || null)
+        : providerId === 'facebook.com' ? A.FacebookAuthProvider.credential(c.accessToken)
+        : new A.OAuthProvider('apple.com').credential({ idToken: c.idToken, rawNonce: c.nonce });
+      await fb.auth().signInWithCredential(cred);
+    } catch (e) { console.warn('[auth] could not link the account for saving:', e && e.message); }
+  }
+
   function playAsGuest() {
     session = { mode: 'guest' };
     save(); renderChip(); close();
@@ -139,7 +153,11 @@
     busy(true);
     try {
       const p = plugin();
-      if (p) await p.signOut();
+      if (p) {
+        await p.signOut();
+        const fb = await window.JellyFirebase; // the web side too, back to a guest id for fights
+        if (fb && fb.auth().currentUser && !fb.auth().currentUser.isAnonymous) { await fb.auth().signOut(); await fb.auth().signInAnonymously(); }
+      }
       else if (webFb) { await webFb.auth().signOut(); await webFb.auth().signInAnonymously(); } // fights still need an id
     } catch (e) { console.warn('[auth] sign-out failed:', e); }
     busy(false);

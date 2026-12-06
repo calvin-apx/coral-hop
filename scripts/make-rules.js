@@ -25,6 +25,8 @@ function rules() {
     rules: {
       '.read': false,
       '.write': false,
+      // Account save (cloud.js): each signed-in account reads and writes only its own.
+      users: { $uid: { '.read': 'auth != null && auth.uid === $uid', '.write': 'auth != null && auth.uid === $uid' } },
       // Reef Rating: anyone signed in can read; only the server (worker.js) writes.
       ratings: { '.read': 'auth != null', '.indexOn': ['r'] },
       open: { $mode: { '.read': 'auth != null', '.write': 'auth != null' } },

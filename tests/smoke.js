@@ -372,6 +372,27 @@ function check(cond, what) { if (!cond) throw new Error(what); }
     return r.max + ' letters';
   });
 
+  await step('account save: device and account progress merge, nothing lost, pearls from the newer', async () => {
+    const C = require('../www/cloud.js');
+    const pc = { gen: 9, ids: 9, selected: 3, pearls: 120, owned: { 3: { stage: 2, passes: 1 }, 5: { stage: 0, passes: 4 } }, items: { tophat: 1 } };
+    const phone = { gen: 9, ids: 9, selected: 7, pearls: 40, owned: { 7: { stage: 1, passes: 0 }, 5: { stage: 1, passes: 0 } }, items: { heart: 1 } };
+    const m = C.merge({ jd_pets: JSON.stringify(phone), jd_best_coral: '12', jd_fights: JSON.stringify({ duel: 2, day: 'd', paid: 1 }), jd_nick: 'Phone Jelly', at: 200 },
+      { jd_pets: JSON.stringify(pc), jd_best_coral: '30', jd_fights: JSON.stringify({ duel: 5, death: 1, day: 'd', paid: 3 }), jd_nick: 'PC Jelly', at: 100 });
+    const p = JSON.parse(m.save.jd_pets), fi = JSON.parse(m.save.jd_fights);
+    check(Object.keys(p.owned).sort().join() === '3,5,7' && p.owned[5].stage === 1 && p.owned[3].stage === 2, 'every pet from both, at the higher stage: ' + JSON.stringify(p.owned));
+    check(p.items.tophat && p.items.heart, 'items bought on either device are kept');
+    check(p.pearls === 40 && p.selected === 7 && m.save.jd_nick === 'Phone Jelly', 'pearls, pet and name from the device played last');
+    check(m.save.jd_best_coral === '30' && fi.duel === 5 && fi.death === 1 && fi.paid === 3, 'the higher best and win counts: ' + m.save.jd_fights);
+    check(m.hereChanged && m.thereChanged, 'both sides get the merged save');
+    const fresh = C.merge({}, { jd_pets: JSON.stringify(pc), at: 100 });
+    check(fresh.save.jd_pets === JSON.stringify(pc) && fresh.hereChanged && !fresh.thereChanged, 'a new device takes the account save as it is');
+    const rules = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'database.rules.json'), 'utf8')).rules;
+    check(rules.users.$uid['.write'].includes('auth.uid === $uid'), 'each account writes only its own save');
+    const r = await run(`return { cloud: !!window.JellyCloud, saved: document.getElementById('prof-saved').textContent };`);
+    check(r.cloud && /account/.test(r.saved), 'the account save is loaded in the game');
+    return Object.keys(p.owned).length + ' pets';
+  });
+
   await step('reef rating: fair fights only, Elo changes, ranks, server-only writes', async () => {
     const R = require('../www/rating.js');
     const fight = { at: 0, mode: 'duel', roster: [{ id: 'aaa-x1' }, { id: 'bbb-y2' }, { id: 'bot0', bot: true }] };
