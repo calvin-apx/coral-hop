@@ -369,8 +369,8 @@ function check(cond, what) { if (!cond) throw new Error(what); }
     check(r.same && rules.includes("val() <= " + (chat.PHRASES.length - 1) + ' '), 'the game and the database rules should read one phrase list');
     for (const bad of ['call 0917 123 4567', 'see www.reef.com', 'me@mail.com', 'x'.repeat(81)]) check(chat.cleanText(bad).blocked, 'should block: ' + bad);
     check(chat.cleanText('see you at the rock').text === 'see you at the rock', 'plain words go through');
-    check(chat.allowed({ u: 'a', n: 'b', t: 'hi' }, false) && chat.allowed({ u: 'a', n: 'b', t: 'hi' }, true), 'typed in every room');
-    check(!rules.includes("code').val().length === 4"), 'the database rules should allow typing in public rooms too');
+    check(!chat.allowed({ u: 'a', n: 'b', t: 'hi' }, false) && chat.allowed({ u: 'a', n: 'b', t: 'hi' }, true) && chat.allowed({ u: 'a', n: 'b', p: 0 }, false), 'typed in friend rooms only, phrases everywhere');
+    check(rules.includes("code').val().length === 4"), 'the database rules should allow typing in friend rooms only');
     return r.max + ' letters';
   });
 
@@ -443,7 +443,7 @@ function check(cond, what) { if (!cond) throw new Error(what); }
       if (!/Say hi while you wait/.test($(A, 'lobby-chat').textContent)) throw new Error('an empty message box says so');
       // alone, the sender still sees their own phrase straight away, on the right
       const rowH = A.document.querySelector('#lobby-players .lb-seat').offsetHeight;
-      if (A.document.getElementById('lobby-phrases')) throw new Error('no preset phrase buttons');
+      if (shown(A, 'lobby-phrases')) throw new Error('a friend room types: no preset phrase buttons');
       $(A, 'lobby-text').value = 'Hi'; $(A, 'lobby-send').click();
       const msgs = (w) => [...w.document.querySelectorAll('#lobby-chat .lb-msg')].map((e) => (e.classList.contains('mine') ? '>' : '<') + e.querySelector('.lb-said').textContent.trim());
       if (msgs(A).join() !== '>Hi') throw new Error('the sender should see their own phrase at once: ' + msgs(A));
@@ -523,7 +523,7 @@ function check(cond, what) { if (!cond) throw new Error(what); }
     return 'room ' + r.code + ', A ' + (r.ra.win ? 'won' : 'lost');
   });
 
-  await step('online (local stand-in): a public room has typing, no code, and starts when everyone is ready', async () => {
+  await step('online (local stand-in): a public room has preset phrases only, no code, and starts when everyone is ready', async () => {
     await run(`localStorage.removeItem('jd_localnet'); localStorage.jd_mode = 'duel';`);
     await go(base + '/__two.html');
     const r = await run(`
@@ -535,8 +535,11 @@ function check(cond, what) { if (!cond) throw new Error(what); }
       const typing = !A.document.getElementById('lobby-typebox').classList.contains('hidden');
       const code = !A.document.getElementById('lobby-codecard').classList.contains('hidden');
       const roomy = A.document.getElementById('lobby-chat').offsetHeight >= 100;
-      const sent = !!A.Online.sayText('hello');
-      await __until(() => /hello/.test(A.document.getElementById('lobby-chat').textContent), 3000);
+      const phraseButtons = A.document.querySelectorAll('#lobby-phrases:not(.hidden) button').length;
+      const typedSent = !!A.Online.sayText('hello');
+      A.document.querySelector('#lobby-phrases button').click();
+      await __until(() => /Hi/.test(A.document.getElementById('lobby-chat').textContent), 3000);
+      const sent = !/hello/.test(A.document.getElementById('lobby-chat').textContent);
       const panel = A.document.getElementById('lobby-panel').getBoundingClientRect();
       const who = (A.document.querySelector('#lobby-chat .lb-msg.mine .lb-name') || {}).textContent || '';
       // a stranger joins by Quick match: the host gets no Remove button in a public room
@@ -550,10 +553,10 @@ function check(cond, what) { if (!cond) throw new Error(what); }
       const ask = B.document.getElementById('lobby-status').textContent;
       B.document.getElementById('lobby-ready').click();
       await __until(() => A.document.body.classList.contains('playing') && B.document.body.classList.contains('playing'), 8000);
-      return { typing, code, roomy, sent, who, kick, ask, bottom: Math.round(panel.bottom), h: A.innerHeight, top: Math.round(panel.top) };`);
+      return { typing, phraseButtons, typedSent, code, roomy, sent, who, kick, ask, bottom: Math.round(panel.bottom), h: A.innerHeight, top: Math.round(panel.top) };`);
     check(!r.kick, 'no Remove in a public room');
     check(/Tap I'm ready to start/.test(r.ask), 'a public room guest is told it starts when ready: ' + r.ask);
-    check(r.typing && r.sent && !r.code && r.roomy, 'a public room: a text field that sends, no code row: ' + JSON.stringify(r));
+    check(!r.typing && !r.typedSent && r.phraseButtons === 12 && r.sent && !r.code && r.roomy, 'a public room: phrase buttons that send, no text field, no code row: ' + JSON.stringify(r));
     check(/^.+:$/.test(r.who), 'each message line starts with the sender name: ' + JSON.stringify(r.who));
     check(r.bottom === r.h && r.top >= 0, 'the sheet should sit on the bottom edge: ' + JSON.stringify(r));
   });

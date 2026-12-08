@@ -9,7 +9,8 @@
  *  - Preset phrases work in every room. A message is the phrase's number, and
  *    each phone shows its own copy of the words. Keep the order: a message is
  *    an index into this list (builds are kept apart by version).
- *  - Typed messages work in every room (public and friend rooms), are at most
+ *  - Typed messages work in friend rooms only (public rooms with strangers get
+ *    the preset phrases only: the owner's decision D4, 2026-12-08). They are at most
  *    TEXT_MAX letters, and never carry links, email addresses, @handles or
  *    phone numbers (7 or more digits). Rude words are starred out on every
  *    phone that shows the message.
@@ -95,15 +96,15 @@
 
   /**
    * Is this stored message allowed? The same test the database rules make.
-   * m: { u, n, p } (a phrase) or { u, n, t } (typed). Typing is allowed in every room
-   * (the owner's choice); the second argument is kept so callers don't change.
+   * m: { u, n, p } (a phrase) or { u, n, t } (typed). friend: is this a friend room
+   * (a 4-letter code)? Typed messages are allowed only there.
    */
   function allowed(m, friend) {
     if (!m || typeof m !== 'object' || typeof m.u !== 'string' || typeof m.n !== 'string' || m.n.length > NAME_MAX) return false;
     const keys = Object.keys(m);
     if (!keys.every((k) => k === 'u' || k === 'n' || k === 'p' || k === 't')) return false;
     if ('p' in m) return !('t' in m) && Number.isInteger(m.p) && m.p >= 0 && m.p < PHRASES.length;
-    return typeof m.t === 'string' && m.t.length >= 1 && m.t.length <= TEXT_MAX && !BLOCK_RE.some((re) => re.test(m.t));
+    return !!friend && typeof m.t === 'string' && m.t.length >= 1 && m.t.length <= TEXT_MAX && !BLOCK_RE.some((re) => re.test(m.t));
   }
 
   const api = { PHRASES, TEXT_MAX, NAME_MAX, BLOCK, BLOCK_DB, cleanText, cleanName, allowed };

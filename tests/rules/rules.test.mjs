@@ -3,7 +3,8 @@
 //  2. the web game's real online.js: friend room, quick match, computer rivals;
 //  3. the phone app's real online.ts (APP_SRC, default ../jelly-drift-native), and the two together;
 //  4. worker.js against the same database: rating only signed-in accounts, no fake 'bot' seats,
-//     and the hourly tidy-up.
+//     and the hourly tidy-up;
+//  5. worker.js /api/forget ("Delete everything") against the database and the auth emulator.
 // Run from tests/rules: npm install, then npm test (needs Java for the emulator).
 import fs from 'node:fs';
 import path from 'node:path';
@@ -123,7 +124,11 @@ async function ruleChecks() {
   });
 
   const say = (db, key, m) => db.ref('rooms/cABCD/chat/' + key).set(m);
-  await check('chat: phrases and plain typing as yourself', async () => {
+  await check('chat: a public room takes phrases, never typed words (strangers: phrases only)', async () => {
+    await assertSucceeds(C.ref('rooms/rPUB/chat/q1').set({ u: 'carol-s3', n: 'Lucky Goby', p: 0 }));
+    await assertFails(C.ref('rooms/rPUB/chat/q2').set({ u: 'carol-s3', n: 'Lucky Goby', t: 'hello' }));
+  });
+  await check('chat: phrases and plain typing as yourself (friend room)', async () => {
     await assertSucceeds(say(B, 'k1', { u: 'bob-s2', n: 'Brave Tang', p: 3 }));
     await assertSucceeds(say(B, 'k2', { u: 'bob-s2', n: 'Brave Tang', t: 'see you at the rock' }));
   });
@@ -139,7 +144,7 @@ async function ruleChecks() {
   let k = 10;
   for (const t of texts) {
     await check('chat: database agrees with the game on "' + t + '"', async () => {
-      const gameBlocks = !chat.allowed({ u: 'bob-s2', n: 'Brave Tang', t }, false);
+      const gameBlocks = !chat.allowed({ u: 'bob-s2', n: 'Brave Tang', t }, true); // cABCD is a friend room
       const p = say(B, 'k' + k++, { u: 'bob-s2', n: 'Brave Tang', t });
       if (gameBlocks) await assertFails(p); else await assertSucceeds(p);
     });
@@ -261,6 +266,14 @@ async function flows(label, makeA, makeB) {
     await until(() => A.seen.lobby, 8000, 'first player in');
     B.join({ kind: 'public' });
     await until(() => B.seen.lobby && B.seen.lobby.players.length === 2, 8000, 'second player in the same room');
+    // strangers: a phrase goes through; typed words never reach the other player
+    const before = A.seen.chat.length;
+    B.Online.sayText('hello stranger');
+    await sleep(1100);
+    ok(B.Online.say(0), 'phrase not sent');
+    await until(() => A.seen.chat.slice(before).some((m) => !m.typed && !m.mine), 8000, 'phrase in a public room');
+    await sleep(300);
+    ok(!A.seen.chat.slice(before).some((m) => m.typed), 'typed words reached a stranger');
     B.Online.setReady(true);
     await until(() => A.seen.start && B.seen.start, 12000, 'public start');
     A.Online.cancel(); B.Online.cancel(); await sleep(300);
@@ -313,6 +326,7 @@ async function workerChecks() {
       'rooms/rOLD': { ts: Date.now() - 7200000, host: 'x-1', code: '' },
       'rooms/rNEW': { ts: Date.now(), host: 'x-1', code: '' },
       'pairs/2020-01-01/a_b': 1,
+      'rated/old1': { at: 1, ts: Date.now() - 3 * 86400000, skip: 'x' },
     });
   });
   await check('worker: two signed-in accounts are rated', async () => {
@@ -323,10 +337,82 @@ async function workerChecks() {
   });
   await check('worker: a made-up "bot7" seat never counts', async () => { const v = await rate('cBBBB', at); ok(v.skip, JSON.stringify(v)); });
   await check('worker: a guest (no account save) isn\'t rated', async () => { const v = await rate('cCCCC', at); ok(/sign in/.test(v.skip || ''), JSON.stringify(v)); });
-  await check('worker: the hourly tidy removes old rooms and old pair counts only', async () => {
+  await check('worker: the hourly tidy removes old rooms, old pair counts and old rated records only', async () => {
     let done; await worker.scheduled({}, envW, { waitUntil: (p) => { done = p; } }); await done;
     const v = await peek('/');
     ok(!v.rooms.rOLD && v.rooms.rNEW && !(v.pairs && v.pairs['2020-01-01']), JSON.stringify({ rooms: Object.keys(v.rooms), pairs: v.pairs && Object.keys(v.pairs) }));
+    ok(v.rated && !v.rated.old1 && Object.keys(v.rated).length >= 1, 'rated: ' + JSON.stringify(v.rated && Object.keys(v.rated)));
+  });
+  globalThis.fetch = realFetch;
+}
+
+// ---------- 5. /api/forget: "Delete everything" ----------
+async function forgetChecks() {
+  await env.clearDatabase();
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (u, opts = {}) => {
+    const url = new URL(String(u));
+    if (!/firebasedatabase\.app$/.test(url.hostname)) return realFetch(u, opts);
+    url.searchParams.delete('auth');
+    url.searchParams.set('ns', NS);
+    return realFetch(`http://${DB_HOST}:${DB_PORT}${url.pathname}?${url.searchParams}`, { ...opts, headers: { ...(opts.headers || {}), Authorization: 'Bearer owner' } });
+  };
+  const mod = await import(pathToFileURL(path.join(repo, 'worker.js')).href);
+  const envW = { FIREBASE_SECRET: 'test' };
+  // a stand-in for Google's signing key: tokens signed here, checked by the real verifyIdToken
+  const { subtle } = globalThis.crypto;
+  const pair = await subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']);
+  const pub = { ...(await subtle.exportKey('jwk', pair.publicKey)), kid: 'k1', alg: 'RS256', use: 'sig' };
+  const enc = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+  const mint = async (claims, kid = 'k1') => {
+    const now = Math.floor(Date.now() / 1000);
+    const body = enc({ alg: 'RS256', kid, typ: 'JWT' }) + '.' + enc({ iss: 'https://securetoken.google.com/' + PROJECT, aud: PROJECT, iat: now, auth_time: now, exp: now + 3600, firebase: { sign_in_provider: 'anonymous', identities: {} }, user_id: claims.sub, ...claims });
+    return body + '.' + Buffer.from(await subtle.sign('RSASSA-PKCS1-v1_5', pair.privateKey, Buffer.from(body))).toString('base64url');
+  };
+  const deps = { project: PROJECT, keys: async () => [pub], identity: 'http://' + AUTH_HOST + '/identitytoolkit.googleapis.com', apiKey: 'demo-key' };
+  const forget = (token) => mod.forget(new Request('https://x/api/forget', { method: 'POST', headers: token ? { Authorization: 'Bearer ' + token } : {} }), envW, deps)
+    .then(async (r) => ({ status: r.status, body: await r.json() }));
+  // a real sign-in account in the auth emulator
+  const signUp = await realFetch(deps.identity + '/v1/accounts:signUp?key=demo-key', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ returnSecureToken: true }) }).then((r) => r.json());
+  const U = signUp.localId, X = 'otheruid';
+  const now = Date.now(), day = new Date(now).toISOString().slice(0, 10);
+  await seed((db) => db.ref().update({
+    ['users/' + U + '/save']: { jd_pets: '{}', at: 1 }, ['users/' + X + '/save']: { jd_pets: '{}', at: 1 },
+    ['ratings/' + U]: { r: 1010, n: 1, name: 'Sunny Jelly' }, ['ratings/' + X]: { r: 990, n: 1, name: 'Brave Tang' },
+    'rooms/rHOST': { ts: now, host: U + '-s1', code: '', p: { [U + '-s1']: { name: 'Sunny Jelly' }, [X + '-s2']: { name: 'Brave Tang' } } },
+    'rooms/cWXYZ': { ts: now, host: X + '-s2', code: 'WXYZ', p: { [U + '-s3']: { name: 'Sunny Jelly' }, [X + '-s2']: { name: 'Brave Tang' } },
+      chat: { m1: { u: U + '-s3', n: 'Sunny Jelly', t: 'hi' }, m2: { u: X + '-s2', n: 'Brave Tang', p: 0 } }, kick: { [U + '-s3']: true } },
+    'open/duel-v308': { id: 'rHOST', ts: now, n: 1, host: U + '-s1' }, 'open/team-v308': { id: 'rT', ts: now, n: 1, host: X + '-s2' },
+    ['pairs/' + day + '/' + [U, X].sort().join('_')]: 1, ['pairs/' + day + '/a_b']: 1,
+    'rated/f1': { at: 1, ts: now, changes: { [U + '-s1']: { from: 1000, to: 1010 }, [X + '-s2']: { from: 1000, to: 990 } } },
+    'rated/f2': { at: 2, ts: now, changes: { 'a-1': {}, 'b-2': {} } },
+  }));
+  await check('forget: no token, a forged token, someone else\'s project, or a run-out token → 401, nothing deleted', async () => {
+    const good = await mint({ sub: U });
+    const forged = good.slice(0, -6) + (good.endsWith('AAAAAA') ? 'BBBBBB' : 'AAAAAA');
+    for (const t of [null, 'junk', forged, await mint({ sub: U, aud: 'other' }), await mint({ sub: U, exp: Math.floor(Date.now() / 1000) - 10 }), await mint({ sub: U }, 'unknown-kid')]) {
+      const r = await forget(t);
+      ok(r.status === 401 && r.body.error && r.body.error.code === 'sign-in', JSON.stringify(r));
+    }
+    ok(await peek('users/' + U + '/save'), 'save was deleted by a bad call');
+  });
+  await check('forget: deletes the save, rating, hosted room, seat, chat, kick, open slot, pairs and rated records; then the sign-in account', async () => {
+    const r = await forget(await mint({ sub: U }));
+    ok(r.status === 200 && r.body.ok && r.body.account === 'deleted', JSON.stringify(r));
+    const v = await peek('/');
+    const left = JSON.stringify(v);
+    ok(!left.includes(U), 'still there: ' + left);
+    ok(v.users[X] && v.ratings[X] && v.rooms.cWXYZ.p[X + '-s2'] && v.rooms.cWXYZ.chat.m2 && v.open['team-v308'] && v.pairs[day].a_b && v.rated.f2, 'took other players\' data: ' + left);
+    const look = await realFetch(deps.identity + '/v1/accounts:lookup?key=demo-key', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken: signUp.idToken }) }).then((x) => x.json());
+    ok(!look.users || !look.users.length, 'sign-in account still there: ' + JSON.stringify(look));
+  });
+  await check('forget: calling again is safe and answers the same', async () => {
+    const r = await forget(await mint({ sub: U }));
+    ok(r.status === 200 && r.body.ok && r.body.account === 'deleted', JSON.stringify(r));
+  });
+  await check('forget: the Worker answers OPTIONS with Authorization allowed (browser pre-check)', async () => {
+    const r = await mod.default.fetch(new Request('https://x/api/forget', { method: 'OPTIONS' }), envW);
+    ok(r.status === 204 && /Authorization/.test(r.headers.get('Access-Control-Allow-Headers')), String(r.status));
   });
   globalThis.fetch = realFetch;
 }
@@ -343,6 +429,7 @@ try {
     await flows('app host + web guest', async () => appOnline('a4'), async () => webClient('w4').Online);
   } else if (!failed) results.push('skip app online.ts: not found at ' + APP_SRC);
   await workerChecks();
+  await forgetChecks();
 } catch (e) {
   failed++; results.push('FAIL run stopped — ' + (e && e.stack || e));
 }

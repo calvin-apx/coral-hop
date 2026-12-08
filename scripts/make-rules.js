@@ -15,15 +15,17 @@ function rules() {
   const notIn = Object.values(chat.BLOCK_DB).map((re) => '!' + t + '.matches(/' + re + '/i)').join(' && ');
   const phrase = "newData.child('p').isNumber() && newData.child('p').val() >= 0 && newData.child('p').val() <= " + (chat.PHRASES.length - 1) +
     " && newData.child('p').val() % 1 === 0 && !newData.hasChild('t')";
-  // Typed messages are allowed in every room, public or friend.
-  const typed = "!newData.hasChild('p') && newData.child('t').isString() && " +
+  const room = "root.child('rooms').child($room)";
+  // Typed messages only in friend rooms (a 4-letter code); public rooms with strangers
+  // get the preset phrases only (the user's decision D4).
+  const friendRoom = room + ".child('code').isString() && " + room + ".child('code').val().length === 4";
+  const typed = friendRoom + " && !newData.hasChild('p') && newData.child('t').isString() && " +
     t + '.length >= 1 && ' + t + '.length <= ' + chat.TEXT_MAX + ' && ' + notIn;
   // A player id is the account id, a dash and a code for that copy of the game,
   // so the same account on two phones (or two tabs) gets two seats.
   const me = "auth.uid + '-'";
   const sender = "newData.hasChildren(['u', 'n']) && newData.child('u').isString() && newData.child('u').val().beginsWith(" + me + ') && ' +
     "newData.child('n').isString() && newData.child('n').val().length <= " + chat.NAME_MAX;
-  const room = "root.child('rooms').child($room)";
   const isHost = (r) => r + ".child('host').isString() && " + r + ".child('host').val().beginsWith(" + me + ')';
   // Public rooms (no code) may be started by a waiting guest when the host's phone is silent
   // (online.js STAND_IN): any signed-in player may write its start, line-up and time.
@@ -47,6 +49,8 @@ function rules() {
       },
       // Reef Rating: anyone signed in can read; only the server (worker.js) writes.
       ratings: { '.read': 'auth != null', '.indexOn': ['r'] },
+      // Rated fights: only the server reads and writes (indexed so it can tidy old ones).
+      rated: { '.indexOn': ['ts'] },
       // Quick match: the open public room for each mode and build.
       open: {
         $mode: {
