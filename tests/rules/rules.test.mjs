@@ -32,6 +32,8 @@ const AUTH_HOST = process.env.FIREBASE_AUTH_EMULATOR_HOST || '127.0.0.1:9124';
 const DB_URL = `http://${DB_HOST}:${DB_PORT}?ns=${NS}`;
 const VER = 308;
 const APP_SRC = process.env.APP_SRC || path.join(repo, '..', 'jelly-drift-native');
+// app builds from before src/net/guards.ts (QA BUG-001) crash on junk room data; the rules now refuse it
+const APP_GUARDED = fs.existsSync(path.join(APP_SRC, 'src', 'net', 'guards.ts'));
 
 let passed = 0, failed = 0;
 const results = [];
@@ -77,12 +79,14 @@ async function ruleChecks() {
   });
   await check('rooms: can\'t be listed', () => assertFails(A.ref('rooms').once('value')));
 
-  const room = { ts: Date.now(), ver: VER, mode: 'duel', cap: 4, host: 'alice-s1', code: 'ABCD', p: { 'alice-s1': { name: 'Sunny Jelly', pet: { id: 0, stage: 0, style: null }, j: 1, ready: false, here: true, ver: VER } } };
+  const T1 = String(Date.now() + 3500), T2 = String(Date.now() + 4500);
+  const entry = (id, extra) => ({ id, name: 'Sunny Jelly', pet: { id: 0, stage: 0 }, team: 0, ...extra });
+  const room = { ts: Date.now(), ver: VER, mode: 'duel', cap: 4, host: 'alice-s1', code: 'ABCD', p: { 'alice-s1': { name: 'Sunny Jelly', pet: { id: 0, stage: 0, style: null }, j: Date.now(), ready: false, here: true, ver: VER } } };
   await check('rooms: open one as its host', () => assertSucceeds(A.ref('rooms/cABCD').set(room)));
   await check('rooms: open one as someone else', () => assertFails(B.ref('rooms/cWXYZ').set({ ...room, host: 'alice-s1' })));
   await check('rooms: read one by its id', () => assertSucceeds(B.ref('rooms/cABCD').once('value')));
   await check('rooms: a guest can\'t overwrite or delete the room', async () => { await assertFails(B.ref('rooms/cABCD').remove()); await assertFails(B.ref('rooms/cABCD').set({ ...room, host: 'bob-s2' })); await assertFails(B.ref('rooms/cABCD/host').set('bob-s2')); });
-  const bobSeat = { name: 'Brave Tang', pet: { id: 3, stage: 1, style: null }, j: 2, ready: false, here: true, ver: VER };
+  const bobSeat = { name: 'Brave Tang', pet: { id: 3, stage: 1, style: null }, j: Date.now(), ready: false, here: true, ver: VER };
   await check('seat: take, ready, leave your own', async () => {
     await assertSucceeds(B.ref('rooms/cABCD/p/bob-s2').set(bobSeat));
     await assertSucceeds(B.ref('rooms/cABCD/p/bob-s2/ready').set(true));
@@ -95,19 +99,19 @@ async function ruleChecks() {
   });
   await check('friend room: only the host starts, writes the line-up, kicks', async () => {
     await assertFails(B.ref('rooms/cABCD/start').set({ at: 9, seed: 1, host: 'bob-s2', roster: [] }));
-    await assertFails(B.ref('rooms/cABCD/fights/123').set({ mode: 'duel', host: 'bob-s2', roster: [] }));
+    await assertFails(B.ref('rooms/cABCD/fights/' + T1).set({ mode: 'duel', host: 'bob-s2', roster: [entry('bob-s2')] }));
     await assertFails(B.ref('rooms/cABCD/kick/alice-s1').set(true));
     await assertSucceeds(A.ref('rooms/cABCD').update({ ts: Date.now() }));
-    await assertSucceeds(A.ref('rooms/cABCD/fights/123').set({ mode: 'duel', host: 'alice-s1', roster: [{ id: 'alice-s1' }, { id: 'bob-s2' }] }));
-    await assertSucceeds(A.ref('rooms/cABCD/start').set({ at: 123, seed: 1, host: 'alice-s1', roster: [] }));
-    await assertFails(A.ref('rooms/cABCD/fights/123').set({ mode: 'duel', host: 'alice-s1', roster: [] }));
+    await assertSucceeds(A.ref('rooms/cABCD/fights/' + T1).set({ mode: 'duel', host: 'alice-s1', roster: [entry('alice-s1'), entry('bob-s2', { team: 1 })] }));
+    await assertSucceeds(A.ref('rooms/cABCD/start').set({ at: +T1, seed: 1, host: 'alice-s1', roster: [entry('alice-s1'), entry('bob-s2', { team: 1 })] }));
+    await assertFails(A.ref('rooms/cABCD/fights/' + T1).set({ mode: 'duel', host: 'alice-s1', roster: [entry('alice-s1')] }));
   });
   await check('fight reports: your own; computer rivals only by the host', async () => {
-    await assertSucceeds(B.ref('rooms/cABCD/s/123').update({ 'bob-s2': { y: 1, d: 10, t: 1, s: 0, a: 1, w: 0 } }));
-    await assertFails(B.ref('rooms/cABCD/s/123/alice-s1').set({ d: 1 }));
-    await assertFails(B.ref('rooms/cABCD/s/123/bot0').set({ d: 1 }));
-    await assertFails(D.ref('rooms/cABCD/s/123/bot7').set({ d: 1 }));
-    await assertSucceeds(A.ref('rooms/cABCD/s/123').update({ bot0: { d: 5 }, 'alice-s1': { d: 5 } }));
+    await assertSucceeds(B.ref('rooms/cABCD/s/' + T1).update({ 'bob-s2': { y: 1, d: 10, t: 1, s: 0, a: 1, w: 0 } }));
+    await assertFails(B.ref('rooms/cABCD/s/' + T1 + '/alice-s1').set({ d: 1 }));
+    await assertFails(B.ref('rooms/cABCD/s/' + T1 + '/bot0').set({ d: 1 }));
+    await assertFails(D.ref('rooms/cABCD/s/' + T1 + '/bot7').set({ d: 1 }));
+    await assertSucceeds(A.ref('rooms/cABCD/s/' + T1).update({ bot0: { d: 5 }, 'alice-s1': { d: 5 } }));
   });
   await check('host kicks a guest', async () => { await assertSucceeds(A.ref('rooms/cABCD/kick/bob-s2').set(true)); await assertSucceeds(A.ref('rooms/cABCD/p/bob-s2').remove()); });
 
@@ -116,11 +120,41 @@ async function ruleChecks() {
   await check('public room: a guest stands in to start, then swims the computer rivals', async () => {
     await assertSucceeds(C.ref('rooms/rPUB/p/carol-s3').set({ ...bobSeat, name: 'Lucky Goby' }));
     await assertSucceeds(C.ref('rooms/rPUB').update({ ts: Date.now() }));
-    await assertSucceeds(C.ref('rooms/rPUB/fights/456').set({ mode: 'team', host: 'carol-s3', roster: [] }));
-    await assertSucceeds(C.ref('rooms/rPUB/start').set({ at: 456, seed: 1, host: 'carol-s3', roster: [] }));
-    await assertSucceeds(C.ref('rooms/rPUB/s/456/bot0').set({ d: 3 }));
-    await assertFails(D.ref('rooms/rPUB/s/456/bot0').set({ d: 3 }));
+    await assertSucceeds(C.ref('rooms/rPUB/fights/' + T2).set({ mode: 'team', host: 'carol-s3', roster: [entry('carol-s3'), entry('bot0', { bot: true, team: 1 })] }));
+    await assertSucceeds(C.ref('rooms/rPUB/start').set({ at: +T2, seed: 1, host: 'carol-s3', roster: [entry('carol-s3'), entry('bot0', { bot: true, team: 1 })] }));
+    await assertSucceeds(C.ref('rooms/rPUB/s/' + T2 + '/bot0').set({ d: 3 }));
+    await assertFails(D.ref('rooms/rPUB/s/' + T2 + '/bot0').set({ d: 3 }));
     await assertFails(C.ref('rooms/rPUB').remove());
+  });
+  // QA BUG-018: junk and spam in public rooms is refused; the game's own writes still go through
+  await check('public room: junk is refused (far-future ts, junk start/fights, stuffed or petless seats, late-made seats, junk reports)', async () => {
+    await assertFails(C.ref('rooms/rPUB/ts').set(9e15));
+    await assertSucceeds(C.ref('rooms/rPUB/ts').set(Date.now()));
+    await assertFails(D.ref('rooms/rPUB/start').set({ at: 'x', roster: 'junk' }));
+    await assertFails(D.ref('rooms/rPUB/start').set({ at: Date.now() + 3500, seed: 1, host: 'dave-s4', roster: [{ id: 'dave-s4', name: 'x'.repeat(50000), pet: { id: 0 } }] }));
+    await assertFails(D.ref('rooms/rPUB/fights/' + (Date.now() + 9000)).set({ mode: 'duel', host: 'dave-s4', roster: 'junk' }));
+    await assertFails(D.ref('rooms/rPUB/fights/abc').set({ mode: 'duel', host: 'dave-s4', roster: [entry('dave-s4')] }));
+    await assertFails(D.ref('rooms/rPUB/p/dave-s4').set({ ...bobSeat, pet: null }));
+    await assertFails(D.ref('rooms/rPUB/p/dave-s4').set({ ...bobSeat, junk: 'x'.repeat(50000) }));
+    await assertFails(D.ref('rooms/rPUB/p/dave-s4').set({ ...bobSeat, j: 0 })); // jumping the queue
+    await assertSucceeds(D.ref('rooms/rPUB/p/dave-s4').set({ ...bobSeat, j: Date.now() }));
+    await assertFails(D.ref('rooms/rPUB/p/dave-s4/j').set(0));
+    await assertSucceeds(D.ref('rooms/rPUB/p/dave-s4/ready').set(true));
+    await assertFails(D.ref('rooms/rPUB/s/' + T2 + '/dave-s4').set({ d: 1, junk: 'x'.repeat(50000) }));
+    await assertFails(D.ref('rooms/rPUB/junk').set('x'));
+  });
+  await check('open slot: only its host keeps or closes it; others may join it (+1) or take it over once quiet', async () => {
+    const now = Date.now();
+    await seed((db) => db.ref('open/duel-v308').set({ id: 'rA', ts: now, n: 1, host: 'alice-s1' }));
+    await assertFails(D.ref('open/duel-v308').set({ id: 'rFAKE', ts: now, n: 1, host: 'dave-s4' }));
+    await assertFails(D.ref('open/duel-v308').remove());
+    await assertFails(D.ref('open/duel-v308').set({ id: 'rA', ts: now, n: 5, host: 'alice-s1' }));
+    await assertSucceeds(B.ref('open/duel-v308').set({ id: 'rA', ts: now, n: 2, host: 'alice-s1' }));
+    await assertSucceeds(A.ref('open/duel-v308').set({ id: 'rA', ts: now + 1, n: 2, host: 'alice-s1' }));
+    await seed((db) => db.ref('open/duel-v308').set({ id: 'rA', ts: now - 20000, n: 1, host: 'alice-s1' }));
+    await assertFails(D.ref('open/duel-v308').set({ id: 'rD', ts: now, n: 1, host: 'alice-s1' })); // can't open one in someone else's name
+    await assertSucceeds(D.ref('open/duel-v308').set({ id: 'rD', ts: now, n: 1, host: 'dave-s4' }));
+    await assertSucceeds(D.ref('open/duel-v308').remove());
   });
 
   const say = (db, key, m) => db.ref('rooms/cABCD/chat/' + key).set(m);
@@ -159,12 +193,13 @@ function webClient(name) {
   const store = new Map();
   const window = {
     JELLY_VERSION: VER,
+    Creatures: { SPECIES: Array.from({ length: 48 }, (_, id) => ({ id, stages: 4 })) },
     JellyFirebase: Promise.resolve({ auth: () => app.auth(), database: () => app.database() }),
     sessionStorage: { getItem: (k) => store.get(k) || null, setItem: (k, v) => store.set(k, String(v)) },
   };
   window.window = window;
   const ctx = vm.createContext({ window, location: { search: '', protocol: 'http:', hostname: 'localhost' }, sessionStorage: window.sessionStorage, console, setTimeout, clearTimeout, setInterval, clearInterval, Promise, fetch: () => Promise.reject(new Error('no rating server in tests')) });
-  for (const f of ['chat-rules.js', 'rating.js', 'online.js']) vm.runInContext(fs.readFileSync(path.join(repo, 'www', f), 'utf8'), ctx, { filename: f });
+  for (const f of ['chat-rules.js', 'guards.js', 'rating.js', 'online.js']) vm.runInContext(fs.readFileSync(path.join(repo, 'www', f), 'utf8'), ctx, { filename: f });
   return { Online: window.Online, app };
 }
 
@@ -259,6 +294,22 @@ async function flows(label, makeA, makeB) {
     B.seen.none = null; B.join({ kind: 'code', code });
     await until(() => B.seen.none === 'kicked', 8000, 'rejoin refused');
     A.Online.cancel(); B.Online.cancel(); await sleep(300);
+  });
+  if (/app/.test(label) && !APP_GUARDED) results.push('skip ' + label + ': junk check (this app build has no guards.ts)');
+  else await check(label + ': junk from a stranger (a petless seat, a broken start) is ignored by the host', async () => {
+    A.seen.start = null; A.seen.lobby = null; A.seen.none = null;
+    A.join({ kind: 'public' });
+    await until(() => A.seen.lobby, 8000, 'in a public room');
+    const slot = Object.values((await peek('open')) || {}).find((s) => s && s.host === A.Online.uid);
+    ok(slot, 'no open slot');
+    // written as the database's owner: what an older, unchecked database (or a hole) would let through
+    await seed((db) => db.ref('rooms/' + slot.id).update({ 'p/evil-zzzzzz': { name: { x: 1 }, pet: null, j: 1, ver: VER, here: true }, start: { at: 'x', roster: 'junk' } }));
+    await sleep(800);
+    ok(!A.seen.start && !A.seen.none, 'the broken start was used: ' + JSON.stringify(A.seen.start || A.seen.none));
+    const evil = A.seen.lobby && A.seen.lobby.players.find((p) => p.id === 'evil-zzzzzz');
+    ok(!evil || (evil.pet && typeof evil.pet.id === 'number' && typeof evil.name === 'string'), 'a bad seat reached the lobby as it was: ' + JSON.stringify(evil));
+    await seed((db) => db.ref('rooms/' + slot.id).update({ start: null, 'p/evil-zzzzzz': null }));
+    A.Online.cancel(); await sleep(300);
   });
   await check(label + ': quick match — two players meet and it starts when the guest is ready', async () => {
     A.seen.start = B.seen.start = null; A.seen.lobby = B.seen.lobby = null; A.seen.none = B.seen.none = null;

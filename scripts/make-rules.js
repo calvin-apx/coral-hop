@@ -30,6 +30,23 @@ function rules() {
   // Public rooms (no code) may be started by a waiting guest when the host's phone is silent
   // (online.js STAND_IN): any signed-in player may write its start, line-up and time.
   const isPublic = room + ".child('code').val() === ''";
+  // Shapes (QA BUG-018): only the fields the game writes, each its own type and a sane size,
+  // so nobody can stuff a room with junk. An unknown field is refused ($other: false).
+  const str = (max) => ({ '.validate': 'newData.isString() && newData.val().length <= ' + max });
+  const int = (lo, hi) => ({ '.validate': 'newData.isNumber() && newData.val() >= ' + lo + ' && newData.val() <= ' + hi + ' && newData.val() % 1 === 0' });
+  const number = { '.validate': 'newData.isNumber() && newData.val() >= -10000000 && newData.val() <= 10000000' };
+  const bool = { '.validate': 'newData.isBoolean()' };
+  const no = { '.validate': false };
+  // a time close to the server's own: never years ahead, so the hourly tidy always gets it
+  const nearNow = (v) => v + '.isNumber() && ' + v + '.val() <= now + 600000 && ' + v + '.val() >= now - 86400000';
+  const style = { hat: str(32), eyes: str(32), pattern: str(32), hue: int(0, 360), $other: no };
+  const pet = { '.validate': "newData.hasChildren(['id'])", id: int(0, 999), stage: int(0, 99), style, $other: no };
+  const name = { '.validate': 'newData.isString() && newData.val().length >= 1 && newData.val().length <= 24' };
+  // a fight's line-up: up to 8 entries, keys 0..7, each a player or a computer rival
+  const roster = {
+    '.validate': 'newData.hasChildren()',
+    $i: { '.validate': "$i.matches(/^[0-7]$/) && newData.hasChildren(['id', 'name', 'pet'])", id: str(64), name, pet, team: int(0, 1), bot: bool, $other: no },
+  };
   return {
     rules: {
       '.read': false,
@@ -55,9 +72,16 @@ function rules() {
       open: {
         $mode: {
           '.read': 'auth != null',
-          '.write': 'auth != null',
+          // Yours to open, keep or close; someone else's only when it has gone quiet (8 s, as
+          // online FRESH), or to join it (the same slot with one more player). Writing it back unchanged
+          // is allowed too (a transaction that keeps what it found). BUG-018.
+          '.write': "auth != null && (!data.exists() || data.child('host').val().beginsWith(" + me + ") || data.child('ts').val() < now - 8000 || " +
+            "(newData.child('id').val() === data.child('id').val() && newData.child('host').val() === data.child('host').val() && " +
+            "newData.child('ts').val() === data.child('ts').val() && (newData.child('n').val() === data.child('n').val() + 1 || newData.child('n').val() === data.child('n').val())))",
           '.validate': "newData.hasChildren(['id', 'ts', 'n', 'host']) && newData.child('id').isString() && newData.child('id').val().length <= 40 && " +
-            "newData.child('ts').isNumber() && newData.child('n').isNumber() && newData.child('host').isString() && newData.child('host').val().length <= 80",
+            "newData.child('ts').isNumber() && newData.child('ts').val() <= now + 600000 && newData.child('n').isNumber() && newData.child('n').val() >= 1 && newData.child('n').val() <= 8 && " +
+            "newData.child('host').isString() && newData.child('host').val().length <= 64 && ((newData.child('host').val() === data.child('host').val() && newData.child('id').val() === data.child('id').val()) || newData.child('host').val().beginsWith(" + me + '))',
+          id: { '.validate': true }, ts: { '.validate': true }, n: { '.validate': true }, host: { '.validate': true }, $other: no,
         },
       },
       // Rooms can be read one at a time, by their id, never listed: a friend room's code is
@@ -69,16 +93,30 @@ function rules() {
           // Only the host writes the room as a whole: opening it (as its host), kicking,
           // closing it. Everyone else writes only their own parts, below.
           '.write': "auth != null && ((!data.exists() && newData.child('host').isString() && newData.child('host').val().beginsWith(" + me + ')) || (' + isHost('data') + '))',
-          ts: { '.write': 'auth != null && ' + isPublic, '.validate': 'newData.isNumber()' },
-          start: { '.write': 'auth != null && ' + isPublic },
+          ts: { '.write': 'auth != null && ' + isPublic, '.validate': nearNow('newData') },
+          ver: int(0, 1000000), mode: str(16), cap: int(1, 8), host: str(64),
+          code: { '.validate': "newData.isString() && (newData.val() === '' || newData.val().matches(/^[A-Z]{4}$/))" },
+          start: {
+            '.write': 'auth != null && ' + isPublic,
+            '.validate': "newData.hasChildren(['at', 'host', 'roster']) && " + nearNow("newData.child('at')"),
+            at: { '.validate': 'newData.isNumber()' }, seed: int(0, 2147483647), host: str(64), roster, $other: no,
+          },
           // A fight's line-up, written once at the start, read by the rating server.
-          fights: { $at: { '.write': 'auth != null && ' + isPublic, '.validate': '!data.exists()' } },
+          fights: {
+            $at: {
+              '.write': 'auth != null && ' + isPublic,
+              '.validate': "!data.exists() && $at.matches(/^[0-9]{10,15}$/) && newData.hasChildren(['host', 'roster'])",
+              mode: str(16), host: str(64), roster, $other: no,
+            },
+          },
           // Your own seat, while the room is open; a name like a nickname.
           p: {
             $seat: {
               '.write': 'auth != null && $seat.beginsWith(' + me + ')',
-              '.validate': "newData.parent().parent().child('host').exists() && newData.child('name').isString() && " +
-                "newData.child('name').val().length >= 1 && newData.child('name').val().length <= 24",
+              // j (when you came in) is set once, near now: a seat can't jump the queue (BUG-018)
+              '.validate': "newData.parent().parent().child('host').exists() && newData.hasChildren(['name', 'pet', 'j']) && " +
+                "(data.exists() ? newData.child('j').val() === data.child('j').val() : " + nearNow("newData.child('j')") + ' && ' + "newData.child('j').val() >= now - 600000)",
+              name, pet, j: { '.validate': 'newData.isNumber()' }, ready: bool, here: bool, ver: int(0, 1000000), $other: no,
             },
           },
           // Fight reports: each player writes only their own. Computer rivals' ids start with
@@ -87,9 +125,11 @@ function rules() {
           // Reef Rating (worker.js) trusts these, so nobody can report for someone else.
           s: {
             $round: {
+              '.validate': "$round.matches(/^[0-9]{10,15}$/)",
               $pid: {
                 '.write': 'auth != null && ($pid.beginsWith(' + me + ") || ($pid.beginsWith('bot') && (" + isHost(room) + ' || ' + isHost(room + ".child('start')") + ')))',
-                '.validate': "$pid.beginsWith(auth.uid + '-') || $pid.beginsWith('bot')",
+                '.validate': "($pid.beginsWith(auth.uid + '-') || $pid.beginsWith('bot')) && $pid.length <= 64",
+                y: number, v: number, d: number, s: number, t: { '.validate': 'newData.isNumber()' }, a: int(0, 1), w: int(0, 1), $other: no,
               },
             },
           },
@@ -102,6 +142,7 @@ function rules() {
             },
           },
           kick: { $seat: { '.validate': 'newData.isBoolean()' } },
+          $other: no,
         },
       },
     },
