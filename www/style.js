@@ -1,4 +1,4 @@
-/* Jelly Drift — the Style Shop: players design the pet they swim with.
+/* Coral Hop — the Style Shop: players design the pet they swim with.
  *
  * Colour and pattern are free. Hats and eyewear can be tried on for free, then
  * cost pearls once and belong to the player. Every pet is offered the whole

@@ -1,4 +1,4 @@
-/* Jelly Drift — the opening screen: the front door the intro (intro.js) turns into.
+/* Coral Hop — the opening screen: the front door the intro (intro.js) turns into.
  *
  * Your pet bobbing over the logo, one big Play button that starts a solo swim at
  * Sunny Reef (your best there shown under it), then rows for Multiplayer (Duel

@@ -1,4 +1,4 @@
-/* Jelly Drift — real-player fights: lobbies, chat and live play. Empty seats
+/* Coral Hop — real-player fights: lobbies, chat and live play. Empty seats
  * are filled with computer rivals that the host's phone swims.
  *
  * A fight happens in a room. Players get into one of three ways:
@@ -32,6 +32,9 @@
   // number; typed messages only in friend rooms. Every reader checks each
   // message again with the same test, so nothing else is ever shown.
   const { PHRASES, NAME_MAX, cleanText, allowed } = window.JellyChat;
+  // Everything read from a room is checked first (guards.js): a bad seat, start, position or
+  // slot from a stranger's altered copy is ignored, never half-used (QA BUG-015).
+  const G = window.JellyGuards;
   const CHAT_GAP = 1000; // at most one message per this many ms
   const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // no I or O: easy to read aloud
   const VER = window.JELLY_VERSION || 0; // players on different builds are kept apart
@@ -81,9 +84,9 @@
         return () => { r.off('child_added', h); r.off('child_changed', h); };
       },
       dropOnDisconnect: (p) => db.ref(p).onDisconnect().remove(),
-      sweep(p, before) {
-        db.ref(p).orderByChild('ts').endAt(before).limitToFirst(5).once('value', (s) => s.forEach((c) => { c.ref.remove(); }));
-      },
+      // Rooms can't be listed by players (that would show every friend room's code), so old
+      // rooms are tidied away by the server instead (worker.js, every hour).
+      sweep() {},
     };
   }
 
@@ -160,16 +163,18 @@
     } else if (how.kind === 'code') {
       r.code = String(how.code || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
       r.id = 'c' + r.code;
-      step = (r.code.length === 4 ? be.get(room$(r.id)) : Promise.resolve(null)).then((v) => {
-        if (!v || v.start || !v.p || !v.p[v.host]) throw new Error('nocode');
-        if (v.kick && v.kick[be.uid]) throw new Error('kicked'); // the host took you out of this room
-        if ((v.ver || 0) !== VER) throw new Error('version');
-        if (Object.keys(v.p).length >= v.cap) throw new Error('full');
+      step = (r.code.length === 4 ? be.get(room$(r.id)) : Promise.resolve(null)).then((raw) => {
+        const v = G.asRoomHead(raw);
+        if (!v || v.started || !v.players.includes(v.host)) throw new Error('nocode');
+        if (v.kicked[be.uid]) throw new Error('kicked'); // the host took you out of this room
+        if (v.ver !== VER) throw new Error('version');
+        if (v.players.length >= v.cap) throw new Error('full');
         r.mode = v.mode; r.cap = v.cap; r.hostId = v.host;
       });
     } else {
       const myId = 'r' + now.toString(36) + Math.random().toString(36).slice(2, 8);
-      step = be.tx(open$(mode), (cur) => {
+      step = be.tx(open$(mode), (raw) => {
+        const cur = G.asSlot(raw); // a broken slot counts as none: we open our own
         if (cur && cur.n < cap && now - cur.ts < FRESH && cur.host !== be.uid) return { id: cur.id, ts: cur.ts, n: cur.n + 1, host: cur.host };
         return { id: myId, ts: now, n: 1, host: be.uid };
       }).then((slot) => { r.id = slot.id; r.host = slot.id === myId; r.hostId = slot.host; });
@@ -184,7 +189,7 @@
       if (r.host && !r.code) r.beat = setInterval(() => beat(r), BEAT);
       r.onPlayers = (p) => {
         if (room !== r || r.started) return;
-        r.players = p || {};
+        r.players = G.asPlayers(p);
         if (r.players[r.hostId]) r.sawHost = true;
         else if (!r.host && r.sawHost) return none(r, 'host'); // the host left
         if (r.players[be.uid]) r.sawMe = true;
@@ -209,10 +214,13 @@
         const text = 'p' in m ? PHRASES[m.p] : cleanText(m.t).text;
         if (!text) return;
         r.shown.add(key);
-        h.chat({ id: m.u, name: m.n, text, typed: !('p' in m), mine: m.u === be.uid });
+        h.chat({ id: m.u, name: G.asName(m.n), text, typed: !('p' in m), mine: m.u === be.uid });
       }));
       r.offs.push(be.on(base + '/kick/' + be.uid, (v) => { if (v && room === r && !r.host) none(r, 'kicked'); }));
-      r.offs.push(be.on(base + '/start', (info) => { if (info && room === r && !r.started) started(r, info); }));
+      r.offs.push(be.on(base + '/start', (raw) => {
+        const info = G.asStart(raw); // a broken start is skipped: the room stays as it was
+        if (info && room === r && !r.started) started(r, info);
+      }));
     }).catch((e) => {
       const why = e && /^(nocode|full|version|kicked)$/.test(e.message) ? e.message : 'error';
       if (why === 'error') console.warn('Could not get into a room:', e && e.message);
@@ -225,8 +233,8 @@
   function beat(r) {
     if (room !== r || r.started) return;
     const n = Math.max(1, count(r)), now = be.now();
-    be.tx(open$(r.mode), (cur) => (!cur || cur.id === r.id || now - cur.ts >= FRESH
-      ? { id: r.id, ts: now, n, host: be.uid } : cur)).then((cur) => {
+    be.tx(open$(r.mode), (raw) => { const cur = G.asSlot(raw); return !cur || cur.id === r.id || now - cur.ts >= FRESH
+      ? { id: r.id, ts: now, n, host: be.uid } : cur; }).then((raw) => { const cur = G.asSlot(raw);
       // Someone else opened a room at the same moment: if nobody joined ours, go to theirs.
       if (room === r && !r.started && cur && cur.id !== r.id && count(r) < 2) none(r, 'retry');
     });
@@ -316,7 +324,10 @@
     r.round = info.at; // each fight keeps its states apart from the last one's
     be.update(r.mine, { ready: false, here: false });
     if (r.stateOff) r.stateOff();
-    r.stateOff = be.onChild(room$(r.id) + '/s/' + r.round, (id, v) => { if (id !== be.uid && v) r.h.state(id, v); });
+    r.stateOff = be.onChild(room$(r.id) + '/s/' + r.round, (id, raw) => {
+      const v = G.asState(raw);
+      if (id !== be.uid && v && info.roster.some((e) => e.id === id)) r.h.state(id, v); // only those in the line-up
+    });
     r.h.start(info);
   }
 
@@ -380,7 +391,7 @@
   }
   /** Friend rooms only: send typed words. True when sent; false if empty, too soon or turned down. */
   function sayText(raw) {
-    if (!room || !room.mine) return false; // typing works in every room
+    if (!room || !room.mine || !room.code) return false; // friend rooms only: strangers get the phrases
     const c = cleanText(raw);
     if (c.blocked) { console.warn('Chat message not sent: it has ' + (c.blocked === 'long' ? 'too many letters' : 'a ' + c.blocked)); return false; }
     if (!c.text) return false;
@@ -398,11 +409,11 @@
   const mineAcc = () => (be ? R.account(be.uid) : null);
 
   /** Your saved rating record ({ r, n }) or null (not rated yet). */
-  function myRating() { return be ? be.get('ratings/' + mineAcc()).catch(() => null) : Promise.resolve(null); }
+  function myRating() { return be ? be.get('ratings/' + mineAcc()).then(G.asRating).catch(() => null) : Promise.resolve(null); }
   /** Rating records for seat ids: { id: { r, n } | null }. */
   function ratingsOf(ids) {
     if (!be) return Promise.resolve({});
-    return Promise.all(ids.map((id) => be.get('ratings/' + R.account(id)).catch(() => null))).then((v) => Object.fromEntries(ids.map((id, i) => [id, v[i]])));
+    return Promise.all(ids.map((id) => be.get('ratings/' + R.account(id)).then(G.asRating).catch(() => null))).then((v) => Object.fromEntries(ids.map((id, i) => [id, v[i]])));
   }
 
   // The same-browser stand-in has no server: work it out here, with the same rules.

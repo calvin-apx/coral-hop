@@ -1,4 +1,4 @@
-/* Jelly Drift — what the Pet Nursery says about each pet, keyed by species type
+/* Coral Hop — what the Pet Nursery says about each pet, keyed by species type
  * (Creatures.SPECIES[].type).
  *
  * clue:  shown while the pet is still locked. A riddle about the real animal

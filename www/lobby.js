@@ -1,8 +1,8 @@
-/* Jelly Drift — the lobby sheet for real-player duels. Three views share it:
+/* Coral Hop — the lobby sheet for real-player duels. Three views share it:
  *  - pick: who you are, Quick match, and a friend room (create one, or join with a code)
  *  - code: four letter boxes for a friend's room code
  *  - room: the room code to share, the seats, the start button, a message box,
- *    every preset phrase and (friend rooms only) a field to type a short message
+ *    then, in a public room, every preset phrase; in a friend room, a field to type a short message
  * It only draws and reports taps; game.js talks to Online and tells this
  * sheet what to show.
  */
@@ -171,11 +171,11 @@
   }
   // The system share sheet (native plugin, or the browser's), else copy.
   function shareCode(code) {
-    const text = 'Join my Jelly Drift ' + (opts.noun || 'duel') + '. The room code is ' + code + '.';
+    const text = 'Join my Coral Hop ' + (opts.noun || 'duel') + '. The room code is ' + code + '.';
     try {
       const cap = window.Capacitor, S = cap && cap.isNativePlatform && cap.isNativePlatform() && cap.Plugins && cap.Plugins.Share;
-      if (S) { S.share({ title: 'Jelly Drift', text, dialogTitle: 'Share the room code' }).catch(() => {}); return; }
-      if (navigator.share) { navigator.share({ title: 'Jelly Drift', text }).catch(() => {}); return; }
+      if (S) { S.share({ title: 'Coral Hop', text, dialogTitle: 'Share the room code' }).catch(() => {}); return; }
+      if (navigator.share) { navigator.share({ title: 'Coral Hop', text }).catch(() => {}); return; }
     } catch (e) { /* fall back to copying */ }
     copyCode(code);
   }
@@ -277,8 +277,9 @@
       : amReady ? 'Waiting for the host to start' : "Tap I'm ready, then the host starts";
     $('lobby-status').textContent = status;
     $('lobby-status').classList.toggle('hidden', !status);
-    // typing in every room, public and friend (the owner's choice)
-    $('lobby-typebox').classList.remove('hidden');
+    // Strangers (public room) talk with the preset phrases only; friends (a room code) type.
+    $('lobby-phrases').classList.toggle('hidden', !!i.code);
+    $('lobby-typebox').classList.toggle('hidden', !i.code);
   }
 
   // ---------- the message box ----------
@@ -357,8 +358,14 @@
     else if (view === 'code') { if (busy) h.leave(); pick(''); }
     else { h.leave(); pick(''); }
   });
-  // No preset phrase buttons (the owner took them out): players type. A phrase sent
-  // from an older copy of the game still shows in the box as its words.
+  // Preset phrases (Online.PHRASES), one tap each, in public rooms.
+  const phrases = $('lobby-phrases');
+  (window.Online && window.Online.PHRASES || []).forEach((words, n) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = words;
+    b.addEventListener('click', () => { if (h) h.say(n); }); // too soon after the last one: Online skips it
+    phrases.append(b);
+  });
   // Typing (friend rooms). Send and Return both send, and the keyboard stays up.
   const SAFE = $('lobby-safe').textContent;
   function safeLine(err) {

@@ -2,6 +2,8 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "jelly-drift",
   "compatibility_date": "2026-11-27",
+  // worker.js tidy(): old rooms and old daily pair counts, every hour
+  "triggers": { "crons": ["17 * * * *"] },
   "observability": {
     "enabled": true
   },

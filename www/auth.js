@@ -1,4 +1,4 @@
-/* Jelly Drift — sign-in.
+/* Coral Hop — sign-in.
  *
  * Standard mobile-game pattern: social sign-in (Google / Facebook, plus Apple on
  * iOS) with a "Play as guest" escape hatch. A new player is not asked on

@@ -1,4 +1,4 @@
-/* Jelly Drift — Reef Rating: a player's skill number from online fights against
+/* Coral Hop — Reef Rating: a player's skill number from online fights against
  * real players, like an MMR. Shared by the game (ranks, what to show) and the
  * server (worker.js), which alone works out and saves ratings.
  *
@@ -54,7 +54,9 @@
   function standings(fight, states, now) {
     if (!fight || !Array.isArray(fight.roster)) return { skip: 'no fight' };
     if (fight.mode === 'team') return { skip: 'team fights are not rated yet' };
-    const humans = fight.roster.filter((e) => !e.bot);
+    // A computer rival is any seat flagged bot, or named like one ('bot…'), or without the
+    // '<account>-<code>' shape every real seat has: a made-up "player" in a line-up never counts.
+    const humans = fight.roster.filter((e) => e && !e.bot && typeof e.id === 'string' && !/^bot/.test(e.id) && /^[^-]+-[^-]+$/.test(e.id));
     const players = [];
     for (const e of humans) {
       const v = (states && states[e.id]) || null;

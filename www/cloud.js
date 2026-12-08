@@ -1,4 +1,4 @@
-/* Jelly Drift — account save: a signed-in player's progress follows them to
+/* Coral Hop — account save: a signed-in player's progress follows them to
  * every phone and computer.
  *
  * Progress lives on the device (localStorage). When the player is signed in
@@ -81,6 +81,16 @@
     if (Object.keys(fights).length) out.jd_fights = JSON.stringify(fights);
     const nick = (hereNewer ? here.jd_nick || there.jd_nick : there.jd_nick || here.jd_nick);
     if (nick) out.jd_nick = nick;
+    // Keys this version of the game doesn't keep itself (the phone app saves more, e.g. the
+    // daily streak and the reef) are carried over as they are, so saving here never deletes
+    // them from the account. Either side may have them; the newer side's copy wins.
+    const keys = new Set(Object.keys(there).concat(Object.keys(here)));
+    keys.forEach((k) => {
+      if (!/^jd_/.test(k) || KEYS.includes(k)) return;
+      const first = hereNewer ? here : there, second = hereNewer ? there : here;
+      const v = typeof first[k] === 'string' ? first[k] : second[k];
+      if (typeof v === 'string') out[k] = v;
+    });
     const same = (x) => KEYS.every((k) => (x[k] || null) === (out[k] || null));
     return { save: out, hereChanged: !same(here), thereChanged: !same(there) };
   }

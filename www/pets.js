@@ -1,4 +1,4 @@
-/* Jelly Drift — pet collection, eggs and evolution.
+/* Coral Hop — pet collection, eggs and evolution.
  *
  * - A new player hatches a first egg and gets one of the pets at random.
  *   Pearls collected in runs are banked and spent on more mystery eggs, each
