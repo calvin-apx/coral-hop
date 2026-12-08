@@ -29,6 +29,19 @@
     handle: '(^|[ ])@[a-z0-9_.][a-z0-9_.]',
     digits: '([0-9][ .()-]*){7}',
   };
+  // The same tests as the database writes them: it only accepts ^ and $ at the very start
+  // and end of a pattern, so "at the start" and "at the end" each get a pattern of their own.
+  // (tests/rules checks that both lists block exactly the same texts.)
+  const BLOCK_DB = {
+    link: '(https?:|www[.])',
+    site: '[a-z0-9][.](com|net|org|io|gg|me|ly|co|tv|app|xyz|link|be|us|uk|ph|info|site)[^a-z]',
+    siteEnd: '[a-z0-9][.](com|net|org|io|gg|me|ly|co|tv|app|xyz|link|be|us|uk|ph|info|site)$',
+    email: '[^ @]+@[^ @]+[.][a-z][a-z]',
+    handle: '[ ]@[a-z0-9_.][a-z0-9_.]',
+    handleStart: '^@[a-z0-9_.][a-z0-9_.]',
+    digits: '([0-9][ .()-]*){7}',
+  };
+
   const BLOCK_RE = Object.values(BLOCK).map((s) => new RegExp(s, 'i'));
 
   // Rude words. A word ending in * also catches longer words that start with
@@ -93,7 +106,7 @@
     return typeof m.t === 'string' && m.t.length >= 1 && m.t.length <= TEXT_MAX && !BLOCK_RE.some((re) => re.test(m.t));
   }
 
-  const api = { PHRASES, TEXT_MAX, NAME_MAX, BLOCK, cleanText, cleanName, allowed };
+  const api = { PHRASES, TEXT_MAX, NAME_MAX, BLOCK, BLOCK_DB, cleanText, cleanName, allowed };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.JellyChat = api;
 })(typeof window !== 'undefined' ? window : this);

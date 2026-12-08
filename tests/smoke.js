@@ -395,6 +395,10 @@ function check(cond, what) { if (!cond) throw new Error(what); }
     check(fresh.save.jd_pets === JSON.stringify(pc) && fresh.hereChanged && !fresh.thereChanged, 'a new device takes the account save as it is');
     const rules = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'database.rules.json'), 'utf8')).rules;
     check(rules.users.$uid['.write'].includes('auth.uid === $uid'), 'each account writes only its own save');
+    // the phone app saves more keys than this game knows: they stay in the account, never deleted
+    const kept = C.merge({ jd_best_coral: '5', at: 2 }, { jd_best_coral: '3', jd_corals: '{"owned":["fan"]}', jd_streak: '{"n":4}', at: 1 }, 0);
+    check(kept.save.jd_corals === '{"owned":["fan"]}' && kept.save.jd_streak === '{"n":4}', 'the app\'s own keys are carried over: ' + JSON.stringify(kept.save));
+    check(!('evil' in C.merge({ at: 1 }, { evil: 'x', at: 1 }, 0).save), 'only jd_ keys are carried over');
     const r = await run(`return { cloud: !!window.JellyCloud, saved: document.getElementById('prof-saved').textContent };`);
     check(r.cloud && /account/.test(r.saved), 'the account save is loaded in the game');
     return Object.keys(p.owned).length + ' pets';
@@ -415,6 +419,9 @@ function check(cond, what) { if (!cond) throw new Error(what); }
     check(R.standings(fight, { 'aaa-x1': { d: 90000, s: 9, w: 1, t: 20000 }, 'bbb-y2': ok['bbb-y2'] }, 60000).skip, 'no rating for an impossible distance');
     check(R.standings(fight, { 'aaa-x1': { d: 1000, s: 2, a: 1, t: 59000 }, 'bbb-y2': ok['bbb-y2'] }, 60000) === null, 'waits while someone still swims');
     check(R.rank({ r: 1130, n: 9 }).name === 'Seahorse' && R.rank({ r: 1000, n: 2 }).placing, 'ranks by rating, Placing for the first 5 fights');
+    // a made-up "player" in the line-up (named like a computer rival, or not shaped like a seat) never counts
+    const fake = { at: 0, mode: 'duel', roster: [{ id: 'aaa-x1' }, { id: 'bot7' }, { id: 'nobody' }] };
+    check(R.standings(fake, { 'aaa-x1': ok['aaa-x1'], bot7: ok['bbb-y2'], nobody: ok['bbb-y2'] }, 60000).skip === 'one account', 'fake seats are never rated');
     const rules = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'database.rules.json'), 'utf8')).rules;
     check(rules.ratings && !rules.ratings['.write'] && /auth.uid/.test(JSON.stringify(rules.rooms.$room.s)), 'ratings are read-only to players; each player writes only their own fight reports');
     const r = await run(`

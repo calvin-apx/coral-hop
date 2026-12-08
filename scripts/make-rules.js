@@ -10,8 +10,9 @@ const chat = require('../www/chat-rules.js');
 
 function rules() {
   const t = "newData.child('t').val()";
-  // The database's regex: no \b, flags only i; .* around a pattern finds it anywhere.
-  const notIn = Object.values(chat.BLOCK).map((re) => '!' + t + '.matches(/.*' + re + '.*/i)').join(' && ');
+  // The database's regex: no \b, flags only i, ^ and $ only at the ends; matches() finds a
+  // pattern anywhere in the text, like the game's RegExp.test.
+  const notIn = Object.values(chat.BLOCK_DB).map((re) => '!' + t + '.matches(/' + re + '/i)').join(' && ');
   const phrase = "newData.child('p').isNumber() && newData.child('p').val() >= 0 && newData.child('p').val() <= " + (chat.PHRASES.length - 1) +
     " && newData.child('p').val() % 1 === 0 && !newData.hasChild('t')";
   // Typed messages are allowed in every room, public or friend.
@@ -19,35 +20,84 @@ function rules() {
     t + '.length >= 1 && ' + t + '.length <= ' + chat.TEXT_MAX + ' && ' + notIn;
   // A player id is the account id, a dash and a code for that copy of the game,
   // so the same account on two phones (or two tabs) gets two seats.
-  const sender = "newData.hasChildren(['u', 'n']) && newData.child('u').isString() && newData.child('u').val().beginsWith(auth.uid + '-') && " +
+  const me = "auth.uid + '-'";
+  const sender = "newData.hasChildren(['u', 'n']) && newData.child('u').isString() && newData.child('u').val().beginsWith(" + me + ') && ' +
     "newData.child('n').isString() && newData.child('n').val().length <= " + chat.NAME_MAX;
+  const room = "root.child('rooms').child($room)";
+  const isHost = (r) => r + ".child('host').isString() && " + r + ".child('host').val().beginsWith(" + me + ')';
+  // Public rooms (no code) may be started by a waiting guest when the host's phone is silent
+  // (online.js STAND_IN): any signed-in player may write its start, line-up and time.
+  const isPublic = room + ".child('code').val() === ''";
   return {
     rules: {
       '.read': false,
       '.write': false,
-      // Account save (cloud.js): each signed-in account reads and writes only its own.
-      users: { $uid: { '.read': 'auth != null && auth.uid === $uid', '.write': 'auth != null && auth.uid === $uid' } },
+      // Account save (cloud.js): each signed-in account reads and writes only its own, and
+      // only progress: jd_* keys holding text, and when it last changed.
+      users: {
+        $uid: {
+          '.read': 'auth != null && auth.uid === $uid',
+          '.write': 'auth != null && auth.uid === $uid',
+          save: {
+            at: { '.validate': 'newData.isNumber()' },
+            $k: { '.validate': "$k.beginsWith('jd_') && newData.isString() && newData.val().length <= 100000" },
+          },
+          $other: { '.validate': false },
+        },
+      },
       // Reef Rating: anyone signed in can read; only the server (worker.js) writes.
       ratings: { '.read': 'auth != null', '.indexOn': ['r'] },
-      open: { $mode: { '.read': 'auth != null', '.write': 'auth != null' } },
+      // Quick match: the open public room for each mode and build.
+      open: {
+        $mode: {
+          '.read': 'auth != null',
+          '.write': 'auth != null',
+          '.validate': "newData.hasChildren(['id', 'ts', 'n', 'host']) && newData.child('id').isString() && newData.child('id').val().length <= 40 && " +
+            "newData.child('ts').isNumber() && newData.child('n').isNumber() && newData.child('host').isString() && newData.child('host').val().length <= 80",
+        },
+      },
+      // Rooms can be read one at a time, by their id, never listed: a friend room's code is
+      // its id, so listing them would let anyone in. Old rooms are tidied by worker.js.
       rooms: {
-        '.read': 'auth != null',
         '.indexOn': ['ts'],
         $room: {
-          '.write': 'auth != null',
-          // Fight reports: each player writes only their own (computer rivals'
-          // ids start with "bot"). A .validate, so the room-wide .write can't skip it.
-          // Reef Rating (worker.js) trusts these, so nobody can report for someone else.
-          s: { $round: { $pid: { '.validate': "$pid.beginsWith(auth.uid + '-') || $pid.beginsWith('bot')" } } },
+          '.read': 'auth != null',
+          // Only the host writes the room as a whole: opening it (as its host), kicking,
+          // closing it. Everyone else writes only their own parts, below.
+          '.write': "auth != null && ((!data.exists() && newData.child('host').isString() && newData.child('host').val().beginsWith(" + me + ')) || (' + isHost('data') + '))',
+          ts: { '.write': 'auth != null && ' + isPublic, '.validate': 'newData.isNumber()' },
+          start: { '.write': 'auth != null && ' + isPublic },
           // A fight's line-up, written once at the start, read by the rating server.
-          fights: { $at: { '.validate': '!data.exists()' } },
+          fights: { $at: { '.write': 'auth != null && ' + isPublic, '.validate': '!data.exists()' } },
+          // Your own seat, while the room is open; a name like a nickname.
+          p: {
+            $seat: {
+              '.write': 'auth != null && $seat.beginsWith(' + me + ')',
+              '.validate': "newData.parent().parent().child('host').exists() && newData.child('name').isString() && " +
+                "newData.child('name').val().length >= 1 && newData.child('name').val().length <= 24",
+            },
+          },
+          // Fight reports: each player writes only their own. Computer rivals' ids start with
+          // "bot" and only the phone that swims them may report them: the room's host, or the
+          // guest who started a public room in its place (start.host).
+          // Reef Rating (worker.js) trusts these, so nobody can report for someone else.
+          s: {
+            $round: {
+              $pid: {
+                '.write': 'auth != null && ($pid.beginsWith(' + me + ") || ($pid.beginsWith('bot') && (" + isHost(room) + ' || ' + isHost(room + ".child('start')") + ')))',
+                '.validate': "$pid.beginsWith(auth.uid + '-') || $pid.beginsWith('bot')",
+              },
+            },
+          },
           chat: {
             $msg: {
+              '.write': "auth != null && !data.exists() && newData.parent().parent().child('host').exists()",
               '.validate': sender + ' && ((' + phrase + ') || (' + typed + '))',
               u: { '.validate': true }, n: { '.validate': true }, p: { '.validate': true }, t: { '.validate': true },
               $other: { '.validate': false },
             },
           },
+          kick: { $seat: { '.validate': 'newData.isBoolean()' } },
         },
       },
     },

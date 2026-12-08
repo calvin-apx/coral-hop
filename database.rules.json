@@ -5,7 +5,18 @@
     "users": {
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
-        ".write": "auth != null && auth.uid === $uid"
+        ".write": "auth != null && auth.uid === $uid",
+        "save": {
+          "at": {
+            ".validate": "newData.isNumber()"
+          },
+          "$k": {
+            ".validate": "$k.beginsWith('jd_') && newData.isString() && newData.val().length <= 100000"
+          }
+        },
+        "$other": {
+          ".validate": false
+        }
       }
     },
     "ratings": {
@@ -17,31 +28,48 @@
     "open": {
       "$mode": {
         ".read": "auth != null",
-        ".write": "auth != null"
+        ".write": "auth != null",
+        ".validate": "newData.hasChildren(['id', 'ts', 'n', 'host']) && newData.child('id').isString() && newData.child('id').val().length <= 40 && newData.child('ts').isNumber() && newData.child('n').isNumber() && newData.child('host').isString() && newData.child('host').val().length <= 80"
       }
     },
     "rooms": {
-      ".read": "auth != null",
       ".indexOn": [
         "ts"
       ],
       "$room": {
-        ".write": "auth != null",
+        ".read": "auth != null",
+        ".write": "auth != null && ((!data.exists() && newData.child('host').isString() && newData.child('host').val().beginsWith(auth.uid + '-')) || (data.child('host').isString() && data.child('host').val().beginsWith(auth.uid + '-')))",
+        "ts": {
+          ".write": "auth != null && root.child('rooms').child($room).child('code').val() === ''",
+          ".validate": "newData.isNumber()"
+        },
+        "start": {
+          ".write": "auth != null && root.child('rooms').child($room).child('code').val() === ''"
+        },
+        "fights": {
+          "$at": {
+            ".write": "auth != null && root.child('rooms').child($room).child('code').val() === ''",
+            ".validate": "!data.exists()"
+          }
+        },
+        "p": {
+          "$seat": {
+            ".write": "auth != null && $seat.beginsWith(auth.uid + '-')",
+            ".validate": "newData.parent().parent().child('host').exists() && newData.child('name').isString() && newData.child('name').val().length >= 1 && newData.child('name').val().length <= 24"
+          }
+        },
         "s": {
           "$round": {
             "$pid": {
+              ".write": "auth != null && ($pid.beginsWith(auth.uid + '-') || ($pid.beginsWith('bot') && (root.child('rooms').child($room).child('host').isString() && root.child('rooms').child($room).child('host').val().beginsWith(auth.uid + '-') || root.child('rooms').child($room).child('start').child('host').isString() && root.child('rooms').child($room).child('start').child('host').val().beginsWith(auth.uid + '-'))))",
               ".validate": "$pid.beginsWith(auth.uid + '-') || $pid.beginsWith('bot')"
             }
           }
         },
-        "fights": {
-          "$at": {
-            ".validate": "!data.exists()"
-          }
-        },
         "chat": {
           "$msg": {
-            ".validate": "newData.hasChildren(['u', 'n']) && newData.child('u').isString() && newData.child('u').val().beginsWith(auth.uid + '-') && newData.child('n').isString() && newData.child('n').val().length <= 16 && ((newData.child('p').isNumber() && newData.child('p').val() >= 0 && newData.child('p').val() <= 11 && newData.child('p').val() % 1 === 0 && !newData.hasChild('t')) || (!newData.hasChild('p') && newData.child('t').isString() && newData.child('t').val().length >= 1 && newData.child('t').val().length <= 80 && !newData.child('t').val().matches(/.*(https?:|www[.]|[a-z0-9][.](com|net|org|io|gg|me|ly|co|tv|app|xyz|link|be|us|uk|ph|info|site)([^a-z]|$)).*/i) && !newData.child('t').val().matches(/.*[^ @]+@[^ @]+[.][a-z][a-z].*/i) && !newData.child('t').val().matches(/.*(^|[ ])@[a-z0-9_.][a-z0-9_.].*/i) && !newData.child('t').val().matches(/.*([0-9][ .()-]*){7}.*/i)))",
+            ".write": "auth != null && !data.exists() && newData.parent().parent().child('host').exists()",
+            ".validate": "newData.hasChildren(['u', 'n']) && newData.child('u').isString() && newData.child('u').val().beginsWith(auth.uid + '-') && newData.child('n').isString() && newData.child('n').val().length <= 16 && ((newData.child('p').isNumber() && newData.child('p').val() >= 0 && newData.child('p').val() <= 11 && newData.child('p').val() % 1 === 0 && !newData.hasChild('t')) || (!newData.hasChild('p') && newData.child('t').isString() && newData.child('t').val().length >= 1 && newData.child('t').val().length <= 80 && !newData.child('t').val().matches(/(https?:|www[.])/i) && !newData.child('t').val().matches(/[a-z0-9][.](com|net|org|io|gg|me|ly|co|tv|app|xyz|link|be|us|uk|ph|info|site)[^a-z]/i) && !newData.child('t').val().matches(/[a-z0-9][.](com|net|org|io|gg|me|ly|co|tv|app|xyz|link|be|us|uk|ph|info|site)$/i) && !newData.child('t').val().matches(/[^ @]+@[^ @]+[.][a-z][a-z]/i) && !newData.child('t').val().matches(/[ ]@[a-z0-9_.][a-z0-9_.]/i) && !newData.child('t').val().matches(/^@[a-z0-9_.][a-z0-9_.]/i) && !newData.child('t').val().matches(/([0-9][ .()-]*){7}/i)))",
             "u": {
               ".validate": true
             },
@@ -57,6 +85,11 @@
             "$other": {
               ".validate": false
             }
+          }
+        },
+        "kick": {
+          "$seat": {
+            ".validate": "newData.isBoolean()"
           }
         }
       }

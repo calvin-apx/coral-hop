@@ -81,9 +81,9 @@
         return () => { r.off('child_added', h); r.off('child_changed', h); };
       },
       dropOnDisconnect: (p) => db.ref(p).onDisconnect().remove(),
-      sweep(p, before) {
-        db.ref(p).orderByChild('ts').endAt(before).limitToFirst(5).once('value', (s) => s.forEach((c) => { c.ref.remove(); }));
-      },
+      // Rooms can't be listed by players (that would show every friend room's code), so old
+      // rooms are tidied away by the server instead (worker.js, every hour).
+      sweep() {},
     };
   }
 

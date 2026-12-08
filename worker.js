@@ -22,6 +22,12 @@ function db(env) {
     getTagged: async (p) => { const r = await fetch(url(p), { headers: { 'X-Firebase-ETag': 'true' } }); return { v: await r.json(), tag: r.headers.get('ETag') }; },
     putIf: (p, v, tag) => fetch(url(p), { method: 'PUT', body: JSON.stringify(v), headers: { 'if-match': tag } }).then((r) => r.ok),
     patch: (p, v) => fetch(url(p), { method: 'PATCH', body: JSON.stringify(v) }).then((r) => r.ok),
+    // is anything there? (shallow: only the top-level keys come back, not the whole save)
+    has: (p) => fetch(url(p) + '&shallow=true').then((r) => r.json()).then((v) => v != null),
+    // the keys under a path, without what is in them
+    keys: (p) => fetch(url(p) + '&shallow=true').then((r) => r.json()).then((v) => Object.keys(v || {})),
+    // up to n children ordered by ts, none newer than `before`
+    oldest: (p, before, n) => fetch(url(p) + '&orderBy=%22ts%22&endAt=' + before + '&limitToFirst=' + n).then((r) => r.json()),
   };
 }
 
@@ -39,6 +45,15 @@ async function rateFight(request, env) {
   const st = R.standings(fight && Object.assign({ at: +at }, fight), states || {}, now);
   if (!st) return json({ pending: true }, 202);
   if (st.skip) { await d.patch('', { ['rated/' + key]: { at: +at, skip: st.skip, ts: now } }); return json({ skip: st.skip }); }
+  // Only accounts signed in with Google, Apple or Facebook are rated: they are the ones with an
+  // account save. Free guest ids can't be used as made-up rivals to pump a rating up.
+  const signed = await Promise.all(st.players.map((p) => d.has('users/' + p.acc + '/save')));
+  st.players = st.players.filter((p, i) => signed[i]);
+  if (new Set(st.players.map((p) => p.acc)).size < 2) {
+    const skip = 'sign in to get a Reef Rating';
+    await d.patch('', { ['rated/' + key]: { at: +at, skip, ts: now } });
+    return json({ skip });
+  }
   // two accounts rate at most PAIR_PER_DAY fights together a day
   const day = new Date(now).toISOString().slice(0, 10), accs = st.players.map((p) => p.acc).sort();
   const pairs = [];
@@ -67,7 +82,21 @@ async function rateFight(request, env) {
   return json(out);
 }
 
+// Every hour (wrangler.jsonc "triggers"): tidy what players can't. Rooms left over from old
+// fights (players can't list rooms any more, so they can't sweep them), and the daily pair
+// counts from before yesterday.
+async function tidy(env) {
+  if (!env.FIREBASE_SECRET) return;
+  const d = db(env), now = Date.now(), upd = {};
+  const old = (await d.oldest('rooms', now - 3600000, 200)) || {};
+  for (const id of Object.keys(old)) upd['rooms/' + id] = null;
+  const keep = new Date(now - 2 * 86400000).toISOString().slice(0, 10);
+  for (const day of await d.keys('pairs')) if (day < keep) upd['pairs/' + day] = null;
+  if (Object.keys(upd).length) await d.patch('', upd);
+}
+
 export default {
+  async scheduled(event, env, ctx) { ctx.waitUntil(tidy(env)); },
   async fetch(request, env) {
     const path = new URL(request.url).pathname;
     if (path === '/api/rate') {
