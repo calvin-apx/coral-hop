@@ -1,4 +1,4 @@
-/* Jelly Drift — a one-tap reef flyer. */
+/* Coral Hop — a one-tap reef flyer. */
 (() => {
   'use strict';
 

@@ -1,4 +1,4 @@
-/* Jelly Drift — the pets.
+/* Coral Hop — the pets.
  *
  * 48 species, each its own animal: the list of 30 famous aquarium animals,
  * with Mochi the moon jellyfish (the mascot, once called Pip) among them,

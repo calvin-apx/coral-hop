@@ -1,4 +1,4 @@
-/* Jelly Drift — the intro: "Jelly Drift" over the reef, every launch.
+/* Coral Hop — the intro: "Coral Hop" over the reef, every launch.
  *
  * It is the start screen itself (#home in index.html) before its buttons fade in, so the
  * reef stays put and the pet and title just move: nothing is swapped at the handover.

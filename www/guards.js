@@ -1,4 +1,4 @@
-/* Jelly Drift — checks for everything a room hands us (QA BUG-015, the web half of BUG-001;
+/* Coral Hop — checks for everything a room hands us (QA BUG-015, the web half of BUG-001;
  * the app has the same checks in src/net/guards.ts).
  *
  * Rooms can be written by any signed-in player, an older build or a script, so what arrives

@@ -1,4 +1,4 @@
-/* Jelly Drift — the reef map: the home screen, where players pick where to swim.
+/* Coral Hop — the reef map: the home screen, where players pick where to swim.
  *
  * Only the places you play are on the map: Sunny Reef, Duel Rock, The Abyss and
  * Friends Cove (locked), in a loose zigzag that fits on one screen. Tapping a
@@ -44,7 +44,7 @@
   const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
 
   let selected = 'solo', laid = [], tab = 'map';
-  const TITLES = { map: 'Jelly Drift', nursery: 'Pet Nursery', shop: 'Style Shop', profile: 'Shell House' };
+  const TITLES = { map: 'Coral Hop', nursery: 'Pet Nursery', shop: 'Style Shop', profile: 'Shell House' };
   const SCROLLER = { nursery: 'pets-scroll', shop: 'style-scroll', profile: 'profile-scroll' };
   const scrolled = {}; // each tab's scroll position, kept while you are on another tab
 

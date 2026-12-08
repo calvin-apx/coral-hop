@@ -1,4 +1,4 @@
-/* Jelly Drift — real-player fights: lobbies, chat and live play. Empty seats
+/* Coral Hop — real-player fights: lobbies, chat and live play. Empty seats
  * are filled with computer rivals that the host's phone swims.
  *
  * A fight happens in a room. Players get into one of three ways:

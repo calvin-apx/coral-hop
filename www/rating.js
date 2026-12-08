@@ -1,4 +1,4 @@
-/* Jelly Drift — Reef Rating: a player's skill number from online fights against
+/* Coral Hop — Reef Rating: a player's skill number from online fights against
  * real players, like an MMR. Shared by the game (ranks, what to show) and the
  * server (worker.js), which alone works out and saves ratings.
  *

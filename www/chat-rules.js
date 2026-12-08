@@ -1,4 +1,4 @@
-/* Jelly Drift — the one place the lobby chat rules live.
+/* Coral Hop — the one place the lobby chat rules live.
  *
  * The game (online.js, lobby.js) and the database rules both read this file:
  * scripts/make-rules.js builds database.rules.json from it, and the smoke test

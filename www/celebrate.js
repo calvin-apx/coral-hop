@@ -1,4 +1,4 @@
-/* Jelly Drift — win celebration: pastel confetti over the game.
+/* Coral Hop — win celebration: pastel confetti over the game.
  *
  * The clip (video/confetti.mp4, made in animations/) is a "stacked alpha" MP4: colour in
  * the top half, the alpha mask in the bottom half. A plain MP4 plays everywhere, iOS

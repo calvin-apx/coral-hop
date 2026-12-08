@@ -1,4 +1,4 @@
-/* Jelly Drift — the lobby sheet for real-player duels. Three views share it:
+/* Coral Hop — the lobby sheet for real-player duels. Three views share it:
  *  - pick: who you are, Quick match, and a friend room (create one, or join with a code)
  *  - code: four letter boxes for a friend's room code
  *  - room: the room code to share, the seats, the start button, a message box,
@@ -171,11 +171,11 @@
   }
   // The system share sheet (native plugin, or the browser's), else copy.
   function shareCode(code) {
-    const text = 'Join my Jelly Drift ' + (opts.noun || 'duel') + '. The room code is ' + code + '.';
+    const text = 'Join my Coral Hop ' + (opts.noun || 'duel') + '. The room code is ' + code + '.';
     try {
       const cap = window.Capacitor, S = cap && cap.isNativePlatform && cap.isNativePlatform() && cap.Plugins && cap.Plugins.Share;
-      if (S) { S.share({ title: 'Jelly Drift', text, dialogTitle: 'Share the room code' }).catch(() => {}); return; }
-      if (navigator.share) { navigator.share({ title: 'Jelly Drift', text }).catch(() => {}); return; }
+      if (S) { S.share({ title: 'Coral Hop', text, dialogTitle: 'Share the room code' }).catch(() => {}); return; }
+      if (navigator.share) { navigator.share({ title: 'Coral Hop', text }).catch(() => {}); return; }
     } catch (e) { /* fall back to copying */ }
     copyCode(code);
   }

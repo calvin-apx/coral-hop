@@ -1,4 +1,4 @@
-/* Jelly Drift — account save: a signed-in player's progress follows them to
+/* Coral Hop — account save: a signed-in player's progress follows them to
  * every phone and computer.
  *
  * Progress lives on the device (localStorage). When the player is signed in
