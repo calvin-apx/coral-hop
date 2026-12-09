@@ -1,8 +1,6 @@
-// Cloudflare Worker in front of the game's static files (see wrangler.jsonc
-// "run_worker_first"). Two jobs:
-//  - /video/*: static assets ignore "Range" requests, but Safari on iPhone and
-//    iPad only plays a <video> when the server answers byte ranges with
-//    "206 Partial Content". The clips are small, so we slice them here.
+// Cloudflare Worker for the Coral Hop phone app. The web game was retired on
+// 2026-12-10; www/ now holds only the privacy page and a "now on iPhone" page.
+// Jobs (plus the hourly tidy() of old rooms):
 //  - /api/forget: "Delete everything" for a signed-in player (see below).
 //  - /api/rate: Reef Rating (www/rating.js). Phones can't be trusted to change
 //    their own rating, so after an online fight they ask us, and we read the
@@ -210,29 +208,6 @@ export default {
       if (request.method !== 'POST') return fail('post-only', 'POST only', 405);
       try { return await forget(request, env); } catch (e) { return fail('failed', 'Something went wrong. Nothing more was changed; please try again.', 500); }
     }
-    return video(request, env);
+    return env.ASSETS.fetch(request);
   },
 };
-
-async function video(request, env) {
-  const res = await env.ASSETS.fetch(new Request(request.url, { method: 'GET' }));
-  const range = request.headers.get('Range');
-  const m = /^bytes=(\d*)-(\d*)$/.exec(range || '');
-  const headers = new Headers(res.headers);
-  headers.set('Accept-Ranges', 'bytes');
-  if (!res.ok || !m || (!m[1] && !m[2])) {
-    return new Response(request.method === 'HEAD' ? null : res.body, { status: res.status, headers });
-  }
-  const body = await res.arrayBuffer();
-  const size = body.byteLength;
-  let start, end;
-  if (m[1]) { start = +m[1]; end = m[2] ? Math.min(+m[2], size - 1) : size - 1; }
-  else { start = Math.max(0, size - +m[2]); end = size - 1; } // "bytes=-N": the last N bytes
-  if (start >= size || start > end) {
-    headers.set('Content-Range', `bytes */${size}`);
-    return new Response(null, { status: 416, headers });
-  }
-  headers.set('Content-Range', `bytes ${start}-${end}/${size}`);
-  headers.set('Content-Length', String(end - start + 1));
-  return new Response(request.method === 'HEAD' ? null : body.slice(start, end + 1), { status: 206, headers });
-}

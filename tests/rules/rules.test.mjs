@@ -172,7 +172,7 @@ async function ruleChecks() {
     await assertFails(B.ref('rooms/cNONE/chat/k1').set({ u: 'bob-s2', n: 'Brave Tang', p: 1 }));
   });
   // the database and the game block the same typed texts (chat-rules.js BLOCK and BLOCK_DB)
-  const chat = require(path.join(repo, 'www', 'chat-rules.js'));
+  const chat = require(path.join(repo, 'rules', 'chat-rules.js'));
   const texts = ['see you at the rock', 'see www.reef.com', 'visit reef.com', 'reef.com!', 'reef.common', 'me@mail.com', '@reefking hi', 'hi @reefking',
     'hi @ home', 'call 0917 123 4567', 'my score 123456', 'http://x', 'lol.io is fun', 'e-mail me', 'go go go'];
   let k = 10;
