@@ -1,12 +1,12 @@
-// Builds database.rules.json from www/chat-rules.js, so the database checks
+// Builds database.rules.json from rules/chat-rules.js, so the database checks
 // chat with the same phrase list, length limit and blocked patterns as the game.
-// Run `node scripts/make-rules.js` after changing www/chat-rules.js, then paste
+// Run `node scripts/make-rules.js` after changing rules/chat-rules.js, then paste
 // database.rules.json into the Firebase console (Realtime Database → Rules) and
 // publish it. `node scripts/make-rules.js --check` exits 1 if the file is out of date.
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const chat = require('../www/chat-rules.js');
+const chat = require('../rules/chat-rules.js');
 
 function rules() {
   const t = "newData.child('t').val()";

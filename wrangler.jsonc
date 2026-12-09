@@ -7,12 +7,12 @@
   "observability": {
     "enabled": true
   },
-  // worker.js only runs for the videos (byte ranges for iPhone Safari) and the
-  // Reef Rating API; everything else is served straight from www/ as before
+  // worker.js runs only for /api/*; www/ holds just the privacy page and the
+  // "Coral Hop is on iPhone" page (the web game was retired 2026-12-10)
   "main": "worker.js",
   "assets": {
     "directory": "www",
     "binding": "ASSETS",
-    "run_worker_first": ["/video/*", "/api/*"]
+    "run_worker_first": ["/api/*"]
   }
 }
